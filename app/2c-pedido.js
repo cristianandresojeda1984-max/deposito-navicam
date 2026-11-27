@@ -97,7 +97,7 @@ function informePedido() {
     <div class="fila" style="margin-bottom:10px">
       <span class="muted">Ordenar:</span><button class="chip ${pedido.orden === 'ubic' ? 'on' : ''}" onclick="pedido.orden='ubic';pedido.dir='asc';pintar()">Por ubicación (para recorrer)</button><button class="chip ${pedido.orden === 'sobre' ? 'on' : ''}" onclick="pedido.orden='sobre';pedido.dir='asc';pintar()">Por cajón</button><button class="chip ${pedido.orden === 'orig' ? 'on' : ''}" onclick="pedido.orden='orig';pedido.dir='asc';pintar()">Como lo pegué</button>
       <span class="muted" style="font-size:12px">o tocá el título de una columna</span>
-      <span style="margin-left:auto" class="fila"><button class="btn" onclick="pdfPedido()">🖨 PDF para armar</button><button class="btn" onclick="excelFaltantes()" ${n('parcial') + n('sin') + n('noexiste') ? '' : 'disabled'}>⬇ Excel de faltantes</button><button class="btn azul" onclick="pedidoACotizador()">Pasar al cotizador</button><button class="btn pri" onclick="guardarPedido()">💾 ${pedido.editandoId ? 'Guardar cambios del pedido' : 'Guardar pedido'}</button></span></div>
+      <span style="margin-left:auto" class="fila"><button class="btn" onclick="pdfPedido()">🖨 PDF para armar</button><button class="btn" onclick="excelPedido()">⬇ Excel</button><button class="btn" onclick="excelFaltantes()" ${n('parcial') + n('sin') + n('noexiste') ? '' : 'disabled'}>⬇ Excel de faltantes</button><button class="btn azul" onclick="pedidoACotizador()">Pasar al cotizador</button><button class="btn pri" onclick="guardarPedido()">💾 ${pedido.editandoId ? 'Guardar cambios del pedido' : 'Guardar pedido'}</button></span></div>
     <div class="panel tabla-scroll"><table class="t"><tr>${[['cod', 'Código'], ['desc', 'Descripción'], ['cant', 'Pedido', 'der'], ['total', 'Stock total', 'der'], ['sobre', 'En sobre stock'], ['ubic', 'En estantería'], ['estado', 'Estado']]
       .map(([k, t, c]) => `<th class="${c || ''}" style="cursor:pointer;user-select:none;white-space:nowrap${pedido.orden === k ? ';color:var(--amber)' : ''}" title="Ordenar por ${t.toLowerCase()} (tocá de nuevo para invertir)" onclick="ordenarPedido('${k}')">${t} ${pedido.orden === k ? (pedido.dir === 'desc' ? '▼' : '▲') : '<span style="opacity:.35">↕</span>'}</th>`).join('')}</tr>
     ${l.map(f => `<tr><td class="num" style="color:var(--amber)">${esc(f.cod)}${f.veces > 1 ? `<div class="muted" style="font-size:11px">sumado de ${f.veces} renglones</div>` : ''}</td>
@@ -129,6 +129,25 @@ function pdfPedido() {
   }));
   pieDePagina(doc, 'Armado de pedido' + (pedido.cliente.trim() ? ' · ' + pedido.cliente.trim().toUpperCase() : '') + ' · ' + fecha);
   doc.save(('Pedido ' + (pedido.cliente.trim() || '') + ' ' + fecha.replace(/\//g, '-')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf');
+}
+// Excel del pedido completo (mismas columnas que el PDF)
+function excelPedido() {
+  const l = filasPedidoOrdenadas(); if (!l.length) return;
+  const filas = [['Código', 'Descripción', 'Observación', 'Pedido', 'Ubicación', 'Estantería', 'Sobre stock', 'Falta', 'Estado', 'Reemplazo']].concat(l.map(f => [
+    valorCelda(f.cod), f.desc || '', f.obs || '', f.cant, f.ubic || '', f.estanteria === null ? '' : Math.max(0, f.estanteria),
+    f.cajones.map(x => x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón ') + ': ' + x.cant).join(', '),
+    f.estado === 'noexiste' ? f.cant : (f.falta || 0), EST_PED[f.estado][0].replace(/^\S+\s/, ''), f.reemplazo || '']));
+  const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet(filas);
+  ws['!cols'] = [{ wch: 16 }, { wch: 42 }, { wch: 24 }, { wch: 8 }, { wch: 14 }, { wch: 10 }, { wch: 26 }, { wch: 7 }, { wch: 12 }, { wch: 16 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Pedido');
+  XLSX.writeFile(wb, ('Pedido ' + (pedido.cliente.trim() || '') + ' ' + hoyISO()).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.xlsx');
+}
+function excelPedidoGuardado(id) {
+  const p = S.pedidos.find(x => x.id === id);
+  const antes = { cliente: pedido.cliente, filas: pedido.filas };
+  pedido.cliente = `${p.cliente} · Pedido ${numPed(p)}`;
+  pedido.filas = p.items.map((l, k) => calcFilaPedido({ cod: l.cod, cant: l.cant, orden: k, veces: 1, obs: l.obs || '' }));
+  try { excelPedido(); } finally { Object.assign(pedido, antes); }
 }
 function excelFaltantes() {
   const l = filasPedidoOrdenadas().filter(f => f.estado !== 'ok'); if (!l.length) return;
@@ -245,7 +264,7 @@ function vistaArmarPedido() {
     <div class="acciones">${tabsPedido()}</div></div>
     <div class="fila" style="margin-bottom:12px">
       ${!armado ? `<button class="btn" onclick="editarPedido('${p.id}')">✎ Editar</button>` : ''}
-      <button class="btn" onclick="pdfPedidoGuardado('${p.id}')">🖨 PDF para armar</button>
+      <button class="btn" onclick="pdfPedidoGuardado('${p.id}')">🖨 PDF para armar</button><button class="btn" onclick="excelPedidoGuardado('${p.id}')">⬇ Excel</button>
       ${!armado ? `<button class="btn verde" onclick="terminarPedido('${p.id}')">✔ Marcar como armado</button>` : `<button class="btn" onclick="reabrirPedido('${p.id}')">Reabrir</button>`}
       <button class="btn rojo" style="margin-left:auto" onclick="eliminarPedido('${p.id}')">Eliminar</button></div>
     <div class="muted" style="font-size:12px;margin-bottom:8px">Tildá todo lo que vas sacando: <b>no se guarda nada hasta que toques “💾 Guardar cambios”</b> abajo. Si está también en el sobre stock, te pregunta de dónde salió.</div>
