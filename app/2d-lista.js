@@ -1,0 +1,237 @@
+// ============ Lista de precios: ventana aparte (index.html?lista=1), tipo terminal de consulta ============
+// Buscar por código, descripción o ubicación → Enter abre la ficha y limpia el campo. Cantidad + Enter → al carrito.
+// El carrito se pasa al cotizador o a Armar pedido de la ventana principal.
+const MODO_LISTA = (() => { try { return new URLSearchParams(location.search).has('lista'); } catch (e) { return false; } })();
+if (MODO_LISTA) document.documentElement.classList.add('modo-lista');
+const IVA_LISTA = 1.21;
+const lp = { q: '', sel: 0, res: [], ficha: null, editReem: false };
+
+function abrirListaPrecios() {
+  let u = location.pathname + '?lista=1';
+  try { const api = new URLSearchParams(location.search).get('api'); if (api) u += '&api=' + encodeURIComponent(api); } catch (e) {}
+  const w = window.open(u, 'navicam_lista', 'width=1150,height=760');
+  if (w) w.focus(); else location.href = u;
+}
+
+// ---- carrito (queda guardado en este equipo hasta vaciarlo o pasarlo)
+let _carritoMem = [];
+function leerCarrito() { try { const v = JSON.parse(localStorage.getItem('navicam_carrito') || 'null'); if (Array.isArray(v)) return v; } catch (e) {} return _carritoMem; }
+function grabarCarrito(c) { _carritoMem = c; try { localStorage.setItem('navicam_carrito', JSON.stringify(c)); } catch (e) {} }
+
+// ---- búsqueda: código exacto primero, después stock (código, descripción, ubicación) y la lista de precios
+function buscarLista(qTxt, max = 30) {
+  const q = normalizar(qTxt); if (q.length < 2) return [];
+  const out = []; const vistos = new Set(); const add = c => { if (c && !vistos.has(c)) { vistos.add(c); out.push(c); } };
+  const exacto = limpiarCodigo(qTxt); if (existeArticulo(exacto)) add(exacto);
+  const palabras = q.split(/\s+/);
+  for (const r of S.stock) {
+    if (out.length >= max) break;
+    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + normalizar(S.ubicCambios[r[0]] || r[3]);
+    if (palabras.every(p => t.includes(p))) add(r[0]);
+  }
+  if (out.length < max) buscarArticulos(qTxt, max).forEach(add);
+  return out.slice(0, max);
+}
+function precioLista(a) { return a.usd ? a.usd * S.dolar : (a.propio && a.precioArs ? a.precioArs : 0); }
+function stockPartes(a) {
+  const total = numStock(a.stock); const sobre = a.sobre || 0;
+  return { total, sobre, estante: total === null ? null : Math.max(0, total - sobre) };
+}
+
+VISTAS.lista = function (o) {
+  if (o && o.repintar && document.getElementById('lpQ')) { lpCabecera(); lpResultados(); lpCarrito(); if (!document.getElementById('lpFicha').contains(document.activeElement)) lpFicha(); return; }
+  document.title = 'Lista de precios · Navicam';
+  main(`<div class="lp-cab" id="lpCab"></div>
+    <div class="lp-cuerpo">
+      <div class="lp-izq">
+        <div style="position:relative">
+          <input class="in" id="lpQ" autocomplete="off" placeholder="🔍 Código, descripción o ubicación… (Enter = ver ficha)" oninput="lp.q=this.value;lp.sel=0;lpResultados()" onkeydown="teclaLista(event)">
+          <div id="lpRes" class="lp-res"></div>
+        </div>
+        <div id="lpFicha"></div>
+      </div>
+      <div class="lp-der" id="lpCarrito"></div>
+    </div>`);
+  lpCabecera(); lpResultados(); lpFicha(); lpCarrito();
+  document.getElementById('lpQ').focus();
+};
+function lpCabecera() {
+  const el = document.getElementById('lpCab'); if (!el) return;
+  el.innerHTML = `<div><b style="font-size:18px">Lista de precios</b> <span class="muted">· Navicam</span></div>
+    <div class="fila" style="gap:10px"><span class="muted">Dólar <b style="color:var(--txt)">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
+}
+function lpResultados() {
+  const el = document.getElementById('lpRes'); if (!el) return;
+  lp.res = buscarLista(lp.q);
+  if (normalizar(lp.q).length < 2) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  if (!lp.res.length) { el.innerHTML = '<div class="muted" style="padding:10px">Sin resultados.</div>'; return; }
+  if (lp.sel >= lp.res.length) lp.sel = lp.res.length - 1;
+  el.innerHTML = `<div class="muted" style="padding:6px 10px;font-size:12px">${lp.res.length}${lp.res.length >= 30 ? '+' : ''} resultados · ↑↓ para elegir · Enter para ver</div>` + lp.res.map((c, i) => {
+    const a = infoArticulo(c); const st = stockPartes(a); const pr = precioLista(a);
+    return `<div class="lp-fila${i === lp.sel ? ' act' : ''}" onmousedown="event.preventDefault();elegirLista(${i})">
+      <span class="num" style="color:var(--amber)">${esc(c)}</span><span>${a.D ? 'D ' + esc(a.D) : ''}</span><span class="lp-desc">${esc(a.desc || '')}</span>
+      <span class="muted">${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}</span><span class="der">${st.total === null ? '—' : fmt(st.total, 0)}</span><span class="der num">${pr ? plata(pr) : '—'}</span></div>`;
+  }).join('');
+  const act = el.querySelector('.act'); if (act) act.scrollIntoView({ block: 'nearest' });
+}
+function teclaLista(ev) {
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); if (lp.sel < lp.res.length - 1) { lp.sel++; lpResultados(); } }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); if (lp.sel > 0) { lp.sel--; lpResultados(); } }
+  else if (ev.key === 'Enter') {
+    ev.preventDefault();
+    if (normalizar(lp.q).length < 2) return;
+    if (!lp.res.length) { aviso(`No encontré “${lp.q.trim()}”`, 'err'); limpiarBusqLista(); return; }
+    elegirLista(lp.sel);
+  } else if (ev.key === 'Escape') limpiarBusqLista();
+}
+function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (i) { i.value = ''; i.focus(); } lpResultados(); }
+function elegirLista(i) { const c = lp.res[i]; if (!c) return; lp.q = ''; lp.sel = 0; const q = document.getElementById('lpQ'); if (q) q.value = ''; lpResultados(); verFichaLista(c); }
+function verFichaLista(cod) {
+  lp.ficha = cod; lp.editReem = false; lpFicha();
+  const c = document.getElementById('lpCant'); if (c) { c.focus(); c.select(); }
+}
+function lpFicha() {
+  const el = document.getElementById('lpFicha'); if (!el) return;
+  const cod = lp.ficha;
+  if (!cod) { el.innerHTML = `<div class="vacio" style="margin-top:14px">Escribí un código, una descripción o una ubicación y apretá Enter.</div>`; return; }
+  const a = infoArticulo(cod); const st = stockPartes(a); const pr = precioLista(a);
+  const nota = S.notas[cod] || { texto: '', fecha: '' };
+  const reem = S.reemplazos[cod]; const deQuien = Object.keys(S.reemplazos).filter(k => S.reemplazos[k] === cod);
+  const enCarr = leerCarrito().find(x => x.cod === cod);
+  const linkCod = c => `<a href="#" class="num" style="color:var(--amber)" onclick="verFichaLista('${esc(c)}');return false">${esc(c)}</a>`;
+  el.innerHTML = `<div class="panel lp-ficha">
+    <div class="fila" style="justify-content:space-between;align-items:flex-start">
+      <div><div class="fila"><span class="num" style="font-size:24px;color:var(--amber)">${esc(cod)}</span>${a.D ? `<span class="tag t-gris" style="font-size:14px">D ${esc(a.D)}</span>` : ''}${etiquetasArticulo(a)}</div>
+        <div style="font-size:18px;margin-top:4px">${esc(a.desc || '(sin descripción)')}</div>
+        <div class="muted" style="margin-top:2px">Ubicación: <b style="color:var(--txt)">${esc(a.ubic && a.ubic !== '-' ? a.ubic : '—')}</b></div></div>
+    </div>
+    <div class="lp-datos">
+      <div><small>Precio lista sin IVA${a.usd ? ` · USD ${fmt(a.usd)}` : ''}</small><b class="num">${pr ? plata(pr) : 'Consultar'}</b></div>
+      <div><small>Precio lista con IVA</small><b class="num">${pr ? plata(pr * IVA_LISTA) : '—'}</b></div>
+      <div><small>Stock total</small><b>${st.total === null ? '—' : fmt(st.total, 0) + ' u.'}</b>${a.stockDesc ? `<div class="muted" style="font-size:11px">ya restados ${fmt(a.stockDesc, 0)} de pedidos armados</div>` : ''}</div>
+      <div><small>Estantería</small><b>${st.estante === null ? '—' : fmt(st.estante, 0) + ' u.'}</b></div>
+      <div><small>Sobre stock</small><b>${st.sobre ? fmt(st.sobre, 0) + ' u.' : '—'}</b>${(a.sobreDet || []).filter(x => x.cant > 0).map(x => `<div class="muted" style="font-size:12px">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))}: ${x.cant} u.</div>`).join('')}</div>
+    </div>
+    <div class="lp-bloque" id="lpReem">
+      ${lp.editReem ? `<span class="lbl">Reemplazo de ${esc(cod)}</span><div class="fila"><input class="in" id="lpReemIn" style="max-width:220px" placeholder="Código nuevo" value="${esc(reem || '')}" onkeydown="if(event.key==='Enter')guardarReemLista('${esc(cod)}');if(event.key==='Escape'){lp.editReem=false;lpFicha()}">
+          <button class="btn pri chico" onclick="guardarReemLista('${esc(cod)}')">Guardar</button><button class="btn chico" onclick="lp.editReem=false;lpFicha()">Cancelar</button></div>`
+        : reem ? `<div class="fila"><span class="tag t-amber">Reemplazado por</span> ${linkCod(reem)} <span class="muted">${esc(infoArticulo(reem).desc || '')}${(() => { const s = stockPartes(infoArticulo(reem)).total; return s === null ? '' : ' · stock ' + fmt(s, 0); })()}</span>
+            <button class="btn chico" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">✎ Cambiar</button><button class="btn chico rojo" onclick="borrarReemLista('${esc(cod)}')">✕ Borrar</button></div>`
+        : `<button class="btn chico" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">＋ Cargar reemplazo</button>`}
+      ${deQuien.length ? `<div class="muted" style="margin-top:6px;font-size:13px">Es el reemplazo de: ${deQuien.map(linkCod).join(', ')}</div>` : ''}
+    </div>
+    <div class="lp-bloque"><span class="lbl">Anotación ${nota.fecha ? '· ' + esc(nota.fecha) : ''}</span><textarea class="in" rows="2" placeholder="Agregar nota…" onchange="guardarNota('${esc(cod)}',this.value)">${esc(nota.texto)}</textarea></div>
+    <div class="lp-bloque fila" style="gap:8px">
+      <span class="lbl" style="margin:0">Cantidad</span><input class="in" id="lpCant" type="number" min="1" value="1" style="width:90px;font-size:16px;text-align:right" onkeydown="if(event.key==='Enter'){event.preventDefault();alCarritoLista('${esc(cod)}')}else if(event.key==='Escape'){document.getElementById('lpQ').focus()}">
+      <button class="btn pri" onclick="alCarritoLista('${esc(cod)}')">＋ Carrito</button>
+      <span class="muted" style="font-size:12px">Enter agrega y vuelve al buscador${enCarr ? ` · ya hay <b>${fmt(enCarr.cant, 0)}</b> en el carrito` : ''}</span>
+    </div></div>`;
+}
+async function guardarReemLista(viejo) {
+  const n = limpiarCodigo((document.getElementById('lpReemIn') || {}).value || '');
+  if (n.length < 2) { aviso('Poné el código nuevo', 'err'); return; }
+  if (n === viejo) { aviso('Los dos códigos son iguales', 'err'); return; }
+  if (S.reemplazos[viejo] === n) { lp.editReem = false; lpFicha(); return; }
+  if (!existeArticulo(n) && !confirm(`${n} no está en la lista ni en el stock. ¿Guardarlo igual?`)) return;
+  if (!await docGuardar('reemplazos', { id: viejo, nuevo: n }, { tipo: 'Reemplazo', detalle: `${viejo} → ${n}` })) return;
+  S.reemplazos[viejo] = n; guardar('reemplazos'); lp.editReem = false; lpFicha();
+  aviso(`Reemplazo guardado: ${viejo} → ${n}`, 'ok');
+}
+async function borrarReemLista(v) {
+  if (!confirm(`¿Borrar el reemplazo ${v} → ${S.reemplazos[v]}?`)) return;
+  if (!await docBorrar('reemplazos', v, { tipo: 'Reemplazo', detalle: `Borrado ${v} → ${S.reemplazos[v]}` })) return;
+  delete S.reemplazos[v]; guardar('reemplazos'); lpFicha();
+}
+function alCarritoLista(cod) {
+  const n = Math.max(1, parseInt((document.getElementById('lpCant') || {}).value) || 1);
+  const c = leerCarrito(); const ya = c.find(x => x.cod === cod);
+  if (ya) ya.cant += n; else c.push({ cod, cant: n });
+  grabarCarrito(c); lpCarrito(); lpFicha();
+  aviso(`${cod} × ${n} al carrito`, 'ok');
+  const q = document.getElementById('lpQ'); if (q) q.focus();
+}
+function lpCarrito() {
+  const el = document.getElementById('lpCarrito'); if (!el) return;
+  const c = leerCarrito();
+  let sub = 0;
+  const filas = c.map((x, i) => {
+    const a = infoArticulo(x.cod); const pr = precioLista(a); sub += pr * x.cant;
+    return `<div class="lp-item">
+      <div style="min-width:0;flex:1"><a href="#" class="num" style="color:var(--amber)" onclick="verFichaLista('${esc(x.cod)}');return false">${esc(x.cod)}</a> ${a.D ? `<span class="muted" style="font-size:12px">D ${esc(a.D)}</span>` : ''}
+        <div class="muted" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.desc || '')}</div>
+        <div style="font-size:12px">${pr ? plata(pr) + ' c/u' : '<span class="muted">sin precio</span>'}</div></div>
+      <input class="in" type="number" min="1" value="${x.cant}" style="width:64px;text-align:right" onchange="cantCarrito(${i},this.value)">
+      <div class="der num" style="width:96px;font-size:13px">${pr ? plata(pr * x.cant) : '—'}</div>
+      <button class="btn chico" title="Sacar del carrito" onclick="sacarCarrito(${i})">✕</button></div>`;
+  }).join('');
+  el.innerHTML = `<div class="panel" style="position:sticky;top:10px">
+    <div class="fila" style="justify-content:space-between"><b style="font-size:16px">🛒 Carrito</b><span class="muted">${c.length} artículo${c.length === 1 ? '' : 's'}</span></div>
+    <div style="max-height:52vh;overflow:auto;margin:8px 0">${filas || '<div class="muted" style="padding:12px 0">Vacío. En la ficha, poné la cantidad y Enter.</div>'}</div>
+    ${c.length ? `<div style="border-top:1px solid var(--line);padding-top:8px">
+      <div class="fila" style="justify-content:space-between"><span class="muted">Total lista sin IVA</span><b class="num">${plata(sub)}</b></div>
+      <div class="fila" style="justify-content:space-between"><span class="muted">Total lista con IVA</span><b class="num">${plata(sub * IVA_LISTA)}</b></div>
+      <div class="muted" style="font-size:11px;margin-top:2px">Precios de lista, sin descuentos: el descuento del cliente se aplica en el cotizador.</div></div>
+    <div class="grid" style="gap:6px;margin-top:10px">
+      <button class="btn pri" onclick="pasarCarrito('presupuesto')">＄ Pasar a presupuesto</button>
+      <button class="btn azul" onclick="pasarCarrito('pedido')">☑ Pasar a armar pedido</button>
+      <button class="btn rojo" onclick="vaciarCarrito()">Vaciar carrito</button></div>` : ''}</div>`;
+}
+function cantCarrito(i, v) { const c = leerCarrito(); if (!c[i]) return; c[i].cant = Math.max(1, parseInt(v) || 1); grabarCarrito(c); lpCarrito(); }
+function sacarCarrito(i) { const c = leerCarrito(); c.splice(i, 1); grabarCarrito(c); lpCarrito(); if (lp.ficha) lpFicha(); }
+function vaciarCarrito() { if (!confirm('¿Vaciar el carrito?')) return; grabarCarrito([]); lpCarrito(); if (lp.ficha) lpFicha(); }
+
+// Pasar el carrito a la ventana principal (la que abrió esta). Si no está abierta, se abre la app y lo toma al arrancar.
+let _envioCarrito = null;
+function pasarCarrito(destino) {
+  const items = leerCarrito(); if (!items.length) return;
+  const msg = { destino, items, ts: Date.now() }; _envioCarrito = msg.ts;
+  try { localStorage.setItem('navicam_carrito_envio', JSON.stringify(msg)); } catch (e) {}
+  const op = window.opener;
+  let ok = false;
+  try { if (op && !op.closed && typeof op.recibirCarrito === 'function') { op.focus(); op.setTimeout(() => op.recibirCarrito(msg), 50); ok = true; } } catch (e) {}
+  if (!ok) {
+    let u = location.pathname + '?carrito=1';
+    try { const api = new URLSearchParams(location.search).get('api'); if (api) u += '&api=' + encodeURIComponent(api); } catch (e) {}
+    window.open(u, '_blank');
+  }
+  aviso('Pasando el carrito a la ventana principal…');
+}
+function carritoRecibidoOk(ts) {
+  if (!ts || ts !== _envioCarrito) return;
+  _envioCarrito = null; grabarCarrito([]); lpCarrito(); if (lp.ficha) lpFicha();
+  aviso('Carrito pasado ✓ (seguí en la ventana principal)', 'ok');
+}
+window.addEventListener('storage', e => {
+  if (MODO_LISTA && e.key === 'navicam_carrito_ok') { try { carritoRecibidoOk(JSON.parse(e.newValue).ts); } catch (x) {} }
+  if (MODO_LISTA && e.key === 'navicam_carrito') { lpCarrito(); }
+});
+
+// En la ventana principal: recibe el carrito
+function recibirCarrito(msg) {
+  if (!msg || !Array.isArray(msg.items) || !msg.items.length) return;
+  try { window.focus(); } catch (e) {}
+  let hecho = false;
+  if (msg.destino === 'presupuesto') {
+    if (S.borrador && S.borrador.items.length && !confirm(`El cotizador ya tiene ${S.borrador.items.length} artículos. ¿Agregar los ${msg.items.length} del carrito a esos? (Cancelar = no pasar nada)`)) { aviso('No se pasó el carrito'); return; }
+    if (vista === 'pedido' && typeof salirDelPedido === 'function' && !salirDelPedido()) return;
+    if (!S.borrador) S.borrador = borradorVacio();
+    msg.items.forEach(x => agregarSinPintar(x.cod, Number(x.cant) || 1));
+    guardar('borrador');
+    if (vista === 'cotizador') pintar(); else ir('cotizador');
+    aviso(`${msg.items.length} artículos del carrito pasados al cotizador. Elegí el cliente para los descuentos.`, 'ok');
+    hecho = true;
+  } else {
+    hecho = !!cargarEnPedido(msg.items.map(x => ({ cod: x.cod, cant: Number(x.cant) || 1 })), '', 'el carrito');
+  }
+  if (hecho) { try { localStorage.removeItem('navicam_carrito_envio'); localStorage.setItem('navicam_carrito_ok', JSON.stringify({ ts: msg.ts, t: Date.now() })); } catch (e) {} }
+}
+// Si la app se abrió desde la lista de precios para recibir el carrito
+function carritoPendienteAlArrancar() {
+  if (MODO_LISTA) return;
+  let pedidoCarrito = false; try { pedidoCarrito = new URLSearchParams(location.search).has('carrito'); } catch (e) {}
+  if (!pedidoCarrito) return;
+  let msg = null; try { msg = JSON.parse(localStorage.getItem('navicam_carrito_envio') || 'null'); } catch (e) {}
+  try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]carrito=1/, '').replace(/^&/, '?')); } catch (e) {}
+  if (msg && Date.now() - msg.ts < 10 * 60 * 1000) setTimeout(() => recibirCarrito(msg), 300);
+}

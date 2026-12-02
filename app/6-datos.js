@@ -290,7 +290,7 @@ function avisarVencimientos() {
     indexarStock(); indexarSobre(); pintarDolar();
     document.getElementById('carga').remove();
     estadoSync({ ok: null, msg: 'Conectando con Google…' });
-    ir('inicio');
+    ir(MODO_LISTA ? 'lista' : 'inicio'); carritoPendienteAlArrancar();
     await sincronizar();
     setInterval(() => sincronizar(), 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });

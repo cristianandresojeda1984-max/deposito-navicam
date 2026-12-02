@@ -265,9 +265,10 @@ function vistaArmarPedido() {
     <div class="fila" style="margin-bottom:12px">
       ${!armado ? `<button class="btn" onclick="editarPedido('${p.id}')">✎ Editar</button>` : ''}
       <button class="btn" onclick="pdfPedidoGuardado('${p.id}')">🖨 PDF para armar</button><button class="btn" onclick="excelPedidoGuardado('${p.id}')">⬇ Excel</button>
+      ${!armado ? `<button class="btn" onclick="tildarTodos('${p.id}')" title="Marca todo lo que tiene stock (estantería primero). No se guarda hasta tocar Guardar cambios.">☑ Tildar todos</button><button class="btn" onclick="destildarTodos('${p.id}')" title="Saca los tildes que todavía no guardaste">☐ Destildar todos</button>` : ''}
       ${!armado ? `<button class="btn verde" onclick="terminarPedido('${p.id}')">✔ Marcar como armado</button>` : `<button class="btn" onclick="reabrirPedido('${p.id}')">Reabrir</button>`}
       <button class="btn rojo" style="margin-left:auto" onclick="eliminarPedido('${p.id}')">Eliminar</button></div>
-    <div class="muted" style="font-size:12px;margin-bottom:8px">Tildá todo lo que vas sacando: <b>no se guarda nada hasta que toques “💾 Guardar cambios”</b> abajo. Si está también en el sobre stock, te pregunta de dónde salió.</div>
+    <div class="muted" style="font-size:12px;margin-bottom:8px">Tildá todo lo que vas sacando: <b>no se guarda nada hasta que toques “💾 Guardar cambios”</b> abajo. Si está también en el sobre stock, te pregunta de dónde salió. “Tildar todos” toma de la estantería primero y de los cajones solo si no alcanza.</div>
     <div class="grid" style="gap:8px">${items.map(({ l, i, f }) => tarjetaRenglon(p, l, i, f, armado)).join('')}</div>
     ${barraGuardar(p)}`);
 }
@@ -293,7 +294,7 @@ async function guardarDocPedido(p, detalle) {
 // Tildar (local): si está en cajones, preguntar de dónde se sacó. Destildar: lo de cajones vuelve al guardar.
 function tildarRenglon(id, i) {
   const p = abrirBorrador(id); const l = p.items[i];
-  if (sacadoDe(l) > 0) return formDestildar(id, i);
+  if (sacadoDe(l) > 0) return (l.sacado || []).every(x => x.nuevo) ? destildar(id, i) : formDestildar(id, i);   // lo tildado sin guardar se destilda directo
   const f = fuentesDe(l.cod); const falta = l.cant - sacadoDe(l);
   if (!f.cajones.length) return confirmarSacado(id, i, [{ de: 'estante', cant: falta }]);
   let resto = falta; const prop = [];
@@ -328,6 +329,38 @@ function confirmarSacado(id, i, partes) {
   });
   p.cambios++; refrescarRenglon(i);
 }
+// Tildar todos (local): lo que tiene stock, estantería primero y cajones si no alcanza. Los sin stock quedan sin tildar.
+function tildarTodos(id) {
+  const p = abrirBorrador(id); let n = 0, sin = 0;
+  p.items.forEach(l => {
+    const falta = l.cant - sacadoDe(l); if (falta <= 0) return;
+    const f = fuentesDe(l.cod);
+    let resto = falta; const partes = [];
+    const e = Math.min(resto, f.estante || 0); if (e > 0) { partes.push({ de: 'estante', cant: e }); resto -= e; }
+    f.cajones.forEach(x => { const c = Math.min(resto, x.cant); if (c > 0) { partes.push({ de: x.cajon, cant: c }); resto -= c; } });
+    if (!partes.length) { sin++; return; }
+    partes.forEach(x => {
+      l.sacado = (l.sacado || []).concat([{ de: x.de, cant: x.cant, ts: Date.now(), stockV: S.metas.stock, nuevo: true }]);
+      if (x.de !== 'estante') { const k = x.de + '|' + l.cod; p.delta[k] = (p.delta[k] || 0) + x.cant; }
+    });
+    p.cambios++; n++;
+  });
+  pintar();
+  aviso(n ? `${n} renglones tildados${sin ? ` · ${sin} sin stock quedaron sin tildar` : ''}. Destildá lo que no va y tocá Guardar cambios.` : 'No hay nada más para tildar' + (sin ? ` (${sin} sin stock)` : ''), n ? 'ok' : '');
+}
+// Destildar todos: saca solo lo tildado y no guardado todavía
+function destildarTodos(id) {
+  const p = abrirBorrador(id); let n = 0;
+  p.items.forEach(l => {
+    const nuevos = (l.sacado || []).filter(x => x.nuevo); if (!nuevos.length) return;
+    nuevos.filter(x => x.de !== 'estante').forEach(x => { const k = x.de + '|' + l.cod; p.delta[k] = (p.delta[k] || 0) - x.cant; });
+    l.sacado = l.sacado.filter(x => !x.nuevo); n++;
+  });
+  if (!n) { aviso('No hay tildes sin guardar para sacar'); return; }
+  p.cambios = Math.max(0, p.cambios - n);
+  if (!p.cambios && !Object.keys(p.delta).some(k => p.delta[k])) borrPed = null;
+  pintar(); aviso(`${n} renglones destildados`, 'ok');
+}
 function formDestildar(id, i) {
   const p = abrirBorrador(id); const l = p.items[i];
   const deCajon = (l.sacado || []).filter(x => x.de !== 'estante');
@@ -339,7 +372,8 @@ function formDestildar(id, i) {
 function destildar(id, i) {
   const p = abrirBorrador(id); const l = p.items[i];
   (l.sacado || []).filter(x => x.de !== 'estante').forEach(x => { const k = x.de + '|' + l.cod; p.delta[k] = (p.delta[k] || 0) - x.cant; });
-  l.sacado = []; p.cambios++; refrescarRenglon(i);
+  const soloNuevos = (l.sacado || []).every(x => x.nuevo);
+  l.sacado = []; p.cambios = soloNuevos ? Math.max(0, p.cambios - 1) : p.cambios + 1; refrescarRenglon(i);
 }
 function descartarBorrador() {
   if (!confirm('¿Descartar todos los cambios sin guardar de este pedido?')) return;
@@ -474,6 +508,7 @@ function cargarEnPedido(filas, cliente, origen) {
   Object.assign(pedido, { cliente: String(cliente || '').toUpperCase(), codigos: filas.map(f => f.cod).join('\n'), cantidades: filas.map(f => f.cant).join('\n'), observaciones: '', filas: [], armado: false, editandoId: null });
   pedTab = 'nuevo'; ir('pedido'); armarPedido();
   aviso(`${filas.length} artículos de ${origen}. Revisá y tocá “💾 Guardar pedido”.`, 'ok');
+  return true;
 }
 function presupuestoAPedido(id) {
   const p = S.presupuestos.find(x => x.id === id); if (!p) return;
