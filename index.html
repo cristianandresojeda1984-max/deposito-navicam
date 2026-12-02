@@ -268,7 +268,7 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
     <div class="side-pie">
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-02 11:20</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-02 13:45</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -1691,8 +1691,14 @@ function buscarLista(qTxt, max = 30) {
   const palabras = q.split(/\s+/);
   for (const r of S.stock) {
     if (out.length >= max) break;
-    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + normalizar(S.ubicCambios[r[0]] || r[3]);
+    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + normalizar(S.ubicCambios[r[0]] || r[3]) + ' ' + normalizar((S.notas[r[0]] || {}).texto || '');
     if (palabras.every(p => t.includes(p))) add(r[0]);
+  }
+  // anotaciones de artículos que no están en el stock
+  for (const c of Object.keys(S.notas || {})) {
+    if (out.length >= max) break;
+    const t = normalizar(c) + ' ' + normalizar((S.notas[c] || {}).texto || '');
+    if (palabras.every(p => t.includes(p))) add(c);
   }
   if (out.length < max) buscarArticulos(qTxt, max).forEach(add);
   return out.slice(0, max);
@@ -3688,7 +3694,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-02 11:20';
+const VERSION_APP = '2026-12-02 13:45';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

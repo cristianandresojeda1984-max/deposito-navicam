@@ -26,8 +26,14 @@ function buscarLista(qTxt, max = 30) {
   const palabras = q.split(/\s+/);
   for (const r of S.stock) {
     if (out.length >= max) break;
-    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + normalizar(S.ubicCambios[r[0]] || r[3]);
+    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + normalizar(S.ubicCambios[r[0]] || r[3]) + ' ' + normalizar((S.notas[r[0]] || {}).texto || '');
     if (palabras.every(p => t.includes(p))) add(r[0]);
+  }
+  // anotaciones de artículos que no están en el stock
+  for (const c of Object.keys(S.notas || {})) {
+    if (out.length >= max) break;
+    const t = normalizar(c) + ' ' + normalizar((S.notas[c] || {}).texto || '');
+    if (palabras.every(p => t.includes(p))) add(c);
   }
   if (out.length < max) buscarArticulos(qTxt, max).forEach(add);
   return out.slice(0, max);
