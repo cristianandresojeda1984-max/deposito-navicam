@@ -84,7 +84,7 @@ function lpResultados() {
     const a = infoArticulo(c); const st = stockPartes(a); const pr = precioLista(a);
     return `<div class="lp-fila${i === lp.sel ? ' act' : ''}" onmousedown="event.preventDefault();elegirLista(${i})">
       <span class="lp-c">${i === lp.sel ? '>' : '&nbsp;'}${esc(c)}</span><span>${esc(a.D || '')}</span><span class="lp-desc">${esc(a.desc || '')}</span>
-      <span>${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}</span><span class="der">${st.total === null ? '—' : fmt(st.total, 0)}</span><span class="der">${pr ? fmt(pr) : '—'}</span></div>`;
+      <span>${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}</span><span class="der">${fmt(st.total || 0, 0)}</span><span class="der">${pr ? fmt(pr) : '—'}</span></div>`;
   }).join('');
   const act = el.querySelector('.act'); if (act) act.scrollIntoView({ block: 'nearest' });
 }
@@ -134,16 +134,16 @@ function lpFicha() {
       </div>
       <div class="lp-caja">
         ${r('Ubicación', esc(a.ubic && a.ubic !== '-' ? a.ubic : '—'), 'lp-gr')}
-        ${r('Existencia', st.total === null ? '—' : fmt(st.total, 0), 'lp-gr')}
-        ${r('Estantería', st.estante === null ? '—' : fmt(st.estante, 0))}
-        ${r('Sobre stock', st.sobre ? fmt(st.sobre, 0) + (cajones ? ` <span class="lp-chico">(${cajones})</span>` : '') : '—')}
+        ${r('Existencia', fmt(st.total || 0, 0), 'lp-gr')}
+        ${r('Estantería', fmt(st.estante || 0, 0))}
+        ${r('Sobre stock', fmt(st.sobre || 0, 0) + (cajones ? ` <span class="lp-chico">(${cajones})</span>` : ''))}
         ${a.stockDesc ? `<div class="lp-chico" style="margin-top:4px">ya restados ${fmt(a.stockDesc, 0)} de pedidos armados</div>` : ''}
       </div>
     </div>
     <div class="lp-caja" id="lpReem">
       ${lp.editReem ? `<div class="lp-r"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v"><input class="in" id="lpReemIn" style="max-width:200px;display:inline-block" placeholder="Código nuevo" value="${esc(reem || '')}" onkeydown="if(event.key==='Enter')guardarReemLista('${esc(cod)}');if(event.key==='Escape'){lp.editReem=false;lpFicha()}">
           <button class="btn pri chico" onclick="guardarReemLista('${esc(cod)}')">Guardar</button> <button class="btn chico" onclick="lp.editReem=false;lpFicha()">Cancelar</button></span></div>`
-        : `<div class="lp-r"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v">${reem ? `${linkCod(reem)} <span class="lp-chico">${esc(infoArticulo(reem).desc || '')}${(() => { const s = stockPartes(infoArticulo(reem)).total; return s === null ? '' : ' · exist. ' + fmt(s, 0); })()}</span>
+        : `<div class="lp-r"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v">${reem ? `${linkCod(reem)} <span class="lp-chico">${esc(infoArticulo(reem).desc || '')}${(() => { const s = stockPartes(infoArticulo(reem)).total; return ' · exist. ' + fmt(s || 0, 0); })()}</span>
             <button class="btn chico" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">✎ Cambiar</button> <button class="btn chico rojo" onclick="borrarReemLista('${esc(cod)}')">✕</button>`
           : `— <button class="btn chico" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">＋ Cargar</button>`}</span></div>`}
       ${deQuien.length ? r('Reemplaza a', deQuien.map(linkCod).join(', ')) : ''}
