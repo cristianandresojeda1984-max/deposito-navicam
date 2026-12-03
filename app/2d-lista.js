@@ -44,17 +44,17 @@ function stockPartes(a) {
   return { total, sobre, estante: total === null ? null : Math.max(0, total - sobre) };
 }
 
-// Vista: 'clara' (espaciada, colores de la app) o 'anita' (como la terminal de AniTa). Se recuerda en este equipo.
-let lpEstilo = (() => { try { return localStorage.getItem('navicam_lista_estilo') || 'clara'; } catch (e) { return 'clara'; } })();
+// Tema: 'oscuro' (colores de la app) o 'claro' (fondo claro, letras oscuras). Se recuerda en este equipo.
+let lpEstilo = (() => { try { return localStorage.getItem('navicam_lista_tema') || 'oscuro'; } catch (e) { return 'oscuro'; } })();
 function cambiarEstiloLista(v) {
-  lpEstilo = v; try { localStorage.setItem('navicam_lista_estilo', v); } catch (e) {}
-  document.documentElement.classList.toggle('lp-anita', v === 'anita');
+  lpEstilo = v; try { localStorage.setItem('navicam_lista_tema', v); } catch (e) {}
+  document.documentElement.classList.toggle('lp-claro', v === 'claro');
   lpCabecera(); const q = document.getElementById('lpQ'); if (q) q.focus();
 }
 VISTAS.lista = function (o) {
   if (o && o.repintar && document.getElementById('lpQ')) { lpCabecera(); lpResultados(); lpCarrito(); if (!document.getElementById('lpFicha').contains(document.activeElement)) lpFicha(); return; }
   document.title = 'Lista de precios · Navicam';
-  document.documentElement.classList.toggle('lp-anita', lpEstilo === 'anita');
+  document.documentElement.classList.toggle('lp-claro', lpEstilo === 'claro');
   main(`<div class="lp-cab" id="lpCab"></div>
     <div class="lp-cuerpo">
       <div class="lp-izq">
@@ -70,9 +70,9 @@ VISTAS.lista = function (o) {
 };
 function lpCabecera() {
   const el = document.getElementById('lpCab'); if (!el) return;
-  el.innerHTML = `<div class="lp-titulo">${lpEstilo === 'anita' ? '<span>N A V I C A M</span><span>Lista de precios</span>' : '<b>Lista de precios</b> <span class="muted">· Navicam</span>'}</div>
+  el.innerHTML = `<div class="lp-titulo"><b>Lista de precios</b></div>
     <div class="fila" style="gap:10px;flex-wrap:nowrap">
-      <span class="lp-sw"><button class="${lpEstilo === 'clara' ? 'on' : ''}" onclick="cambiarEstiloLista('clara')">Clara</button><button class="${lpEstilo === 'anita' ? 'on' : ''}" onclick="cambiarEstiloLista('anita')">AniTa</button></span>
+      <span class="lp-sw"><button class="${lpEstilo === 'oscuro' ? 'on' : ''}" onclick="cambiarEstiloLista('oscuro')" title="Fondo oscuro">Oscuro</button><button class="${lpEstilo === 'claro' ? 'on' : ''}" onclick="cambiarEstiloLista('claro')" title="Fondo claro, letras oscuras">Claro</button></span>
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
 function escribiendoCant() { return /^\s*\+/.test(lp.q); }
@@ -86,11 +86,10 @@ function lpResultados() {
   if (!lp.res.length) { el.innerHTML = '<div class="lp-res-tit">0 resultados</div><div class="lp-vacio">Sin resultados.</div>'; return; }
   if (lp.sel >= lp.res.length) lp.sel = lp.res.length - 1;
   el.innerHTML = `<div class="lp-res-tit">${lp.res.length}${lp.res.length >= 30 ? '+' : ''} resultados</div>
-    <div class="lp-fila lp-fila-cab"><span>Código</span><span>D</span><span>Descripción</span><span>Ubicación</span><span class="der">Stock</span><span class="der">P.Vta.</span></div>` + lp.res.map((c, i) => {
+    <div class="lp-fila lp-fila-cab"><span>Código</span><span>D</span><span>Descripción · ubicación</span><span class="der">Stock</span><span class="der">P.Vta.</span></div>` + lp.res.map((c, i) => {
     const a = infoArticulo(c); const st = stockPartes(a); const pr = precioLista(a);
     return `<div class="lp-fila${i === lp.sel ? ' act' : ''}" onmousedown="event.preventDefault();elegirLista(${i})">
-      <span class="lp-c">${i === lp.sel ? '>' : '&nbsp;'}${esc(c)}</span><span>${esc(a.D || '')}</span><span class="lp-desc">${esc(a.desc || '')}</span>
-      <span>${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}</span><span class="der">${fmt(st.total || 0, 0)}</span><span class="der">${pr ? fmt(pr) : '—'}</span></div>`;
+      <span class="lp-c">${i === lp.sel ? '>' : '&nbsp;'}${esc(c)}</span><span>${esc(a.D || '')}</span><span class="lp-desc">${esc(a.desc || '')}${a.ubic && a.ubic !== '-' ? ` <span class="lp-ub">${esc(a.ubic)}</span>` : ''}</span><span class="der">${fmt(st.total || 0, 0)}</span><span class="der">${pr ? fmt(pr) : '—'}</span></div>`;
   }).join('');
   const act = el.querySelector('.act'); if (act) act.scrollIntoView({ block: 'nearest' });
 }

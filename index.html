@@ -178,63 +178,56 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
 
 /* Lista de precios (ventana aparte) */
 .modo-lista #side,.modo-lista #topMovil{display:none!important}
-.modo-lista #main{max-width:none;padding:14px 18px}
-.lp-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.modo-lista #main{max-width:none;padding:8px 10px}
+.lp-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .lp-titulo b{font-size:18px}
 .lp-sw{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .lp-sw button{background:none;border:0;color:var(--muted);padding:5px 12px;cursor:pointer;font-size:13px}
 .lp-sw button.on{background:var(--amber);color:#111;font-weight:600}
 .lp-dol{color:var(--txt)}
-.lp-cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;align-items:start}
+.lp-cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:10px;align-items:start}
 @media (max-width:900px){.lp-cuerpo{grid-template-columns:1fr}}
-#lpQ{font-size:19px;padding:13px 15px;font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
-.lp-res{display:none;margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);max-height:62vh;overflow:auto}
-.lp-res-tit{padding:8px 14px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
-.lp-fila{display:grid;grid-template-columns:150px 34px minmax(0,1fr) 100px 64px 120px;gap:10px;padding:9px 14px;cursor:pointer;font-family:ui-monospace,Consolas,monospace;font-size:14px;align-items:center}
+#lpQ{font-size:17px;padding:8px 12px;font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
+.lp-res{display:none;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);max-height:62vh;overflow:auto}
+.lp-res-tit{padding:5px 10px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
+.lp-fila{display:grid;grid-template-columns:118px 16px minmax(0,1fr) 40px 104px;gap:8px;padding:5px 10px;cursor:pointer;font-family:ui-monospace,Consolas,monospace;font-size:13px;align-items:start}
 .lp-fila-cab{cursor:default;color:var(--muted);font-family:inherit;font-size:12px;padding-top:6px;padding-bottom:6px}
 .lp-fila+.lp-fila{border-top:1px solid rgba(255,255,255,.04)}
 .lp-fila:not(.lp-fila-cab):hover,.lp-fila.act{background:rgba(245,180,40,.16)}
 .lp-c{color:var(--amber);white-space:nowrap}
-.lp-desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-desc{white-space:normal;word-break:break-word;line-height:1.3}
+.lp-ub{color:var(--muted);font-size:11px;white-space:nowrap}
 .lp-vacio{padding:14px;color:var(--muted)}
-.lp-caja{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-top:12px}
-.lp-dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media (max-width:700px){.lp-dos{grid-template-columns:1fr}}
-.lp-dos .lp-caja{margin-top:12px}
-.lp-r{display:flex;align-items:baseline;gap:8px;padding:5px 0;font-size:16px}
-.lp-k{width:120px;flex:none;color:var(--muted)}
+.lp-caja{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:8px}
+.lp-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:520px){.lp-dos{grid-template-columns:1fr}}
+.lp-dos .lp-caja{margin-top:8px}
+.lp-r{display:flex;align-items:baseline;gap:6px;padding:2px 0;font-size:15px}
+.lp-k{width:96px;flex:none;color:var(--muted)}
 .lp-s{color:var(--muted)}
 .lp-v{font-family:ui-monospace,Consolas,monospace}
-.lp-gr{font-size:19px;font-weight:700}
-.lp-cod{font-size:24px;font-weight:700;color:var(--amber)}
-.lp-descg{font-size:20px;margin:4px 0 0 128px}
-.lp-etq{margin:6px 0 0 128px}
+.lp-gr{font-size:17px;font-weight:700}
+.lp-cod{font-size:21px;font-weight:700;color:var(--amber)}
+.lp-descg{font-size:17px;margin:2px 0 0 102px}
+.lp-etq{margin:4px 0 0 102px}
 .lp-chico{font-size:12px;color:var(--muted);font-family:inherit;font-weight:400}
 .lp-link{color:var(--amber);text-decoration:underline;font-family:ui-monospace,Consolas,monospace;font-weight:700}
-.lp-pie{margin-top:12px;font-size:12px;color:var(--muted)}
+.lp-pie{margin-top:8px;font-size:12px;color:var(--muted)}
 .lp-item{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
-/* Vista AniTa (nostalgia): fondo negro, recuadros azules, letra de terminal */
-.lp-anita body,.lp-anita #app,.lp-anita #main{background:#000}
-.lp-anita #main,.lp-anita #main .in,.lp-anita #main .btn,.lp-anita .lp-sw button{font-family:"Courier New",Consolas,monospace!important}
-.lp-anita .lp-cab{background:#0000d0;color:#fff;border:0;padding:6px 10px;border-radius:0}
-.lp-anita .lp-titulo{display:flex;gap:40px;letter-spacing:2px;font-size:16px}
-.lp-anita .lp-cab .muted,.lp-anita .lp-dol{color:#fff}
-.lp-anita .lp-sw{border-color:#fff;border-radius:0}.lp-anita .lp-sw button{color:#fff}.lp-anita .lp-sw button.on{background:#fff;color:#0000d0}
-.lp-anita #lpQ{background:#000;color:#fff;border:1px solid #fff;border-radius:0}
-.lp-anita .lp-caja,.lp-anita .lp-res,.lp-anita .panel{background:#000;border:1px solid #e8e8e8;border-radius:0;color:#fff}
-.lp-anita .lp-res{border-color:#d050d0}
-.lp-anita .lp-res-tit{color:#fff;text-align:center;border-color:#d050d0}
-.lp-anita .lp-fila{color:#fff}
-.lp-anita .lp-fila.act,.lp-anita .lp-fila:not(.lp-fila-cab):hover{background:#0000d0}
-.lp-anita .lp-c,.lp-anita .lp-cod,.lp-anita .lp-link{color:#fff}
-.lp-anita .lp-dos .lp-caja,.lp-anita .lp-enc{border-color:#2ee6a0}
-.lp-anita .lp-r{background:#0000d0;margin:3px 0;padding:4px 8px}
-.lp-anita .lp-k,.lp-anita .lp-s,.lp-anita .lp-chico,.lp-anita .muted{color:#fff}
-.lp-anita .lp-gr{font-weight:400}
-.lp-anita .lp-descg,.lp-anita .lp-etq{margin-left:0;padding:4px 8px}
-.lp-anita .lp-pie{background:#0000d0;color:#fff;padding:4px 8px;text-align:right}
-.lp-anita .btn{border-radius:0}
-.lp-anita textarea.in,.lp-anita input.in{background:#000;color:#fff;border-color:#fff;border-radius:0}
+@media (max-width:620px){.lp-fila{grid-template-columns:100px 14px minmax(0,1fr) 34px 92px;gap:6px;font-size:12px;padding:5px 8px}.lp-k{width:84px}.lp-descg,.lp-etq{margin-left:90px}}
+/* Tema claro: fondo claro, letras oscuras */
+.lp-claro{--bg:#f4f6fa;--panel:#ffffff;--panel2:#eef1f6;--line:#d5dbe6;--txt:#141a26;--muted:#5b6578;--amber:#b56a00;--blue:#1f6fd1}
+.lp-claro body,.lp-claro #app,.lp-claro #main{background:var(--bg);color:var(--txt)}
+.lp-claro .in{background:#fff;color:var(--txt);border-color:#c3cbd9}
+.lp-claro .btn{background:#eef1f6;color:var(--txt);border-color:#c3cbd9}
+.lp-claro .btn.pri{background:#f2b233;color:#1a1300;border-color:#e0a020}
+.lp-claro .btn.azul{background:#dcebfb;color:#0d4f9c;border-color:#a9c8ee}
+.lp-claro .btn.rojo{background:#fde3e3;color:#a01d1d;border-color:#f0b4b4}
+.lp-claro .lp-fila:not(.lp-fila-cab):hover,.lp-claro .lp-fila.act{background:#ffe9b8}
+.lp-claro .lp-fila+.lp-fila{border-top-color:#eef1f6}
+.lp-claro .lp-sw button.on{background:#f2b233;color:#1a1300}
+.lp-claro .tag{filter:saturate(1.2) brightness(.85)}
+.lp-claro .aviso,.lp-claro #aviso{color:#fff}
 
 </style>
 <script src="lib/xlsx.full.min.js"></script>
@@ -268,7 +261,7 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
     <div class="side-pie">
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-02 13:45</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-03 09:38</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -1709,17 +1702,17 @@ function stockPartes(a) {
   return { total, sobre, estante: total === null ? null : Math.max(0, total - sobre) };
 }
 
-// Vista: 'clara' (espaciada, colores de la app) o 'anita' (como la terminal de AniTa). Se recuerda en este equipo.
-let lpEstilo = (() => { try { return localStorage.getItem('navicam_lista_estilo') || 'clara'; } catch (e) { return 'clara'; } })();
+// Tema: 'oscuro' (colores de la app) o 'claro' (fondo claro, letras oscuras). Se recuerda en este equipo.
+let lpEstilo = (() => { try { return localStorage.getItem('navicam_lista_tema') || 'oscuro'; } catch (e) { return 'oscuro'; } })();
 function cambiarEstiloLista(v) {
-  lpEstilo = v; try { localStorage.setItem('navicam_lista_estilo', v); } catch (e) {}
-  document.documentElement.classList.toggle('lp-anita', v === 'anita');
+  lpEstilo = v; try { localStorage.setItem('navicam_lista_tema', v); } catch (e) {}
+  document.documentElement.classList.toggle('lp-claro', v === 'claro');
   lpCabecera(); const q = document.getElementById('lpQ'); if (q) q.focus();
 }
 VISTAS.lista = function (o) {
   if (o && o.repintar && document.getElementById('lpQ')) { lpCabecera(); lpResultados(); lpCarrito(); if (!document.getElementById('lpFicha').contains(document.activeElement)) lpFicha(); return; }
   document.title = 'Lista de precios · Navicam';
-  document.documentElement.classList.toggle('lp-anita', lpEstilo === 'anita');
+  document.documentElement.classList.toggle('lp-claro', lpEstilo === 'claro');
   main(`<div class="lp-cab" id="lpCab"></div>
     <div class="lp-cuerpo">
       <div class="lp-izq">
@@ -1735,9 +1728,9 @@ VISTAS.lista = function (o) {
 };
 function lpCabecera() {
   const el = document.getElementById('lpCab'); if (!el) return;
-  el.innerHTML = `<div class="lp-titulo">${lpEstilo === 'anita' ? '<span>N A V I C A M</span><span>Lista de precios</span>' : '<b>Lista de precios</b> <span class="muted">· Navicam</span>'}</div>
+  el.innerHTML = `<div class="lp-titulo"><b>Lista de precios</b></div>
     <div class="fila" style="gap:10px;flex-wrap:nowrap">
-      <span class="lp-sw"><button class="${lpEstilo === 'clara' ? 'on' : ''}" onclick="cambiarEstiloLista('clara')">Clara</button><button class="${lpEstilo === 'anita' ? 'on' : ''}" onclick="cambiarEstiloLista('anita')">AniTa</button></span>
+      <span class="lp-sw"><button class="${lpEstilo === 'oscuro' ? 'on' : ''}" onclick="cambiarEstiloLista('oscuro')" title="Fondo oscuro">Oscuro</button><button class="${lpEstilo === 'claro' ? 'on' : ''}" onclick="cambiarEstiloLista('claro')" title="Fondo claro, letras oscuras">Claro</button></span>
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
 function escribiendoCant() { return /^\s*\+/.test(lp.q); }
@@ -1751,11 +1744,10 @@ function lpResultados() {
   if (!lp.res.length) { el.innerHTML = '<div class="lp-res-tit">0 resultados</div><div class="lp-vacio">Sin resultados.</div>'; return; }
   if (lp.sel >= lp.res.length) lp.sel = lp.res.length - 1;
   el.innerHTML = `<div class="lp-res-tit">${lp.res.length}${lp.res.length >= 30 ? '+' : ''} resultados</div>
-    <div class="lp-fila lp-fila-cab"><span>Código</span><span>D</span><span>Descripción</span><span>Ubicación</span><span class="der">Stock</span><span class="der">P.Vta.</span></div>` + lp.res.map((c, i) => {
+    <div class="lp-fila lp-fila-cab"><span>Código</span><span>D</span><span>Descripción · ubicación</span><span class="der">Stock</span><span class="der">P.Vta.</span></div>` + lp.res.map((c, i) => {
     const a = infoArticulo(c); const st = stockPartes(a); const pr = precioLista(a);
     return `<div class="lp-fila${i === lp.sel ? ' act' : ''}" onmousedown="event.preventDefault();elegirLista(${i})">
-      <span class="lp-c">${i === lp.sel ? '>' : '&nbsp;'}${esc(c)}</span><span>${esc(a.D || '')}</span><span class="lp-desc">${esc(a.desc || '')}</span>
-      <span>${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}</span><span class="der">${fmt(st.total || 0, 0)}</span><span class="der">${pr ? fmt(pr) : '—'}</span></div>`;
+      <span class="lp-c">${i === lp.sel ? '>' : '&nbsp;'}${esc(c)}</span><span>${esc(a.D || '')}</span><span class="lp-desc">${esc(a.desc || '')}${a.ubic && a.ubic !== '-' ? ` <span class="lp-ub">${esc(a.ubic)}</span>` : ''}</span><span class="der">${fmt(st.total || 0, 0)}</span><span class="der">${pr ? fmt(pr) : '—'}</span></div>`;
   }).join('');
   const act = el.querySelector('.act'); if (act) act.scrollIntoView({ block: 'nearest' });
 }
@@ -3694,7 +3686,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-02 13:45';
+const VERSION_APP = '2026-12-03 09:38';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
