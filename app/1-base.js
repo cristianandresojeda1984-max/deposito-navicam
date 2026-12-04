@@ -300,3 +300,54 @@ function chipEstado(p) {
   return `<span class="estado e-${e}">${esc(t)}</span>`;
 }
 function motivosDe(p) { return [...new Set(p.items.filter(l => (l.vendido || 0) < l.cant && l.motivo).map(l => l.motivo))]; }
+
+// ============ Buscador de clientes (reemplaza los desplegables): escribís y aparecen las opciones ============
+// Busca por cualquier parte del nombre (ej. "gabri" encuentra "CRISTIAN GABRIELLI"). El id elegido queda en <input hidden id=...>.
+const _combo = {};
+function comboCliente(id, actual, alElegir, opts) {
+  opts = opts || {};
+  const c = actual ? cliente(actual) : null;
+  return `<div class="combo">
+    <input type="hidden" id="${id}" value="${esc(actual || '')}" data-fn="${esc(alElegir || '')}">
+    <input class="in" id="${id}_q" autocomplete="off" spellcheck="false" placeholder="${esc(opts.placeholder || 'Escribí el nombre del cliente…')}" value="${esc(c ? c.nombre : '')}"
+      onfocus="this.select();comboAbrir('${id}',true)" oninput="comboAbrir('${id}')" onkeydown="comboTecla(event,'${id}')" onblur="setTimeout(()=>comboCerrar('${id}'),180)">
+    <div class="combo-lista" id="${id}_l"></div></div>`;
+  // alElegir: nombre de función global que recibe el id elegido (opcional)
+}
+function comboAbrir(id, alEnfocar) {
+  const q = document.getElementById(id + '_q'), l = document.getElementById(id + '_l'); if (!q || !l) return;
+  const actual = cliente(document.getElementById(id).value);
+  const txt = alEnfocar && actual && q.value === actual.nombre ? '' : q.value;   // al entrar, muestra todos
+  const pal = normalizar(txt).split(/\s+/).filter(Boolean);
+  const res = [...S.clientes].filter(c => { const t = normalizar(c.nombre + ' ' + (c.localidad || '')); return pal.every(p => t.includes(p)); })
+    .sort((a, b) => { const qa = pal.length && normalizar(a.nombre).startsWith(pal[0]) ? 0 : 1, qb = pal.length && normalizar(b.nombre).startsWith(pal[0]) ? 0 : 1; return qa - qb || a.nombre.localeCompare(b.nombre); });
+  const st = _combo[id] = { res, sel: 0 };
+  l.innerHTML = res.length ? res.slice(0, 80).map((c, i) => `<div class="combo-op${i === st.sel ? ' act' : ''}" onmousedown="event.preventDefault();comboElegir('${id}',${i})">${esc(c.nombre)}<small>${esc(catCorto(c.categoria))}${c.localidad ? ' · ' + esc(c.localidad) : ''}</small></div>`).join('')
+    : '<div class="combo-op muted">No hay clientes con ese nombre</div>';
+  l.style.display = 'block';
+}
+function comboPintarSel(id) {
+  const l = document.getElementById(id + '_l'); if (!l) return;
+  l.querySelectorAll('.combo-op').forEach((e, i) => e.classList.toggle('act', i === _combo[id].sel));
+  const a = l.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
+}
+function comboTecla(ev, id) {
+  const st = _combo[id]; if (!st) return;
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); st.sel = Math.min(st.sel + 1, Math.min(st.res.length, 80) - 1); comboPintarSel(id); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); st.sel = Math.max(st.sel - 1, 0); comboPintarSel(id); }
+  else if (ev.key === 'Enter') { ev.preventDefault(); if (st.res.length) comboElegir(id, st.sel); }
+  else if (ev.key === 'Escape') { ev.stopPropagation(); document.getElementById(id + '_q').blur(); }
+}
+function comboElegir(id, i) {
+  const c = (_combo[id] || {}).res[i]; if (!c) return;
+  const h = document.getElementById(id), q = document.getElementById(id + '_q');
+  h.value = c.id; q.value = c.nombre; comboCerrar(id, true); q.blur();
+  const fn = h.dataset.fn; if (fn && typeof window[fn] === 'function') window[fn](c.id);
+}
+function comboCerrar(id, elegido) {
+  const l = document.getElementById(id + '_l'); if (l) l.style.display = 'none';
+  if (elegido) return;
+  const h = document.getElementById(id), q = document.getElementById(id + '_q'); if (!h || !q) return;
+  if (!q.value.trim() && h.value) { h.value = ''; const fn = h.dataset.fn; if (fn && typeof window[fn] === 'function') window[fn](''); return; }   // borró el nombre: sin cliente
+  const c = cliente(h.value); q.value = c ? c.nombre : '';   // si no eligió, vuelve a mostrar el que estaba
+}

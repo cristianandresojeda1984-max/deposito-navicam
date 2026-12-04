@@ -203,7 +203,7 @@ function duplicar(id) {
   const p = S.presupuestos.find(x => x.id === id);
   abrirModal(`<h3 style="margin-top:0">Copiar el presupuesto ${numPresu(p)}</h3>
     <p class="muted">${p.items.length} artículos de ${esc(p.clienteNombre)} · ${fechaAR(p.fecha)} · total original ${plata(montoPresu(p))} + IVA.</p>
-    <div class="campo"><span class="lbl">¿Para qué cliente?</span><select class="in" id="dupCli">${opcionesClientes(p.clienteId)}</select></div>
+    <div class="campo"><span class="lbl">¿Para qué cliente?</span>${comboCliente('dupCli', p.clienteId)}</div>
     <div class="muted" style="font-size:12px;margin-top:6px">Si elegís otro cliente, los descuentos se recalculan con su escala.</div>
     <div class="campo" style="margin-top:10px"><span class="lbl">Precios</span>
       <label class="fila" style="gap:6px;cursor:pointer;padding:4px 0"><input type="radio" name="dupPrec" value="hoy" checked> <span><b>Actualizar a los precios de hoy</b> <span class="muted" style="font-size:12px">(lista actual y dólar $ ${fmt(S.dolar)})</span></span></label>

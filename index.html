@@ -236,6 +236,13 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
 .lp-cant .in::-webkit-outer-spin-button,.lp-cant .in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .lp-claro .lp-cant{border-color:#c3cbd9}.lp-claro .lp-cant .in{background:#fff}
 
+/* buscador de clientes */
+.combo{position:relative}
+.combo-lista{display:none;position:absolute;left:0;right:0;top:100%;z-index:60;margin-top:3px;background:var(--panel);border:1px solid var(--line);border-radius:8px;max-height:320px;overflow:auto;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.combo-op{padding:7px 12px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.combo-op small{color:var(--muted);font-size:11px;white-space:nowrap}
+.combo-op:hover,.combo-op.act{background:var(--panel2);box-shadow:inset 3px 0 0 var(--amber)}
+
 </style>
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
@@ -268,7 +275,7 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
     <div class="side-pie">
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-04 09:41</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-04 09:46</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -580,6 +587,57 @@ function chipEstado(p) {
 }
 function motivosDe(p) { return [...new Set(p.items.filter(l => (l.vendido || 0) < l.cant && l.motivo).map(l => l.motivo))]; }
 
+// ============ Buscador de clientes (reemplaza los desplegables): escribís y aparecen las opciones ============
+// Busca por cualquier parte del nombre (ej. "gabri" encuentra "CRISTIAN GABRIELLI"). El id elegido queda en <input hidden id=...>.
+const _combo = {};
+function comboCliente(id, actual, alElegir, opts) {
+  opts = opts || {};
+  const c = actual ? cliente(actual) : null;
+  return `<div class="combo">
+    <input type="hidden" id="${id}" value="${esc(actual || '')}" data-fn="${esc(alElegir || '')}">
+    <input class="in" id="${id}_q" autocomplete="off" spellcheck="false" placeholder="${esc(opts.placeholder || 'Escribí el nombre del cliente…')}" value="${esc(c ? c.nombre : '')}"
+      onfocus="this.select();comboAbrir('${id}',true)" oninput="comboAbrir('${id}')" onkeydown="comboTecla(event,'${id}')" onblur="setTimeout(()=>comboCerrar('${id}'),180)">
+    <div class="combo-lista" id="${id}_l"></div></div>`;
+  // alElegir: nombre de función global que recibe el id elegido (opcional)
+}
+function comboAbrir(id, alEnfocar) {
+  const q = document.getElementById(id + '_q'), l = document.getElementById(id + '_l'); if (!q || !l) return;
+  const actual = cliente(document.getElementById(id).value);
+  const txt = alEnfocar && actual && q.value === actual.nombre ? '' : q.value;   // al entrar, muestra todos
+  const pal = normalizar(txt).split(/\s+/).filter(Boolean);
+  const res = [...S.clientes].filter(c => { const t = normalizar(c.nombre + ' ' + (c.localidad || '')); return pal.every(p => t.includes(p)); })
+    .sort((a, b) => { const qa = pal.length && normalizar(a.nombre).startsWith(pal[0]) ? 0 : 1, qb = pal.length && normalizar(b.nombre).startsWith(pal[0]) ? 0 : 1; return qa - qb || a.nombre.localeCompare(b.nombre); });
+  const st = _combo[id] = { res, sel: 0 };
+  l.innerHTML = res.length ? res.slice(0, 80).map((c, i) => `<div class="combo-op${i === st.sel ? ' act' : ''}" onmousedown="event.preventDefault();comboElegir('${id}',${i})">${esc(c.nombre)}<small>${esc(catCorto(c.categoria))}${c.localidad ? ' · ' + esc(c.localidad) : ''}</small></div>`).join('')
+    : '<div class="combo-op muted">No hay clientes con ese nombre</div>';
+  l.style.display = 'block';
+}
+function comboPintarSel(id) {
+  const l = document.getElementById(id + '_l'); if (!l) return;
+  l.querySelectorAll('.combo-op').forEach((e, i) => e.classList.toggle('act', i === _combo[id].sel));
+  const a = l.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
+}
+function comboTecla(ev, id) {
+  const st = _combo[id]; if (!st) return;
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); st.sel = Math.min(st.sel + 1, Math.min(st.res.length, 80) - 1); comboPintarSel(id); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); st.sel = Math.max(st.sel - 1, 0); comboPintarSel(id); }
+  else if (ev.key === 'Enter') { ev.preventDefault(); if (st.res.length) comboElegir(id, st.sel); }
+  else if (ev.key === 'Escape') { ev.stopPropagation(); document.getElementById(id + '_q').blur(); }
+}
+function comboElegir(id, i) {
+  const c = (_combo[id] || {}).res[i]; if (!c) return;
+  const h = document.getElementById(id), q = document.getElementById(id + '_q');
+  h.value = c.id; q.value = c.nombre; comboCerrar(id, true); q.blur();
+  const fn = h.dataset.fn; if (fn && typeof window[fn] === 'function') window[fn](c.id);
+}
+function comboCerrar(id, elegido) {
+  const l = document.getElementById(id + '_l'); if (l) l.style.display = 'none';
+  if (elegido) return;
+  const h = document.getElementById(id), q = document.getElementById(id + '_q'); if (!h || !q) return;
+  if (!q.value.trim() && h.value) { h.value = ''; const fn = h.dataset.fn; if (fn && typeof window[fn] === 'function') window[fn](''); return; }   // borró el nombre: sin cliente
+  const c = cliente(h.value); q.value = c ? c.nombre : '';   // si no eligió, vuelve a mostrar el que estaba
+}
+
 // ============ Inicio ============
 VISTAS.inicio = function () {
   const sg = seguimiento();
@@ -881,7 +939,7 @@ function formAgenda(id, mes) {
   if (!e && mes) fecha = anioAgenda + '-' + String(mes).padStart(2, '0') + '-01';
   abrirModal(`<h3 style="margin-top:0">${e ? 'Editar anotación' : 'Nueva anotación en la agenda'}</h3>
     <div class="grid g2"><div class="campo"><span class="lbl">Fecha</span><input class="in" type="date" id="agFecha" value="${fecha}"></div>
-      <div class="campo"><span class="lbl">Cliente (opcional)</span><select class="in" id="agCli"><option value="">—</option>${[...S.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(c => `<option value="${c.id}" ${e && e.clienteId === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div></div>
+      <div class="campo"><span class="lbl">Cliente (opcional)</span>${comboCliente('agCli', e && e.clienteId, '', { placeholder: 'Opcional: escribí el nombre…' })}</div></div>
     <div class="campo" style="margin-top:10px"><span class="lbl">Qué es</span><input class="in" id="agTexto" autofocus value="${esc(e ? e.texto : '')}" placeholder="Ej: Cumpleaños de Juan · Llamar por la válvula · Vence la lista" onkeydown="if(event.key==='Enter')guardarAgenda('${id || ''}')"></div>
     <label class="fila" style="margin-top:12px;cursor:pointer"><input type="checkbox" id="agAnual" ${e && e.anual ? 'checked' : ''}> Se repite todos los años</label>
     <div class="fila" style="margin-top:16px;justify-content:space-between">${e ? `<button class="btn rojo" onclick="borrarAgenda('${e.id}')">Borrar</button>` : '<span></span>'}
@@ -1975,8 +2033,7 @@ VISTAS.cotizador = function () {
     </div></div>
   <div class="grid g3">
     <div class="panel"><span class="lbl">Cliente</span>
-      <select class="in" id="selCli" onchange="cambiarClienteBorrador(this.value)"><option value="">— Elegí un cliente —</option>
-      ${CATEGORIAS.map(c => `<optgroup label="${esc(c.largo)}">${S.clientes.filter(x => x.categoria === c.id).sort((a, x) => a.nombre.localeCompare(x.nombre)).map(x => `<option value="${x.id}" ${x.id === b.clienteId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</optgroup>`).join('')}</select>
+      ${comboCliente('selCli', b.clienteId, 'cambiarClienteBorrador')}
       <div class="muted" style="margin-top:6px;font-size:12px">${cli ? esc(catCorto(cli.categoria)) + (cli.localidad ? ' · ' + esc(cli.localidad) : '') : ''} <a href="#" onclick="formCliente();return false">＋ cliente nuevo</a></div></div>
     <div class="panel"><span class="lbl">Validez del presupuesto</span>
       <div class="fila"><input class="in" type="number" min="1" style="width:80px" value="${b.validezDias}" onchange="B().validezDias=Math.max(1,parseInt(this.value)||1);guardar('borrador');pintar()">
@@ -2693,7 +2750,7 @@ function duplicar(id) {
   const p = S.presupuestos.find(x => x.id === id);
   abrirModal(`<h3 style="margin-top:0">Copiar el presupuesto ${numPresu(p)}</h3>
     <p class="muted">${p.items.length} artículos de ${esc(p.clienteNombre)} · ${fechaAR(p.fecha)} · total original ${plata(montoPresu(p))} + IVA.</p>
-    <div class="campo"><span class="lbl">¿Para qué cliente?</span><select class="in" id="dupCli">${opcionesClientes(p.clienteId)}</select></div>
+    <div class="campo"><span class="lbl">¿Para qué cliente?</span>${comboCliente('dupCli', p.clienteId)}</div>
     <div class="muted" style="font-size:12px;margin-top:6px">Si elegís otro cliente, los descuentos se recalculan con su escala.</div>
     <div class="campo" style="margin-top:10px"><span class="lbl">Precios</span>
       <label class="fila" style="gap:6px;cursor:pointer;padding:4px 0"><input type="radio" name="dupPrec" value="hoy" checked> <span><b>Actualizar a los precios de hoy</b> <span class="muted" style="font-size:12px">(lista actual y dólar $ ${fmt(S.dolar)})</span></span></label>
@@ -3694,7 +3751,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-04 09:41';
+const VERSION_APP = '2026-12-04 09:46';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

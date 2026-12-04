@@ -26,8 +26,7 @@ VISTAS.cotizador = function () {
     </div></div>
   <div class="grid g3">
     <div class="panel"><span class="lbl">Cliente</span>
-      <select class="in" id="selCli" onchange="cambiarClienteBorrador(this.value)"><option value="">— Elegí un cliente —</option>
-      ${CATEGORIAS.map(c => `<optgroup label="${esc(c.largo)}">${S.clientes.filter(x => x.categoria === c.id).sort((a, x) => a.nombre.localeCompare(x.nombre)).map(x => `<option value="${x.id}" ${x.id === b.clienteId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</optgroup>`).join('')}</select>
+      ${comboCliente('selCli', b.clienteId, 'cambiarClienteBorrador')}
       <div class="muted" style="margin-top:6px;font-size:12px">${cli ? esc(catCorto(cli.categoria)) + (cli.localidad ? ' · ' + esc(cli.localidad) : '') : ''} <a href="#" onclick="formCliente();return false">＋ cliente nuevo</a></div></div>
     <div class="panel"><span class="lbl">Validez del presupuesto</span>
       <div class="fila"><input class="in" type="number" min="1" style="width:80px" value="${b.validezDias}" onchange="B().validezDias=Math.max(1,parseInt(this.value)||1);guardar('borrador');pintar()">

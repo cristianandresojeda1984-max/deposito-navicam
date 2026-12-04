@@ -299,7 +299,7 @@ function formAgenda(id, mes) {
   if (!e && mes) fecha = anioAgenda + '-' + String(mes).padStart(2, '0') + '-01';
   abrirModal(`<h3 style="margin-top:0">${e ? 'Editar anotación' : 'Nueva anotación en la agenda'}</h3>
     <div class="grid g2"><div class="campo"><span class="lbl">Fecha</span><input class="in" type="date" id="agFecha" value="${fecha}"></div>
-      <div class="campo"><span class="lbl">Cliente (opcional)</span><select class="in" id="agCli"><option value="">—</option>${[...S.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(c => `<option value="${c.id}" ${e && e.clienteId === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div></div>
+      <div class="campo"><span class="lbl">Cliente (opcional)</span>${comboCliente('agCli', e && e.clienteId, '', { placeholder: 'Opcional: escribí el nombre…' })}</div></div>
     <div class="campo" style="margin-top:10px"><span class="lbl">Qué es</span><input class="in" id="agTexto" autofocus value="${esc(e ? e.texto : '')}" placeholder="Ej: Cumpleaños de Juan · Llamar por la válvula · Vence la lista" onkeydown="if(event.key==='Enter')guardarAgenda('${id || ''}')"></div>
     <label class="fila" style="margin-top:12px;cursor:pointer"><input type="checkbox" id="agAnual" ${e && e.anual ? 'checked' : ''}> Se repite todos los años</label>
     <div class="fila" style="margin-top:16px;justify-content:space-between">${e ? `<button class="btn rojo" onclick="borrarAgenda('${e.id}')">Borrar</button>` : '<span></span>'}
