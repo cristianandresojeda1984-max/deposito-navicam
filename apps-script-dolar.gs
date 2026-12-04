@@ -14,7 +14,7 @@ const HOJAS = {
   cajones: 'Cajones', registro: 'Registro', ultimo: '_ultimo_excel_stock',
   repos: 'Reposicionados', nexpro: 'NEXPRO',
   clientes: 'Clientes', presupuestos: 'Presupuestos', agenda: 'Agenda', notas: 'Anotaciones',
-  reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos'
+  reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -33,7 +33,9 @@ const TABLAS = {
   // Artículos que no son de Iveco: los cargan ellos y no los toca ninguna importación
   articulos: [['id', 'Código'], ['desc', 'Descripción'], ['tipo', 'Tipo (PI/PN)'], ['ubic', 'Ubicación'], ['stock', 'Stock', 'n'], ['precio', 'Precio $ sin IVA', 'n'], ['fecha', 'Actualizado']],
   // Pedidos para armar en el pañol (lo que se sacó de cada renglón va en Ítems)
-  pedidos: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['estado', 'Estado'], ['resumen', 'Resumen'], ['items', 'Ítems', 'j'], ['creado', 'Creado', 'n']]
+  pedidos: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['estado', 'Estado'], ['resumen', 'Resumen'], ['items', 'Ítems', 'j'], ['creado', 'Creado', 'n']],
+  // Sugerencias y correcciones que deja cualquiera que use la app
+  sugerencias: [['id', 'ID'], ['fecha', 'Fecha'], ['nombre', 'Quién'], ['seccion', 'Sección'], ['texto', 'Sugerencia'], ['estado', 'Estado'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n']]
 };
 
 const ENC = {

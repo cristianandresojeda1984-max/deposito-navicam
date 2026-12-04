@@ -268,6 +268,7 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
     <button class="nav" data-v="presupuestos" onclick="ir('presupuestos')"><span class="ic">☰</span>Presupuestos</button>
     <button class="nav" data-v="metricas" onclick="ir('metricas')"><span class="ic">▥</span>Métricas</button>
     <button class="nav" data-v="clientes" onclick="ir('clientes')"><span class="ic">☺</span>Clientes</button>
+    <button class="nav" data-v="sugerencias" onclick="ir('sugerencias')"><span class="ic">✉</span>Sugerencias</button>
     <button class="nav" data-v="agenda" onclick="ir('agenda')"><span class="ic">✿</span>Agenda</button>
     <button class="nav" data-v="anotaciones" onclick="ir('anotaciones')"><span class="ic">✎</span>Anotaciones</button>
     <button class="nav" data-v="historial" onclick="ir('historial')"><span class="ic">↺</span>Historial</button>
@@ -275,7 +276,7 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
     <div class="side-pie">
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-04 09:46</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-04 15:30</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -322,10 +323,10 @@ function dbBorrarTodo() {
 
 // ============ Estado ============
 const CLAVES = ['dolar', 'stock', 'precios', 'sobre', 'cajones', 'notas', 'ubicCambios', 'reposicionado', 'pedidoNegocio', 'promos',
-  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos'];
+  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias'];
 const S = {
   dolar: 1520, stock: [], precios: {}, sobre: [], cajones: [], notas: {}, ubicCambios: {}, reposicionado: {}, pedidoNegocio: {}, promos: {},
-  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: []
+  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: []
 };
 const MOTIVOS_BASE = ['Precio', 'Plazo de entrega', 'Sin stock', 'Lo compró en otro lado', 'Otro'];
 const CATEGORIAS = [
@@ -402,10 +403,11 @@ function cerrarModal() { document.getElementById('modal').classList.remove('on')
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { cerrarModal(); cerrarSug(); } });
 
 // ============ Navegación ============
-let vista = 'inicio';
+let vista = 'inicio', vistaPrevia = '';
 const VISTAS = {};
 function ir(v, opciones) {
   if (vista === 'pedido' && v !== 'pedido' && typeof salirDelPedido === 'function' && !salirDelPedido()) return;
+  if (vista !== v) vistaPrevia = vista;
   vista = v;
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   document.getElementById('side').classList.remove('abierto');
@@ -3493,11 +3495,77 @@ function avisarVencimientos() {
   }
 })();
 
+// ============ Sugerencias: cualquiera que use la app deja correcciones o ideas (quedan en la planilla) ============
+const SECCIONES_SUG = [['inicio', 'Inicio'], ['deposito', 'Depósito'], ['pedido', 'Armar pedido'], ['sobre', 'Sobre stock'], ['articulos', 'Artículos propios'],
+  ['lista', 'Lista de precios'], ['cotizador', 'Cotizador'], ['presupuestos', 'Presupuestos'], ['metricas', 'Métricas'], ['clientes', 'Clientes'],
+  ['agenda', 'Agenda'], ['notas', 'Anotaciones'], ['historial', 'Historial'], ['datos', 'Datos y ajustes'], ['otra', 'Otra / general']];
+const ESTADOS_SUG = { nueva: ['Nueva', 't-amber'], vista: ['Vista', 't-blue'], hecha: ['Hecha', 't-green'], descartada: ['Descartada', 't-gris'] };
+let sugFiltro = 'abiertas';
+function nombreSug() { try { return localStorage.getItem('navicam_sug_nombre') || ''; } catch (e) { return ''; } }
+
+VISTAS.sugerencias = function () {
+  const sec = SECCIONES_SUG.some(s => s[0] === vistaPrevia) ? vistaPrevia : 'otra';
+  const l = S.sugerencias.slice().sort((a, b) => (b.creado || 0) - (a.creado || 0))
+    .filter(s => sugFiltro === 'todas' || (sugFiltro === 'abiertas' ? ['nueva', 'vista', ''].includes(s.estado || '') : s.estado === sugFiltro));
+  const cuenta = e => S.sugerencias.filter(s => (s.estado || 'nueva') === e).length;
+  main(`<div class="cab"><div><h1>Sugerencias</h1><div class="sub">¿Algo anda mal o se te ocurre una mejora? Dejalo acá: queda guardado en la planilla y se revisa.</div></div></div>
+  <div class="panel">
+    <div class="grid g3">
+      <div class="campo"><span class="lbl">Tu nombre</span><input class="in" id="sgNom" value="${esc(nombreSug())}" placeholder="Ej: Juan"></div>
+      <div class="campo"><span class="lbl">¿En qué parte de la app?</span><select class="in" id="sgSec">${SECCIONES_SUG.map(s => `<option value="${s[0]}" ${s[0] === sec ? 'selected' : ''}>${s[1]}</option>`).join('')}</select></div>
+    </div>
+    <div class="campo" style="margin-top:8px"><span class="lbl">Qué pasa o qué te gustaría</span><textarea class="in" id="sgTxt" rows="4" placeholder="Contalo con tus palabras. Si es un error: qué hiciste, qué esperabas y qué pasó (con el código del artículo o el N.º de presupuesto, si aplica)."></textarea></div>
+    <div class="fila" style="justify-content:flex-end;margin-top:8px"><button class="btn pri" onclick="enviarSug()">✉ Enviar sugerencia</button></div>
+  </div>
+  <div class="fila" style="margin:14px 0 8px;gap:6px">
+    ${[['abiertas', `Pendientes (${cuenta('nueva') + cuenta('vista')})`], ['hecha', `Hechas (${cuenta('hecha')})`], ['descartada', `Descartadas (${cuenta('descartada')})`], ['todas', 'Todas']].map(f => `<button class="btn chico ${sugFiltro === f[0] ? 'pri' : ''}" onclick="sugFiltro='${f[0]}';pintar()">${f[1]}</button>`).join('')}
+  </div>
+  ${l.length ? l.map(s => {
+    const e = ESTADOS_SUG[s.estado] || ESTADOS_SUG.nueva; const secN = (SECCIONES_SUG.find(x => x[0] === s.seccion) || [0, s.seccion || ''])[1];
+    return `<div class="panel" style="margin-bottom:8px">
+      <div class="fila" style="justify-content:space-between;align-items:flex-start;gap:8px">
+        <div class="muted" style="font-size:12px">${esc(s.fecha || '')} · <b style="color:var(--txt)">${esc(s.nombre || 'Sin nombre')}</b> · ${esc(secN)}</div>
+        <select class="in" style="width:auto;padding:3px 6px;font-size:12px" onchange="estadoSug('${s.id}',this.value)">${Object.keys(ESTADOS_SUG).map(k => `<option value="${k}" ${k === (s.estado || 'nueva') ? 'selected' : ''}>${ESTADOS_SUG[k][0]}</option>`).join('')}</select>
+      </div>
+      <div style="white-space:pre-wrap;margin-top:6px">${esc(s.texto || '')}</div>
+      ${s.respuesta ? `<div style="margin-top:8px;padding:8px 10px;border-left:3px solid var(--green);background:var(--panel2);font-size:13px;white-space:pre-wrap"><b>Respuesta:</b> ${esc(s.respuesta)}</div>` : ''}
+      <div class="fila" style="justify-content:flex-end;margin-top:6px;gap:6px"><span class="tag ${e[1]}">${e[0]}</span><button class="btn chico" onclick="responderSug('${s.id}')">✎ Respuesta</button><button class="btn chico rojo" onclick="borrarSug('${s.id}')">✕</button></div>
+    </div>`;
+  }).join('') : '<div class="vacio">No hay sugerencias acá.</div>'}`);
+};
+async function enviarSug() {
+  const nombre = document.getElementById('sgNom').value.trim(), seccion = document.getElementById('sgSec').value, texto = document.getElementById('sgTxt').value.trim();
+  if (!nombre) { aviso('Poné tu nombre, así se sabe de quién es', 'err'); document.getElementById('sgNom').focus(); return; }
+  if (texto.length < 5) { aviso('Escribí la sugerencia', 'err'); document.getElementById('sgTxt').focus(); return; }
+  try { localStorage.setItem('navicam_sug_nombre', nombre); } catch (e) {}
+  const d = new Date();
+  const doc = { id: 'sg' + uid(), fecha: d.toLocaleDateString('es-AR') + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), nombre, seccion, texto, estado: 'nueva', respuesta: '', creado: Date.now() };
+  if (!await docGuardar('sugerencias', doc, { tipo: 'Sugerencia', detalle: `${nombre}: ${texto.slice(0, 60)}` })) return;
+  S.sugerencias.push(doc); guardar('sugerencias'); sugFiltro = 'abiertas'; pintar();
+  aviso('¡Gracias! La sugerencia quedó guardada', 'ok');
+}
+async function guardarSug(s, detalle) {
+  if (!await docGuardar('sugerencias', s, { tipo: 'Sugerencia', detalle })) return false;
+  guardar('sugerencias'); pintar(); return true;
+}
+function estadoSug(id, v) { const s = S.sugerencias.find(x => x.id === id); if (!s) return; s.estado = v; guardarSug(s, `${s.nombre}: marcada ${ESTADOS_SUG[v][0]}`); }
+function responderSug(id) {
+  const s = S.sugerencias.find(x => x.id === id); if (!s) return;
+  const r = prompt('Respuesta (queda visible para todos):', s.respuesta || ''); if (r === null) return;
+  s.respuesta = r.trim(); if (s.respuesta && (s.estado || 'nueva') === 'nueva') s.estado = 'vista';
+  guardarSug(s, `${s.nombre}: respuesta`);
+}
+async function borrarSug(id) {
+  const s = S.sugerencias.find(x => x.id === id); if (!s || !confirm('¿Borrar esta sugerencia?')) return;
+  if (!await docBorrar('sugerencias', id, { tipo: 'Sugerencia', detalle: `Borrada (${s.nombre})` })) return;
+  S.sugerencias = S.sugerencias.filter(x => x.id !== id); guardar('sugerencias'); pintar();
+}
+
 // ============ Conexión con la planilla de Google (servidor compartido) ============
 // Todo lo compartido vive en la planilla "Navicam App Datos". Este dispositivo guarda una copia para abrir rápido y sin señal.
 const URL_API_PROD = 'https://script.google.com/macros/s/AKfycbwY3sVIFHj0Nbymj8P66lrOXABlW_Knh6xIFuY-mU539xOPD8VVk-NPNpR87scLpiTJBg/exec';
 const URL_API = (() => { try { const u = new URLSearchParams(location.search).get('api'); if (u && /^http:\/\/localhost(:\d+)?\//.test(u)) return u; } catch (e) {} return URL_API_PROD; })();
-const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos'];
+const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias'];
 
 function fetchConLimite(url, opciones, ms) {
   const ac = new AbortController();
@@ -3593,6 +3661,7 @@ function aplicarTabla(t, docs) {
   else if (t === 'motivos') { const l = docs.slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)).map(d => d.id); S.motivos = l.length ? l : MOTIVOS_BASE.slice(); }
   else if (t === 'pedidos') { S.pedidos = docs.map(d => Object.assign({}, d, { items: Array.isArray(d.items) ? d.items : [] })); marcarPedidos(); }
   else if (t === 'articulos') { S.propios = {}; docs.forEach(d => { S.propios[d.id] = { desc: d.desc || '', tipo: d.tipo || '', ubic: d.ubic || '', stock: d.stock, precio: d.precio, fecha: d.fecha || '' }; }); }
+  else if (t === 'sugerencias') S.sugerencias = docs.slice();
   else if (t === 'ajustes') { const a = { ...AJUSTES_BASE }; docs.forEach(d => { a[d.id] = d.id === 'validez' ? Number(d.valor) || 7 : d.valor; }); S.ajustes = a; }
   guardar(t === 'articulos' ? 'propios' : t);
 }
@@ -3655,7 +3724,7 @@ function estadoSync(e) {
     + (planillaUrl ? ` · <a href="${esc(planillaUrl)}" target="_blank">planilla</a>` : '');
 }
 // ---- Protección: este dispositivo nunca se vacía por una respuesta rara del servidor ----
-const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos' };
+const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias' };
 function cantidadLocal(t) {
   const n = o => Array.isArray(o) ? o.length : o ? Object.keys(o).length : 0;
   return { clientes: n(S.clientes), presupuestos: n(S.presupuestos), reemplazos: n(S.reemplazos), notas: n(S.notas), agenda: n(S.agenda), stock: n(S.stock), precios: n(S.precios), repos: n(S.reposicionado), nexpro: n(S.nexpro), sobre: n(S.sobre), articulos: n(S.propios), pedidos: n(S.pedidos) }[t] || 0;
@@ -3751,7 +3820,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-04 09:46';
+const VERSION_APP = '2026-12-04 15:30';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
