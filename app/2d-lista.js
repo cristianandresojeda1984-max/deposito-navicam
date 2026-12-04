@@ -159,7 +159,7 @@ function lpFicha() {
         <span class="fila" style="margin-top:6px;gap:8px"><button class="btn chico" id="lpNotaBtn" disabled onclick="guardarNotaLista('${esc(cod)}')">💾 Guardar nota</button><span class="lp-chico" id="lpNotaEst">${nota.fecha ? 'Guardada ' + esc(nota.fecha) : ''}</span></span></span></div>
     </div>
     <div class="lp-caja fila" style="gap:8px">
-      <span class="lp-k">Cantidad</span><input class="in" id="lpCant" type="number" min="1" value="1" style="width:80px;text-align:right" onkeydown="if(event.key==='Enter'){event.preventDefault();alCarritoLista('${esc(cod)}');document.getElementById('lpQ').focus()}">
+      <span class="lp-k">Cantidad</span><span class="lp-cant"><button type="button" onclick="pasoCant('lpCant',-1)" title="Menos">−</button><input class="in" id="lpCant" type="number" min="1" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();alCarritoLista('${esc(cod)}');document.getElementById('lpQ').focus()}"><button type="button" onclick="pasoCant('lpCant',1)" title="Más">+</button></span>
       <button class="btn pri" onclick="alCarritoLista('${esc(cod)}');document.getElementById('lpQ').focus()">＋ Carrito</button>
       <span class="lp-chico">o en el buscador: <b>+${enCarr ? '' : ''}3</b> y Enter${enCarr ? ` · ya hay <b>${fmt(enCarr.cant, 0)}</b> en el carrito` : ''}</span>
     </div>`;
@@ -206,7 +206,7 @@ function lpCarrito() {
       <div style="min-width:0;flex:1"><a href="#" class="num" style="color:var(--amber)" onclick="verFichaLista('${esc(x.cod)}');return false">${esc(x.cod)}</a> ${a.D ? `<span class="muted" style="font-size:12px">D ${esc(a.D)}</span>` : ''}
         <div class="muted" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.desc || '')}</div>
         <div style="font-size:12px">${pr ? plata(pr) + ' c/u' : '<span class="muted">sin precio</span>'}</div></div>
-      <input class="in" type="number" min="1" value="${x.cant}" style="width:64px;text-align:right" onchange="cantCarrito(${i},this.value)">
+      <span class="lp-cant"><button type="button" onclick="cantCarrito(${i},${x.cant - 1})" title="Menos">−</button><input class="in" type="number" min="1" value="${x.cant}" onchange="cantCarrito(${i},this.value)"><button type="button" onclick="cantCarrito(${i},${x.cant + 1})" title="Más">+</button></span>
       <div class="der num" style="width:96px;font-size:13px">${pr ? plata(pr * x.cant) : '—'}</div>
       <button class="btn chico" title="Sacar del carrito" onclick="sacarCarrito(${i})">✕</button></div>`;
   }).join('');
@@ -222,7 +222,8 @@ function lpCarrito() {
       <button class="btn azul" onclick="pasarCarrito('pedido')">☑ Pasar a armar pedido</button>
       <button class="btn rojo" onclick="vaciarCarrito()">Vaciar carrito</button></div>` : ''}</div>`;
 }
-function cantCarrito(i, v) { const c = leerCarrito(); if (!c[i]) return; c[i].cant = Math.max(1, parseInt(v) || 1); grabarCarrito(c); lpCarrito(); }
+function pasoCant(id, d) { const el = document.getElementById(id); if (!el) return; el.value = Math.max(1, (parseInt(el.value) || 1) + d); }
+function cantCarrito(i, v) { const c = leerCarrito(); if (!c[i]) return; c[i].cant = Math.max(1, parseInt(v) || 1); grabarCarrito(c); lpCarrito(); if (lp.ficha && !document.getElementById('lpFicha').contains(document.activeElement)) lpFicha(); }
 function sacarCarrito(i) { const c = leerCarrito(); c.splice(i, 1); grabarCarrito(c); lpCarrito(); if (lp.ficha) lpFicha(); }
 function vaciarCarrito() { if (!confirm('¿Vaciar el carrito?')) return; grabarCarrito([]); lpCarrito(); if (lp.ficha) lpFicha(); }
 

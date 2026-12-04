@@ -215,3 +215,10 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
 .lp-claro .lp-sw button.on{background:#f2b233;color:#1a1300}
 .lp-claro .tag{filter:saturate(1.2) brightness(.85)}
 .lp-claro .aviso,.lp-claro #aviso{color:#fff}
+
+.lp-cant{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.lp-cant button{width:30px;border:0;background:var(--panel2);color:var(--txt);font-size:17px;font-weight:700;cursor:pointer;line-height:1}
+.lp-cant button:hover{background:var(--amber);color:#1a1300}
+.lp-cant .in{width:52px;border:0;border-radius:0;text-align:center;padding:5px 2px;-moz-appearance:textfield}
+.lp-cant .in::-webkit-outer-spin-button,.lp-cant .in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.lp-claro .lp-cant{border-color:#c3cbd9}.lp-claro .lp-cant .in{background:#fff}
