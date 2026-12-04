@@ -243,6 +243,11 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
 .combo-op small{color:var(--muted);font-size:11px;white-space:nowrap}
 .combo-op:hover,.combo-op.act{background:var(--panel2);box-shadow:inset 3px 0 0 var(--amber)}
 
+.sg-capt{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sg-capt img{height:90px;max-width:160px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:pointer;background:var(--panel2)}
+.sg-mini{position:relative;display:inline-block}
+.sg-mini button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;font-size:12px}
+
 </style>
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
@@ -276,7 +281,7 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
     <div class="side-pie">
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-04 15:30</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-04 15:33</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -3514,8 +3519,12 @@ VISTAS.sugerencias = function () {
       <div class="campo"><span class="lbl">Tu nombre</span><input class="in" id="sgNom" value="${esc(nombreSug())}" placeholder="Ej: Juan"></div>
       <div class="campo"><span class="lbl">¿En qué parte de la app?</span><select class="in" id="sgSec">${SECCIONES_SUG.map(s => `<option value="${s[0]}" ${s[0] === sec ? 'selected' : ''}>${s[1]}</option>`).join('')}</select></div>
     </div>
-    <div class="campo" style="margin-top:8px"><span class="lbl">Qué pasa o qué te gustaría</span><textarea class="in" id="sgTxt" rows="4" placeholder="Contalo con tus palabras. Si es un error: qué hiciste, qué esperabas y qué pasó (con el código del artículo o el N.º de presupuesto, si aplica)."></textarea></div>
-    <div class="fila" style="justify-content:flex-end;margin-top:8px"><button class="btn pri" onclick="enviarSug()">✉ Enviar sugerencia</button></div>
+    <div class="campo" style="margin-top:8px"><span class="lbl">Qué pasa o qué te gustaría</span><textarea class="in" id="sgTxt" rows="4" onpaste="pegarCapturaSug(event)" placeholder="Contalo con tus palabras. Si es un error: qué hiciste, qué esperabas y qué pasó (con el código del artículo o el N.º de presupuesto, si aplica)."></textarea></div>
+    <div class="fila" style="justify-content:space-between;margin-top:8px;gap:8px;flex-wrap:wrap">
+      <div class="fila" style="gap:8px"><label class="btn">📷 Adjuntar captura<input type="file" accept="image/*" multiple style="display:none" onchange="elegirCapturasSug(this.files);this.value=''"></label>
+        <span class="muted" style="font-size:12px">o pegala con Ctrl+V en el texto · hasta ${MAX_CAPT} imágenes</span></div>
+      <button class="btn pri" onclick="enviarSug()">✉ Enviar sugerencia</button></div>
+    <div id="sgCapt" class="sg-capt"></div>
   </div>
   <div class="fila" style="margin:14px 0 8px;gap:6px">
     ${[['abiertas', `Pendientes (${cuenta('nueva') + cuenta('vista')})`], ['hecha', `Hechas (${cuenta('hecha')})`], ['descartada', `Descartadas (${cuenta('descartada')})`], ['todas', 'Todas']].map(f => `<button class="btn chico ${sugFiltro === f[0] ? 'pri' : ''}" onclick="sugFiltro='${f[0]}';pintar()">${f[1]}</button>`).join('')}
@@ -3528,20 +3537,87 @@ VISTAS.sugerencias = function () {
         <select class="in" style="width:auto;padding:3px 6px;font-size:12px" onchange="estadoSug('${s.id}',this.value)">${Object.keys(ESTADOS_SUG).map(k => `<option value="${k}" ${k === (s.estado || 'nueva') ? 'selected' : ''}>${ESTADOS_SUG[k][0]}</option>`).join('')}</select>
       </div>
       <div style="white-space:pre-wrap;margin-top:6px">${esc(s.texto || '')}</div>
+      ${(s.imagenes || []).length ? `<div class="sg-capt">${s.imagenes.map(id => `<img data-cap="${esc(id)}" alt="captura" onclick="verCapturaSug('${esc(id)}')" title="Ver grande">`).join('')}</div>` : ''}
       ${s.respuesta ? `<div style="margin-top:8px;padding:8px 10px;border-left:3px solid var(--green);background:var(--panel2);font-size:13px;white-space:pre-wrap"><b>Respuesta:</b> ${esc(s.respuesta)}</div>` : ''}
       <div class="fila" style="justify-content:flex-end;margin-top:6px;gap:6px"><span class="tag ${e[1]}">${e[0]}</span><button class="btn chico" onclick="responderSug('${s.id}')">✎ Respuesta</button><button class="btn chico rojo" onclick="borrarSug('${s.id}')">✕</button></div>
     </div>`;
   }).join('') : '<div class="vacio">No hay sugerencias acá.</div>'}`);
+  pintarAdjuntosSug(); cargarMiniaturasSug();
 };
+// ---- capturas: se achican en el equipo (máx. 1600 px) y se suben a una carpeta privada de Drive
+const MAX_CAPT = 3;
+let adjSug = [];   // [{ mime, b64, url }]
+const _capCache = {};
+function achicarImagen(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onerror = () => rej(new Error('No se pudo leer la imagen'));
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => rej(new Error('El archivo no es una imagen'));
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        const url = c.toDataURL('image/jpeg', 0.82);
+        res({ mime: 'image/jpeg', b64: url.split(',')[1], url });
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+async function elegirCapturasSug(files) {
+  for (const f of Array.from(files || [])) {
+    if (!/^image\//.test(f.type)) continue;
+    if (adjSug.length >= MAX_CAPT) { aviso(`Hasta ${MAX_CAPT} capturas por sugerencia`, 'err'); break; }
+    try { adjSug.push(await achicarImagen(f)); } catch (e) { aviso(e.message, 'err'); }
+  }
+  pintarAdjuntosSug();
+}
+function pegarCapturaSug(ev) {
+  const fs = Array.from((ev.clipboardData || {}).items || []).filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile());
+  if (!fs.length) return;
+  ev.preventDefault(); elegirCapturasSug(fs);
+}
+function pintarAdjuntosSug() {
+  const el = document.getElementById('sgCapt'); if (!el) return;
+  el.innerHTML = adjSug.map((a, i) => `<span class="sg-mini"><img src="${a.url}" alt="captura"><button title="Sacar" onclick="adjSug.splice(${i},1);pintarAdjuntosSug()">✕</button></span>`).join('');
+}
+async function subirCapturaSug(a) {
+  const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'subirImagen', mime: a.mime, b64: a.b64 }) }, 90000);
+  const d = await r.json(); if (!d.ok) throw new Error(d.error || 'No se pudo subir la captura');
+  return d.id;
+}
+async function traerCaptura(id) {
+  if (_capCache[id]) return _capCache[id];
+  const d = await apiGet({ accion: 'imagen', id }, 30000);
+  if (!d.ok) throw new Error(d.error || 'No se pudo traer la captura');
+  return (_capCache[id] = 'data:' + d.mime + ';base64,' + d.b64);
+}
+function cargarMiniaturasSug() {
+  document.querySelectorAll('img[data-cap]').forEach(async im => { try { im.src = await traerCaptura(im.dataset.cap); } catch (e) { im.alt = '(no se pudo cargar)'; } });
+}
+async function verCapturaSug(id) {
+  try { const u = await traerCaptura(id); abrirModal(`<img src="${u}" style="max-width:100%;display:block;margin:auto"><div class="fila" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>`); }
+  catch (e) { aviso(e.message, 'err'); }
+}
 async function enviarSug() {
   const nombre = document.getElementById('sgNom').value.trim(), seccion = document.getElementById('sgSec').value, texto = document.getElementById('sgTxt').value.trim();
   if (!nombre) { aviso('Poné tu nombre, así se sabe de quién es', 'err'); document.getElementById('sgNom').focus(); return; }
   if (texto.length < 5) { aviso('Escribí la sugerencia', 'err'); document.getElementById('sgTxt').focus(); return; }
   try { localStorage.setItem('navicam_sug_nombre', nombre); } catch (e) {}
+  const imagenes = [];
+  if (adjSug.length) {
+    const t = avisoFijo(`Subiendo ${adjSug.length} captura${adjSug.length > 1 ? 's' : ''}…`);
+    try { for (const a of adjSug) imagenes.push(await subirCapturaSug(a)); }
+    catch (e) { aviso('❌ ' + e.message + '. No se envió la sugerencia.', 'err'); return; }
+    finally { t.remove(); }
+  }
   const d = new Date();
-  const doc = { id: 'sg' + uid(), fecha: d.toLocaleDateString('es-AR') + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), nombre, seccion, texto, estado: 'nueva', respuesta: '', creado: Date.now() };
+  const doc = { id: 'sg' + uid(), imagenes, fecha: d.toLocaleDateString('es-AR') + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), nombre, seccion, texto, estado: 'nueva', respuesta: '', creado: Date.now() };
   if (!await docGuardar('sugerencias', doc, { tipo: 'Sugerencia', detalle: `${nombre}: ${texto.slice(0, 60)}` })) return;
-  S.sugerencias.push(doc); guardar('sugerencias'); sugFiltro = 'abiertas'; pintar();
+  S.sugerencias.push(doc); guardar('sugerencias'); adjSug = []; sugFiltro = 'abiertas'; pintar();
   aviso('¡Gracias! La sugerencia quedó guardada', 'ok');
 }
 async function guardarSug(s, detalle) {
@@ -3820,7 +3896,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-04 15:30';
+const VERSION_APP = '2026-12-04 15:33';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

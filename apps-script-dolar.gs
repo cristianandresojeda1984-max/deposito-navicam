@@ -35,7 +35,7 @@ const TABLAS = {
   // Pedidos para armar en el pañol (lo que se sacó de cada renglón va en Ítems)
   pedidos: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['estado', 'Estado'], ['resumen', 'Resumen'], ['items', 'Ítems', 'j'], ['creado', 'Creado', 'n']],
   // Sugerencias y correcciones que deja cualquiera que use la app
-  sugerencias: [['id', 'ID'], ['fecha', 'Fecha'], ['nombre', 'Quién'], ['seccion', 'Sección'], ['texto', 'Sugerencia'], ['estado', 'Estado'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n']]
+  sugerencias: [['id', 'ID'], ['fecha', 'Fecha'], ['nombre', 'Quién'], ['seccion', 'Sección'], ['texto', 'Sugerencia'], ['estado', 'Estado'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['imagenes', 'Capturas (IDs en Drive)', 'j']]
 };
 
 const ENC = {
@@ -408,6 +408,7 @@ function doGet(e) {
     return salida({ meta: leerMeta(tipo), datos: datos });
   }
   if (accion === 'registro') return salida({ registro: leerRegistro(500) });
+  if (accion === 'imagen') return salida(leerImagen(e.parameter.id));
   if (accion === 'tabla') {
     const t = e.parameter.t;
     if (!TABLAS[t]) return salida({ ok: false, error: 'tabla desconocida' });
@@ -427,6 +428,8 @@ function doPost(e) {
   try {
     const datos = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (datos.accion === 'sobre') return salida(aplicarOperacion(datos.op || {}));
+    if (datos.accion === 'subirImagen') return salida(subirImagen(datos));
+    if (datos.accion) return salida({ ok: false, error: 'acción desconocida: ' + datos.accion });
     return salida(guardarDolar(datos.dolar));
   } catch (err) {
     return salida({ ok: false, error: String(err) });
@@ -690,4 +693,36 @@ function migrar() {
   });
   p.setProperty('migrado', 'si');
   Logger.log('Migración terminada: ' + planilla().getUrl());
+}
+
+
+// ============ Capturas de las sugerencias: se guardan en una carpeta privada de Drive (no se comparten) ============
+function carpetaCapturas() {
+  const p = PropertiesService.getScriptProperties();
+  const id = p.getProperty('carpeta_capturas');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const f = DriveApp.createFolder('Navicam App - Capturas de sugerencias');
+  p.setProperty('carpeta_capturas', f.getId());
+  return f;
+}
+function subirImagen(d) {
+  const mime = String(d.mime || '');
+  if (!/^image\/(jpeg|png|webp)$/.test(mime)) return { ok: false, error: 'Solo imágenes JPG o PNG' };
+  const b64 = String(d.b64 || '');
+  if (!b64 || b64.length > 6000000) return { ok: false, error: 'La imagen es demasiado grande' };
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const nombre = 'sugerencia_' + Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd_HH-mm-ss') + '_' + Math.random().toString(36).slice(2, 6) + '.' + ext;
+  const f = carpetaCapturas().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, nombre));
+  return { ok: true, id: f.getId() };
+}
+function leerImagen(id) {
+  try {
+    const f = DriveApp.getFileById(String(id || ''));
+    const carpeta = carpetaCapturas().getId();
+    const padres = f.getParents(); let dentro = false;
+    while (padres.hasNext()) if (padres.next().getId() === carpeta) dentro = true;
+    if (!dentro) return { ok: false, error: 'No es una captura de sugerencias' };   // solo se entregan archivos de esa carpeta
+    const b = f.getBlob();
+    return { ok: true, mime: b.getContentType(), b64: Utilities.base64Encode(b.getBytes()) };
+  } catch (e) { return { ok: false, error: 'No se encontró la captura' }; }
 }
