@@ -43,7 +43,7 @@ VISTAS.cotizador = function () {
     <div class="fila" style="align-items:flex-end">
       <div class="busca" style="flex:1;min-width:240px"><span class="lbl">Código o descripción</span>
         <input class="in" id="busq" autocomplete="off" placeholder="Ej: 2992242 o filtro aceite" oninput="sugerir(this.value)" onkeydown="teclaBusq(event)"><div class="sug" id="sug" style="display:none"></div></div>
-      <div class="campo" style="width:90px"><span class="lbl">Cantidad</span><input class="in" id="cantNueva" type="number" min="1" value="1" onkeydown="if(event.key==='Enter')agregarDesdeBuscador()"></div>
+      <div class="campo" style="width:auto"><span class="lbl">Cantidad</span><span class="lp-cant"><button type="button" title="Menos" onclick="pasoCant('cantNueva',-1)">−</button><input class="in" id="cantNueva" type="number" min="1" value="1" onkeydown="if(event.key==='Enter')agregarDesdeBuscador()"><button type="button" title="Más" onclick="pasoCant('cantNueva',1)">+</button></span></div>
       <button class="btn pri" onclick="agregarDesdeBuscador()">Agregar</button>
       <button class="btn azul" onclick="formPegar()">Pegar códigos y cantidades</button>
       <button class="btn" onclick="formCopiarAnterior()">Copiar de un presupuesto anterior</button>
@@ -84,7 +84,7 @@ function tablaBorrador(b, cli) {
         ${marca === 'OTRO' ? `<input class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:12px" placeholder="¿Qué marca?" value="${esc(l.marcaTxt || '')}" onchange="B().items[${i}].marcaTxt=this.value.trim().toUpperCase();guardar('borrador')">` : ''}
         ${marca === 'NEXPRO' && nx.length > 1 ? `<select class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:11px" title="Hay ${nx.length} equivalentes NEXPRO" onchange="elegirNexpro(${i},this.value)">${nx.map((x, k) => `<option value="${k}" ${x[0] === l.cod ? 'selected' : ''} title="${esc(x[4])}">${esc(x[0])}</option>`).join('')}</select>` : ''}
         ${marca === 'NEXPRO' && !nx.length ? '<div class="tag t-red" style="white-space:normal;margin-top:4px">Sin equivalente: precio a mano</div>' : ''}`}</td>
-      <td class="der"><input class="in" type="number" min="1" value="${l.cant}" style="width:66px;text-align:right" onchange="cambiarCant(${i},this.value)"></td>
+      <td class="der"><span class="lp-cant"><button type="button" title="Menos" onclick="cambiarCant(${i},Math.max(1,${l.cant}-1))">−</button><input class="in" type="number" min="1" value="${l.cant}" onchange="cambiarCant(${i},this.value)"><button type="button" title="Más" onclick="cambiarCant(${i},${l.cant}+1)">+</button></span></td>
       <td class="cen">${esc(l.D || '—')}</td>
       <td class="der num">${precioEditable ? `<input class="in" placeholder="$ a mano" style="width:110px;text-align:right" value="${l.listaManual ? fmt(l.listaManual) : ''}" onchange="ponerListaManual(${i},this.value)">` : plata(l.listaArs)}</td>
       <td class="der"><div class="fila" style="justify-content:flex-end;gap:4px;flex-wrap:nowrap">${alt}<input class="in" type="number" step="0.5" value="${l.descPct}" style="width:64px;text-align:right" onchange="ponerDesc(${i},this.value)"></div>

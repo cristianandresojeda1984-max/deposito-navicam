@@ -234,3 +234,4 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
 .sg-capt img{height:90px;max-width:160px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:pointer;background:var(--panel2)}
 .sg-mini{position:relative;display:inline-block}
 .sg-mini button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;font-size:12px}
+td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:4px 1px}
