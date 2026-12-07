@@ -161,7 +161,7 @@ function lpFicha() {
         <span class="lp-cant"><button type="button" onclick="pasoCant('lpSobNueva',-1)">−</button><input class="in" type="number" min="1" id="lpSobNueva" value="1"><button type="button" onclick="pasoCant('lpSobNueva',1)">+</button></span>
         <button class="btn chico pri" onclick="agregarSobreLista('${esc(cod)}')">＋ Agregar</button></div>`}</div>` : ''}
     <div class="lp-caja" id="lpReem">
-      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo Iveco</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
+      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
         ${reems.length ? reems.map(c => { const fin = reemplazosFinales(c); const st = stockPartes(infoArticulo(c)).total;
           return `<div style="margin-bottom:3px">${linkCod(c)} <span class="lp-chico">${esc(infoArticulo(c).desc || '')} · exist. ${fmt(st || 0, 0)}</span>
             ${fin.length ? `<span class="lp-chico"> → ahora ${fin.map(f => linkCod(f.cod)).join(', ')}</span>` : ''}
@@ -172,8 +172,8 @@ function lpFicha() {
       </span></div>
       ${deQuien.length ? r('Reemplaza a', deQuien.map(linkCod).join(', ')) : ''}
     </div>
-    <div class="lp-caja">
-      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Equiv. NEXPRO</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
+    ${nxDe.length && !nxs.length && !lp.editNx ? `<div class="lp-caja">${r('NEXPRO de', nxDe.map(c => `${linkCod(c)} <span class="lp-chico">${esc(infoArticulo(c).desc || '')}</span>`).join('<br>'))}</div>` : `<div class="lp-caja">
+      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">NEXPRO</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
         ${nxs.length ? nxs.map(c => { const x = infoNexproLista(c); const ai = infoArticulo(c); const usd = (x && Number(x[2])) || ai.usd;
           return `<div style="margin-bottom:3px">${linkCod(c)} <span class="lp-chico">${esc((x && x[1]) || ai.desc || '')}${usd ? ' · ' + plata(usd * S.dolar) : ''} · exist. ${fmt(stockPartes(ai).total || 0, 0)}</span>
             ${lp.editNx ? `<button class="btn chico rojo" onclick="sacarNxLista('${esc(cod)}','${esc(c)}')">Sacar</button>` : ''}</div>`; }).join('') : '<span>—</span>'}
@@ -182,7 +182,7 @@ function lpFicha() {
           : `<button class="btn chico" style="margin-top:4px" onclick="lp.editNx=true;lpFicha();document.getElementById('lpNxIn').focus()">${nxs.length ? '✎ Editar equivalentes' : '＋ Cargar'}</button>`}
       </span></div>
       ${nxDe.length ? r('NEXPRO de', nxDe.map(linkCod).join(', ')) : ''}
-    </div>
+    </div>`}
     <div class="lp-caja">
       <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Anotación</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
         <textarea class="in" id="lpNota" rows="2" placeholder="Escribí una nota y tocá Guardar (o Ctrl+Enter)" oninput="notaListaCambio()" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();guardarNotaLista('${esc(cod)}')}">${esc(nota.texto)}</textarea>
