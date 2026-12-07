@@ -289,7 +289,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-07 15:48</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-07 16:32</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -3140,13 +3140,24 @@ function valorCelda(v) { const s = String(v === undefined || v === null ? '' : v
 
 // ============ Métricas ============
 let mPeriodo = null, mCat = 'todas', mCli = 'todos', mVen = 'todos';
+let mVer = 'mes', mSemana = null, mDia = null;   // ver por mes, semana (lunes a domingo) o día
+function lunesDe(iso) { const d = new Date(iso.slice(0, 10) + 'T12:00:00'); return sumarDias(iso.slice(0, 10), -((d.getDay() + 6) % 7)); }
+function enPeriodo(p) {
+  const f = String(p.fecha || '').slice(0, 10);
+  if (mVer === 'dia') return f === mDia;
+  if (mVer === 'semana') return f >= mSemana && f <= sumarDias(mSemana, 6);
+  return mPeriodo === 'todo' || mesDe(f) === mPeriodo;
+}
+const DIAS_C = ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sá'];
+function txtSemana(l) { return `Semana del ${fechaAR(l).slice(0, 5)} al ${fechaAR(sumarDias(l, 6)).slice(0, 5)}${l === lunesDe(hoyISO()) ? ' (esta)' : ''}`; }
 const venDe = p => p.vendedor || 'Sin asignar';
 VISTAS.metricas = function () {
-  if (!mPeriodo) mPeriodo = mesDe(hoyISO());
+  if (!mPeriodo) mPeriodo = mesDe(hoyISO()); if (!mSemana) mSemana = lunesDe(hoyISO()); if (!mDia) mDia = hoyISO();
+  const semanas = [...new Set(S.presupuestos.filter(p => p.fecha).map(p => lunesDe(p.fecha)).concat([lunesDe(hoyISO())]))].sort().reverse();
   const meses = [...new Set(S.presupuestos.map(p => mesDe(p.fecha)).concat([mesDe(hoyISO())]))].sort().reverse();
   const base0 = S.presupuestos.filter(p => (mCat === 'todas' || p.categoria === mCat) && (mCli === 'todos' || p.clienteId === mCli));
   const base = base0.filter(p => mVen === 'todos' || venDe(p) === mVen);
-  const ps = base.filter(p => mPeriodo === 'todo' || mesDe(p.fecha) === mPeriodo);
+  const ps = base.filter(enPeriodo);
   const presup = ps.reduce((a, p) => a + montoPresu(p), 0);
   const cerrados = ps.filter(p => p.estado === 'cerrado');
   const vendido = cerrados.reduce((a, p) => a + montoVendido(p), 0);
@@ -3174,7 +3185,7 @@ VISTAS.metricas = function () {
   // categorías
   const porCat = CATEGORIAS.map(c => { const l = ps.filter(p => p.categoria === c.id); const cer = l.filter(p => p.estado === 'cerrado'); const v = cer.reduce((a, p) => a + montoVendido(p), 0); const pc = cer.reduce((a, p) => a + montoPresu(p), 0); return { c, n: l.length, pres: l.reduce((a, p) => a + montoPresu(p), 0), vend: v, cierre: pc ? v / pc : null }; });
   // por presupuestador (grupal: no depende del filtro de presupuestador)
-  const psGrupo = base0.filter(p => mPeriodo === 'todo' || mesDe(p.fecha) === mPeriodo);
+  const psGrupo = base0.filter(enPeriodo);
   const porVen = {};
   psGrupo.forEach(p => { const k = venDe(p); const v = porVen[k] = porVen[k] || { n: 0, pres: 0, vend: 0, presCerr: 0 }; v.n++; v.pres += montoPresu(p); if (p.estado === 'cerrado') { v.vend += montoVendido(p); v.presCerr += montoPresu(p); } });
   const venOrden = Object.entries(porVen).sort((a, b) => b[1].vend - a[1].vend || b[1].pres - a[1].pres);
@@ -3183,7 +3194,10 @@ VISTAS.metricas = function () {
   main(`<div class="cab"><div><h1>Métricas de operaciones</h1><p>Salen solas de los presupuestos hechos en la app y de cómo terminó cada uno (no incluyen ventas hechas por fuera). Montos sin IVA.</p></div>
     <div class="acciones"><button class="btn" onclick="exportarMetricas()">⬇ Exportar a Excel</button></div></div>
   <div class="fila" style="margin-bottom:14px">
-    <div class="campo"><span class="lbl">Período</span><select class="in" onchange="mPeriodo=this.value;pintar()"><option value="todo" ${mPeriodo === 'todo' ? 'selected' : ''}>Todo</option>${meses.map(m => `<option value="${m}" ${m === mPeriodo ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>
+    <div class="campo"><span class="lbl">Ver por</span><select class="in" onchange="mVer=this.value;pintar()">${[['mes', 'Mes'], ['semana', 'Semana'], ['dia', 'Día']].map(o => `<option value="${o[0]}" ${o[0] === mVer ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
+    ${mVer === 'mes' ? `<div class="campo"><span class="lbl">Período</span><select class="in" onchange="mPeriodo=this.value;pintar()"><option value="todo" ${mPeriodo === 'todo' ? 'selected' : ''}>Todo</option>${meses.map(m => `<option value="${m}" ${m === mPeriodo ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>`
+      : mVer === 'semana' ? `<div class="campo"><span class="lbl">Semana</span><select class="in" onchange="mSemana=this.value;pintar()">${semanas.map(l => `<option value="${l}" ${l === mSemana ? 'selected' : ''}>${txtSemana(l)}</option>`).join('')}</select></div>`
+      : `<div class="campo"><span class="lbl">Día</span><div class="fila" style="gap:4px;flex-wrap:nowrap"><button class="btn chico" title="Día anterior" onclick="mDia=sumarDias(mDia,-1);pintar()">◀</button><input class="in" type="date" value="${mDia}" style="width:auto" onchange="if(this.value){mDia=this.value;pintar()}"><button class="btn chico" title="Día siguiente" onclick="mDia=sumarDias(mDia,1);pintar()">▶</button></div></div>`}
     <div class="campo"><span class="lbl">Categoría</span><select class="in" onchange="mCat=this.value;pintar()"><option value="todas">Todas</option>${CATEGORIAS.map(c => `<option value="${c.id}" ${c.id === mCat ? 'selected' : ''}>${c.largo}</option>`).join('')}</select></div>
     <div class="campo"><span class="lbl">Presupuestador</span><select class="in" onchange="mVen=this.value;pintar()"><option value="todos">Todos</option>${vendedores.map(v => `<option ${v === mVen ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
     <div class="campo"><span class="lbl">Cliente</span><select class="in" onchange="mCli=this.value;pintar()"><option value="todos">Todos</option>${[...S.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(c => `<option value="${c.id}" ${c.id === mCli ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
@@ -3195,7 +3209,7 @@ VISTAS.metricas = function () {
     <div class="panel kpi"><small>Abiertos sin respuesta</small><b>${abiertos.length}</b><span>${masIva0(abiertos.reduce((a, p) => a + montoPresu(p), 0))} en juego${vencidos ? ` · ${vencidos} vencidos` : ''}</span></div>
   </div>
   <div class="split" style="margin-top:14px">
-    <div class="panel"><h3>Presupuestado contra vendido, por mes</h3>${graficoMeses(base)}</div>
+    <div class="panel"><h3>Presupuestado contra vendido, ${mVer === 'mes' ? 'por mes' : mVer === 'semana' ? 'día por día de la semana' : 'últimos 14 días'}</h3>${graficoMeses(base)}</div>
     <div class="panel"><h3>Por qué no se vendió</h3>${motOrden.length ? motOrden.map(([k, v]) => `<div style="margin-bottom:8px"><div class="fila" style="justify-content:space-between"><span>${esc(k)}</span><span class="muted">${v.n} ítems · ${plata0(v.monto)}</span></div>
       <div style="height:7px;background:var(--panel2);border-radius:4px;margin-top:4px"><div style="height:7px;border-radius:4px;background:var(--red);width:${v.monto / maxMot * 100}%"></div></div></div>`).join('') : '<div class="muted">Todavía no hay ítems no vendidos en este período.</div>'}</div>
   </div>
@@ -3207,16 +3221,23 @@ VISTAS.metricas = function () {
   </div>`);
 };
 function graficoMeses(base) {
-  const fin = mPeriodo && mPeriodo !== 'todo' ? mPeriodo : mesDe(hoyISO());
-  const ms = []; let [a, m] = fin.split('-').map(Number);
-  for (let i = 0; i < 6; i++) { ms.unshift(a + '-' + String(m).padStart(2, '0')); m--; if (!m) { m = 12; a--; } }
-  const d = ms.map(k => { const l = base.filter(p => mesDe(p.fecha) === k); return { k, pres: l.reduce((s, p) => s + montoPresu(p), 0), vend: l.filter(p => p.estado === 'cerrado').reduce((s, p) => s + montoVendido(p), 0) }; });
+  // grupos del gráfico: 6 meses, los 7 días de la semana elegida o los últimos 14 días hasta el elegido
+  let grupos;
+  if (mVer === 'semana') grupos = [0, 1, 2, 3, 4, 5, 6].map(i => { const f = sumarDias(mSemana, i); return { k: f, et: DIAS_C[new Date(f + 'T12:00:00').getDay()] + ' ' + f.slice(8), es: p => String(p.fecha || '').slice(0, 10) === f }; });
+  else if (mVer === 'dia') grupos = Array.from({ length: 14 }, (_, i) => { const f = sumarDias(mDia, i - 13); return { k: f, et: f.slice(8), marca: f === mDia, es: p => String(p.fecha || '').slice(0, 10) === f }; });
+  else {
+    const fin = mPeriodo && mPeriodo !== 'todo' ? mPeriodo : mesDe(hoyISO());
+    const ms = []; let [a, m] = fin.split('-').map(Number);
+    for (let i = 0; i < 6; i++) { ms.unshift(a + '-' + String(m).padStart(2, '0')); m--; if (!m) { m = 12; a--; } }
+    grupos = ms.map(k => ({ k, et: MESES[Number(k.slice(5)) - 1].slice(0, 3), es: p => mesDe(p.fecha) === k }));
+  }
+  const d = grupos.map(g => { const l = base.filter(g.es); return Object.assign({}, g, { pres: l.reduce((s, p) => s + montoPresu(p), 0), vend: l.filter(p => p.estado === 'cerrado').reduce((s, p) => s + montoVendido(p), 0) }); });
   const max = Math.max(1, ...d.map(x => x.pres));
-  const W = 560, H = 210, bw = 30, paso = W / 6;
+  const W = 560, H = 210, paso = W / d.length, bw = Math.min(30, paso / 2 - 5);
   const barras = d.map((x, i) => { const x0 = i * paso + paso / 2 - bw - 2; const hp = x.pres / max * (H - 40), hv = x.vend / max * (H - 40);
     return `<rect x="${x0}" y="${H - 22 - hp}" width="${bw}" height="${hp}" rx="3" fill="#4cb3f0"><title>Presupuestado ${plata0(x.pres)}</title></rect>
       <rect x="${x0 + bw + 4}" y="${H - 22 - hv}" width="${bw}" height="${hv}" rx="3" fill="#34c77b"><title>Vendido ${plata0(x.vend)}</title></rect>
-      <text x="${i * paso + paso / 2}" y="${H - 5}" fill="#8d9ab3" font-size="12" text-anchor="middle">${MESES[Number(x.k.slice(5)) - 1].slice(0, 3)}</text>`; }).join('');
+      <text x="${i * paso + paso / 2}" y="${H - 5}" fill="${x.marca ? '#f5b428' : '#8d9ab3'}" font-size="${d.length > 7 ? 11 : 12}" font-weight="${x.marca ? 700 : 400}" text-anchor="middle">${x.et}</text>`; }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${barras}<line x1="0" x2="${W}" y1="${H - 22}" y2="${H - 22}" stroke="#25324d"/></svg>
     <div class="fila" style="font-size:12px"><span class="tag" style="background:#4cb3f0;color:#062033">Presupuestado</span><span class="tag" style="background:#34c77b;color:#062014">Vendido</span><span class="muted">Pasá el mouse por las barras para ver los montos.</span></div>`;
 }
@@ -3236,7 +3257,7 @@ function filasRanking(tipo) {
     _metListas.art.map(([c, a]) => { const st = numStock(infoArticulo(c).stock); return [valorCelda(c), a.desc, a.veces, a.cot, a.vend, st === null ? 'sin dato' : st]; }));
 }
 function textoFiltrosMet() {
-  const per = !mPeriodo || mPeriodo === 'todo' ? 'todo' : mPeriodo;
+  const per = mVer === 'dia' ? mDia : mVer === 'semana' ? 'semana_' + mSemana : !mPeriodo || mPeriodo === 'todo' ? 'todo' : mPeriodo;
   return per + (mVen && mVen !== 'todos' ? '_' + mVen : '') + (mCat && mCat !== 'todas' ? '_' + catCorto(mCat) : '') + (mCli && mCli !== 'todos' ? '_' + ((cliente(mCli) || {}).nombre || '') : '');
 }
 function excelRanking(tipo) {
@@ -4132,7 +4153,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-07 15:48';
+const VERSION_APP = '2026-12-07 16:32';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
