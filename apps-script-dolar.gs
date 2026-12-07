@@ -14,7 +14,7 @@ const HOJAS = {
   cajones: 'Cajones', registro: 'Registro', ultimo: '_ultimo_excel_stock',
   repos: 'Reposicionados', nexpro: 'NEXPRO',
   clientes: 'Clientes', presupuestos: 'Presupuestos', agenda: 'Agenda', notas: 'Anotaciones',
-  reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias'
+  reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -35,6 +35,8 @@ const TABLAS = {
   // Pedidos para armar en el pañol (lo que se sacó de cada renglón va en Ítems)
   pedidos: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['estado', 'Estado'], ['resumen', 'Resumen'], ['items', 'Ítems', 'j'], ['creado', 'Creado', 'n']],
   // Sugerencias y correcciones que deja cualquiera que use la app
+  // Descripciones editadas en la app: tienen prioridad sobre la del sistema y no se pisan al cargar el Excel
+  nombres: [['id', 'Código'], ['desc', 'Descripción editada'], ['original', 'Descripción del sistema (al editar)'], ['fecha', 'Fecha']],
   sugerencias: [['id', 'ID'], ['fecha', 'Fecha'], ['nombre', 'Quién'], ['seccion', 'Sección'], ['texto', 'Sugerencia'], ['estado', 'Estado'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['imagenes', 'Capturas (IDs en Drive)', 'j']]
 };
 
@@ -583,15 +585,23 @@ function aplicarOperacion(op) {
     try { datos = JSON.parse(String(op.contenido || '')); } catch (e) { return { ok: false, error: 'Datos inválidos' }; }
     const cantidad = Array.isArray(datos) ? datos.length : Object.keys(datos).length;
     if (!cantidad) return { ok: false, error: 'El archivo no tiene artículos' };
-    let conflictos = [];
+    let conflictos = [], conservadas = {};
     if (tipoDatos === 'stock') {
       // Manda el Excel. Se avisa de las ubicaciones que se cambiaron (en la app o a mano)
       // desde la última importación y que el Excel nuevo trae distintas.
       const actual = {}, ultimo = {};
       leerTabla('stock').forEach(r => { actual[cod(r[0])] = String(r[2] || '').trim(); });
       leerTabla('ultimo').forEach(r => { ultimo[cod(r[0])] = String(r[1] || '').trim(); });
+      const manual = leerUbicaciones();   // cambiadas en la app desde la última importación
+      const delExcel = {}; datos.forEach(r => { delExcel[cod(r[0])] = String(r[3] || '').trim(); });
       datos.forEach(r => {
         const c = cod(r[0]), nueva = String(r[3] || '').trim();
+        // Manda la ubicación del sistema; si el sistema no trae, queda la que se puso en la app
+        if (!nueva || nueva === '-') {
+          const m = manual[c] || (actual[c] !== undefined && ultimo[c] !== undefined && actual[c] !== ultimo[c] ? actual[c] : '');
+          if (m && m !== '-' && m !== 'SIN ASIGNAR') { r[3] = m; conservadas[c] = m; }
+          return;
+        }
         if (actual[c] !== undefined && ultimo[c] !== undefined && actual[c] !== ultimo[c] && nueva !== actual[c]) {
           conflictos.push({ codigo: c, app: actual[c], excel: nueva });
         }
@@ -602,8 +612,8 @@ function aplicarOperacion(op) {
         return [txt(cod(r[0])), txt(r[1]), txt(r[3]), isNaN(st) ? txt(r[2]) : st, isNaN(usd) || usd <= 0 ? '' : usd];
       }));
       hoja('stock').getRange(1, 1, 1, ENC.stock.length).setValues([ENC.stock]);   // encabezado con la columna del precio del sistema
-      escribirTabla('ultimo', datos.map(r => [txt(cod(r[0])), txt(r[3])]));
-      guardarGrande('ubic', {});
+      escribirTabla('ultimo', datos.map(r => [txt(cod(r[0])), txt(delExcel[cod(r[0])])]));
+      guardarGrande('ubic', conservadas);
     } else {
       escribirTabla('precios', Object.keys(datos).map(c => {
         const v = datos[c];
@@ -611,7 +621,7 @@ function aplicarOperacion(op) {
       }));
     }
     const meta = subirVersion(tipoDatos, { cantidad: cantidad, archivo: op.archivo || '' });
-    resultado = { meta: meta, conflictosUbicacion: conflictos.slice(0, MAX_REPETIDOS_GUARDADOS), totalConflictos: conflictos.length };
+    resultado = { meta: meta, conflictosUbicacion: conflictos.slice(0, MAX_REPETIDOS_GUARDADOS), totalConflictos: conflictos.length, conservadas: conservadas };
     tipo = tipoDatos === 'stock' ? 'IMPORTACION_STOCK' : 'IMPORTACION_PRECIOS';
     detalle = 'Excel ' + (op.archivo || '') + ': ' + cantidad + ' artículos' + (conflictos.length ? ', ' + conflictos.length + ' ubicaciones cambiadas desde la última importación fueron reemplazadas por las del Excel' : '');
 

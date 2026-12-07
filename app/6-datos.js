@@ -27,12 +27,12 @@ VISTAS.datos = function () {
     <div class="panel"><h3>Motivos de no venta</h3>
       ${S.motivos.map((m, i) => `<div class="fila" style="padding:3px 0"><input class="in" value="${esc(m)}" style="max-width:260px" onchange="renombrarMotivo(${i},this.value)"><button class="btn chico rojo" onclick="borrarMotivo(${i})">✕</button></div>`).join('')}
       <div class="fila" style="margin-top:8px"><input class="in" id="motNuevo" placeholder="Nuevo motivo" style="max-width:260px" onkeydown="if(event.key==='Enter')agregarMotivoAjustes()"><button class="btn" onclick="agregarMotivoAjustes()">Agregar</button></div></div>
-    <div class="panel"><h3>Reemplazos de códigos</h3>
+    <div class="panel"><div class="fila" style="justify-content:space-between"><h3 style="margin:0">Reemplazos de códigos</h3><button class="btn chico ${editReempAj ? 'pri' : ''}" onclick="editReempAj=!editReempAj;pintar()">${editReempAj ? 'Listo' : '✎ Editar'}</button></div>
       <div class="muted" style="font-size:12px;margin-bottom:8px">Cuando alguien cotiza el código de la izquierda, el cotizador ofrece los de la derecha (puede haber varios; si uno de ellos también fue reemplazado, se sigue la cadena hasta el último). Se agregan solos al poner un reemplazo en un presupuesto.</div>
       <div style="max-height:260px;overflow:auto">${Object.keys(S.reemplazos).sort((x, y) => (x === ultimoReemp ? -1 : y === ultimoReemp ? 1 : x.localeCompare(y))).map(v => `<div style="display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:6px 8px;margin-bottom:4px;border-radius:8px;${v === ultimoReemp ? 'background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4)' : 'border:1px solid var(--line)'}">
         <div><span class="num">${esc(v)}</span> →${v === ultimoReemp ? ' <span class="tag t-green">último cargado</span>' : ''}
           ${reemplazosDe(v).map(n => { const fin = reemplazosFinales(n); return `<div class="fila" style="gap:6px;margin-top:2px"><span class="num" style="color:var(--amber)">${esc(n)}</span><span class="muted" style="font-size:12px">${esc(infoArticulo(n).desc || '')}${fin.length ? ' → ahora ' + esc(fin.map(f => f.cod).join(', ')) : ''}</span>
-            <button class="btn chico rojo" data-v="${esc(v)}" data-n="${esc(n)}" title="Sacar este reemplazo" onclick="borrarReemplazo(this.dataset.v,this.dataset.n)">✕</button></div>`; }).join('')}</div>
+            ${editReempAj ? `<button class="btn chico rojo" data-v="${esc(v)}" data-n="${esc(n)}" title="Sacar este reemplazo" onclick="borrarReemplazo(this.dataset.v,this.dataset.n)">Sacar</button>` : ''}</div>`; }).join('')}</div>
         <span></span></div>`).join('') || '<span class="muted">Todavía no hay reemplazos.</span>'}</div>
       <div class="fila" style="margin-top:8px"><input class="in" id="rViejo" placeholder="Código que piden" style="max-width:160px" onkeydown="if(event.key==='Enter')document.getElementById('rNuevo').focus()"> → <input class="in" id="rNuevo" placeholder="Código nuevo" style="max-width:160px" onkeydown="if(event.key==='Enter')agregarReemplazoAjustes()"><button class="btn" onclick="agregarReemplazoAjustes()">Agregar</button></div></div>
     <div class="panel"><h3>Equivalencias NEXPRO</h3><div class="muted">${fmt(Object.keys(S.nexpro).length, 0)} códigos Iveco con equivalente NEXPRO. Se actualizan al importar la lista de precios (hoja NEXPRO).</div></div>
@@ -72,8 +72,9 @@ async function guardarMotivos(nuevos, detalle) {
 function renombrarMotivo(i, v) { v = v.trim(); if (!v || v === S.motivos[i]) return; const l = S.motivos.slice(); const ant = l[i]; l[i] = v; guardarMotivos(l, `${ant} → ${v}`); }
 function borrarMotivo(i) { if (!confirm('¿Quitar “' + S.motivos[i] + '” de la lista? Los presupuestos que ya lo usan lo conservan.')) return; const l = S.motivos.slice(); const m = l.splice(i, 1)[0]; guardarMotivos(l, 'Quitado: ' + m); }
 function agregarMotivoAjustes() { const v = document.getElementById('motNuevo').value.trim(); if (!v || S.motivos.some(m => normalizar(m) === normalizar(v))) return; guardarMotivos(S.motivos.concat([v]), 'Nuevo: ' + v); }
+let editReempAj = false;
 async function borrarReemplazo(v, n) {
-  if (!confirm(`¿Sacar el reemplazo ${v} → ${n}?`)) return;
+  if (!confirm(`¿Seguro que querés sacar el reemplazo ${v} → ${n}?\n\nDeja de ofrecerse en el cotizador para todos.`)) return;
   if (await sacarReemplazo(v, n)) pintar();
 }
 let ultimoReemp = null;
@@ -186,13 +187,15 @@ function impStock(ev) {
     const r = await remoto({ tipo: 'subirDatos', tipoDatos: 'stock', archivo: nombre, contenido: JSON.stringify(out) }, `Subiendo stock (${fmt(out.length, 0)} artículos)…`, 120000);
     if (!r) return;
     const res = r.resultado || {};
+    const cons = res.conservadas || {}; out.forEach(x => { if (cons[x[0]]) x[3] = cons[x[0]]; });
     S.stock = out; S.ubicCambios = {}; if (res.meta) { S.metas.stock = res.meta.version; S.archivos.stock = nombre + ' · ' + (res.meta.fecha || ''); }
     guardar('stock', 'ubicCambios', 'metas', 'archivos'); indexarStock();
     abrirModal(`<h3 style="margin-top:0">Stock cargado y compartido</h3>
       <p>${fmt(out.length, 0)} artículos (${fmt(renglones, 0)} renglones) de ${esc(nombre)}.</p>
       <ul><li>${fmt(repetidos, 0)} códigos venían repetidos: se sumó el stock.</li>
         <li>${fmt(conPrecioSist, 0)} artículos sin precio de lista Iveco toman el <b>precio del sistema</b>, pasado a dólares a $ ${fmt(dolar, 2)}.</li>
-        ${sinPrecio ? `<li>${fmt(sinPrecio, 0)} artículos no tienen precio ni en la lista ni en el Excel.</li>` : ''}</ul>
+        ${sinPrecio ? `<li>${fmt(sinPrecio, 0)} artículos no tienen precio ni en la lista ni en el Excel.</li>` : ''}
+        ${Object.keys(cons).length ? `<li>${Object.keys(cons).length} artículos sin ubicación en el sistema conservan la que se cargó en la app.</li>` : ''}</ul>
       ${dudosas.length ? `<p><b>${dudosas.length} ubicaciones</b> no las pude pasar al formato de siempre; quedaron así (revisalas):</p><div class="muted" style="max-height:200px;overflow:auto;font-size:12px">${dudosas.map(esc).join('<br>')}</div>` : ''}
       ${res.totalConflictos ? `<p><b>${res.totalConflictos} ubicaciones</b> cambiadas desde la última importación (en la app o en la planilla) se reemplazaron por las del Excel:</p><div class="muted" style="max-height:200px;overflow:auto;font-size:12px">${(res.conflictosUbicacion || []).map(x => `${esc(x.codigo)}: ${esc(x.app)} → Excel ${esc(x.excel)}`).join('<br>')}</div>` : ''}
       <button class="btn pri" onclick="cerrarModal()">Listo</button>`);

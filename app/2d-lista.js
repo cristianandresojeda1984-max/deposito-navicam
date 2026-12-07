@@ -4,7 +4,7 @@
 const MODO_LISTA = (() => { try { return new URLSearchParams(location.search).has('lista'); } catch (e) { return false; } })();
 if (MODO_LISTA) document.documentElement.classList.add('modo-lista');
 const IVA_LISTA = 1.21;
-const lp = { q: '', sel: 0, res: [], ficha: null, editReem: false };
+const lp = { q: '', sel: 0, res: [], ficha: null, editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false };
 
 function abrirListaPrecios() {
   let u = location.pathname + '?lista=1';
@@ -26,7 +26,7 @@ function buscarLista(qTxt, max = 30) {
   const palabras = q.split(/\s+/);
   for (const r of S.stock) {
     if (out.length >= max) break;
-    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + normalizar(S.ubicCambios[r[0]] || r[3]) + ' ' + normalizar((S.notas[r[0]] || {}).texto || '');
+    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + normalizar((S.nombres[r[0]] || {}).desc || '') + ' ' + normalizar(S.ubicCambios[r[0]] || r[3]) + ' ' + normalizar((S.notas[r[0]] || {}).texto || '');
     if (palabras.every(p => t.includes(p))) add(r[0]);
   }
   // anotaciones de artículos que no están en el stock
@@ -111,7 +111,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; lp.editReem = false; limpiarBusqLista(); lpFicha();
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false }); limpiarBusqLista(); lpFicha();
 }
 function lpFicha() {
   const el = document.getElementById('lpFicha'); if (!el) return;
@@ -128,7 +128,13 @@ function lpFicha() {
   el.innerHTML = `
     <div class="lp-caja lp-enc">
       <div class="lp-r"><span class="lp-k">Artículo</span><span class="lp-s">:</span><span class="lp-v lp-cod">${esc(cod)}</span></div>
-      <div class="lp-descg">${esc(a.desc || '(sin descripción)')}</div>${etq ? `<div class="lp-etq">${etq}</div>` : ''}
+      ${lp.editNombre ? `<div class="lp-descg fila" style="gap:6px;flex-wrap:wrap"><input class="in" id="lpNomIn" style="flex:1;min-width:200px" value="${esc(a.desc)}" onkeydown="if(event.key==='Enter')guardarNombreLista('${esc(cod)}');if(event.key==='Escape'){lp.editNombre=false;lpFicha()}">
+          <button class="btn pri chico" onclick="guardarNombreLista('${esc(cod)}')">Guardar</button><button class="btn chico" onclick="lp.editNombre=false;lpFicha()">Cancelar</button>
+          ${a.descEditada ? `<button class="btn chico" onclick="volverNombreSistema('${esc(cod)}')">Volver a la del sistema</button>` : ''}</div>`
+        : `<div class="lp-descg">${esc(a.desc || '(sin descripción)')} <button class="lp-lapiz" title="Editar la descripción" onclick="lp.editNombre=true;lpFicha();const i=document.getElementById('lpNomIn');i.focus();i.select()">✎</button>
+          ${a.descEditada ? `<a href="#" class="lp-chico" style="margin-left:4px" onclick="lp.verOriginal=!lp.verOriginal;lpFicha();return false">${lp.verOriginal ? '▾' : '▸'} Descripción del sistema</a>` : ''}</div>
+          ${a.descEditada && lp.verOriginal ? `<div class="lp-descg lp-chico" style="font-size:13px">Sistema: <b>${esc(a.descSistema || '(sin descripción)')}</b>${S.nombres[cod].fecha ? ' · editada ' + esc(S.nombres[cod].fecha) : ''}</div>` : ''}`}
+      ${etq ? `<div class="lp-etq">${etq}</div>` : ''}
     </div>
     <div class="lp-dos">
       <div class="lp-caja">
@@ -138,22 +144,31 @@ function lpFicha() {
         ${r('Cód. desc.', a.D ? esc(a.D) : '—', 'lp-gr')}
       </div>
       <div class="lp-caja">
-        ${r('Ubicación', esc(a.ubic && a.ubic !== '-' ? a.ubic : '—'), 'lp-gr')}
+        ${lp.editUbic ? r('Ubicación', `<span class="fila" style="gap:4px"><input class="in" id="lpUbIn" style="width:110px;padding:4px 6px" value="${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}" onkeydown="if(event.key==='Enter')guardarUbicLista('${esc(cod)}');if(event.key==='Escape'){lp.editUbic=false;lpFicha()}"><button class="btn pri chico" onclick="guardarUbicLista('${esc(cod)}')">✓</button><button class="btn chico" onclick="lp.editUbic=false;lpFicha()">✕</button></span>`)
+          : r('Ubicación', esc(a.ubic && a.ubic !== '-' ? a.ubic : '—') + (stockIdx.has(cod) ? ` <button class="lp-lapiz" title="Cambiar la ubicación" onclick="lp.editUbic=true;lpFicha();const i=document.getElementById('lpUbIn');i.focus();i.select()">✎</button>` : ''), 'lp-gr')}
         ${r('Existencia', fmt(st.total || 0, 0), 'lp-gr')}
         ${r('Estantería', fmt(st.estante || 0, 0))}
-        ${r('Sobre stock', fmt(st.sobre || 0, 0) + (cajones ? ` <span class="lp-chico">(${cajones})</span>` : ''))}
+        ${r('Sobre stock', fmt(st.sobre || 0, 0) + (cajones ? ` <span class="lp-chico">(${cajones})</span>` : '') + ` <button class="lp-lapiz" title="Editar el sobre stock" onclick="lp.editSobre=!lp.editSobre;lpFicha()">✎</button>`)}
         ${a.stockDesc ? `<div class="lp-chico" style="margin-top:4px">ya restados ${fmt(a.stockDesc, 0)} de pedidos armados</div>` : ''}
       </div>
     </div>
+    ${lp.editSobre ? `<div class="lp-caja"><div class="fila" style="justify-content:space-between"><b>Sobre stock de ${esc(cod)}</b><button class="btn chico" onclick="lp.editSobre=false;lpFicha()">Cerrar</button></div>
+      ${(a.sobreDet || []).map(x => `<div class="fila" style="gap:8px;margin-top:6px"><span style="min-width:150px">${esc(x.cajon)}</span>
+        <span class="lp-cant"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',-1)">−</button><input class="in" type="number" min="0" id="lpSob_${esc(x.id)}" value="${x.cant}"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',1)">+</button></span>
+        <button class="btn chico pri" onclick="guardarSobreLista('${esc(x.id)}')">Guardar</button><button class="btn chico rojo" onclick="sacarSobreLista('${esc(x.id)}')">Sacar del cajón</button></div>`).join('') || '<div class="lp-chico" style="margin-top:6px">No está en ningún cajón.</div>'}
+      ${S.cajones.every(c => (a.sobreDet || []).some(x => x.cajon === c)) ? '' : `<div class="fila" style="gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="lp-chico">Agregar a</span>
+        <select class="in" id="lpSobCaj" style="width:auto;padding:4px 6px">${S.cajones.filter(c => !(a.sobreDet || []).some(x => x.cajon === c)).map(c => `<option>${esc(c)}</option>`).join('')}</select>
+        <span class="lp-cant"><button type="button" onclick="pasoCant('lpSobNueva',-1)">−</button><input class="in" type="number" min="1" id="lpSobNueva" value="1"><button type="button" onclick="pasoCant('lpSobNueva',1)">+</button></span>
+        <button class="btn chico pri" onclick="agregarSobreLista('${esc(cod)}')">＋ Agregar</button></div>`}</div>` : ''}
     <div class="lp-caja" id="lpReem">
       <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
         ${reems.length ? reems.map(c => { const fin = reemplazosFinales(c); const st = stockPartes(infoArticulo(c)).total;
           return `<div style="margin-bottom:3px">${linkCod(c)} <span class="lp-chico">${esc(infoArticulo(c).desc || '')} · exist. ${fmt(st || 0, 0)}</span>
             ${fin.length ? `<span class="lp-chico"> → ahora ${fin.map(f => linkCod(f.cod)).join(', ')}</span>` : ''}
-            <button class="btn chico rojo" title="Sacar este reemplazo" onclick="borrarReemLista('${esc(cod)}','${esc(c)}')">✕</button></div>`; }).join('') : '<span>—</span>'}
+            ${lp.editReem ? `<button class="btn chico rojo" title="Sacar este reemplazo" onclick="borrarReemLista('${esc(cod)}','${esc(c)}')">Sacar</button>` : ''}</div>`; }).join('') : '<span>—</span>'}
         ${lp.editReem ? `<div class="fila" style="gap:6px;margin-top:4px"><input class="in" id="lpReemIn" style="max-width:200px" placeholder="Código nuevo" onkeydown="if(event.key==='Enter')guardarReemLista('${esc(cod)}');if(event.key==='Escape'){lp.editReem=false;lpFicha()}">
-            <button class="btn pri chico" onclick="guardarReemLista('${esc(cod)}')">Guardar</button><button class="btn chico" onclick="lp.editReem=false;lpFicha()">Cancelar</button></div>`
-          : `<button class="btn chico" style="margin-top:4px" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">＋ ${reems.length ? 'Agregar otro' : 'Cargar'}</button>`}
+            <button class="btn pri chico" onclick="guardarReemLista('${esc(cod)}')">＋ Agregar</button><button class="btn chico" onclick="lp.editReem=false;lpFicha()">Listo</button></div>`
+          : `<button class="btn chico" style="margin-top:4px" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">${reems.length ? '✎ Editar reemplazos' : '＋ Cargar'}</button>`}
       </span></div>
       ${deQuien.length ? r('Reemplaza a', deQuien.map(linkCod).join(', ')) : ''}
     </div>
@@ -184,10 +199,10 @@ async function guardarReemLista(viejo) {
   if (n === viejo) { aviso('Los dos códigos son iguales', 'err'); return; }
   if (!existeArticulo(n) && !confirm(`${n} no está en la lista ni en el stock. ¿Guardarlo igual?`)) return;
   if (!await sumarReemplazo(viejo, n)) return;
-  lp.editReem = false; lpFicha(); aviso(`Reemplazo guardado: ${viejo} → ${n}`, 'ok');
+  lpFicha(); aviso(`Reemplazo guardado: ${viejo} → ${n}`, 'ok');
 }
 async function borrarReemLista(v, n) {
-  if (!confirm(`¿Sacar el reemplazo ${v} → ${n}?`)) return;
+  if (!confirm(`¿Seguro que querés sacar el reemplazo ${v} → ${n}?\n\nDeja de ofrecerse en el cotizador para todos.`)) return;
   if (await sacarReemplazo(v, n)) lpFicha();
 }
 function alCarritoLista(cod, cant) {
@@ -281,4 +296,55 @@ function carritoPendienteAlArrancar() {
   let msg = null; try { msg = JSON.parse(localStorage.getItem('navicam_carrito_envio') || 'null'); } catch (e) {}
   try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]carrito=1/, '').replace(/^&/, '?')); } catch (e) {}
   if (msg && Date.now() - msg.ts < 10 * 60 * 1000) setTimeout(() => recibirCarrito(msg), 300);
+}
+
+// ---- edición desde la ficha: descripción, ubicación y sobre stock
+async function guardarNombreLista(cod) {
+  const v = String((document.getElementById('lpNomIn') || {}).value || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  const a = infoArticulo(cod);
+  if (!v) { aviso('Escribí la descripción', 'err'); return; }
+  if (v === a.desc) { lp.editNombre = false; lpFicha(); return; }
+  if (v === a.descSistema) { await volverNombreSistema(cod, true); return; }
+  const doc = { id: cod, desc: v, original: a.descSistema, fecha: hoyISO().split('-').reverse().join('/') };
+  if (!await docGuardar('nombres', doc, { tipo: 'Descripción', detalle: `${cod}: “${a.desc}” → “${v}”` })) return;
+  S.nombres[cod] = doc; guardar('nombres'); lp.editNombre = false; lpFicha(); lpResultados(); lpCarrito();
+  aviso('Descripción guardada. Al cargar el Excel del sistema no se pisa.', 'ok');
+}
+async function volverNombreSistema(cod, sinPreguntar) {
+  if (!S.nombres[cod]) { lp.editNombre = false; lpFicha(); return; }
+  if (!sinPreguntar && !confirm(`¿Volver a la descripción del sistema?\n\n${infoArticulo(cod).descSistema}`)) return;
+  if (!await docBorrar('nombres', cod, { tipo: 'Descripción', detalle: `${cod}: vuelve a la del sistema` })) return;
+  delete S.nombres[cod]; guardar('nombres'); lp.editNombre = false; lpFicha(); lpCarrito();
+}
+async function guardarUbicLista(cod) {
+  const v = String((document.getElementById('lpUbIn') || {}).value || '').trim().toUpperCase();
+  const st = stockIdx.get(cod); if (!st) return;
+  if (!v) { aviso('Escribí la ubicación', 'err'); return; }
+  const ant = S.ubicCambios[cod] || st[3];
+  if (v === ant) { lp.editUbic = false; lpFicha(); return; }
+  const r = await remoto({ tipo: 'cambiarUbicacion', codigo: cod, anterior: ant, nueva: v, nota: 'desde la lista de precios' }, 'Guardando ubicación…');
+  if (!r) return;
+  S.ubicCambios[cod] = v; guardar('ubicCambios'); lp.editUbic = false; lpFicha();
+  aviso('Ubicación guardada. Si el sistema trae otra al cargar el Excel, manda la del sistema.', 'ok');
+}
+async function guardarSobreLista(id) {
+  const x = S.sobre.find(y => y.id === id); if (!x) return;
+  const n = Math.max(0, parseInt((document.getElementById('lpSob_' + id) || {}).value) || 0);
+  if (n === x.cant) { aviso('No hay cambios'); return; }
+  if (n === 0) return sacarSobreLista(id);
+  if (!await remoto({ tipo: 'editarItem', cajon: x.cajon, codigo: x.cod, cantidad: n, ubicacion: x.ubic, nota: 'desde la lista de precios' }, 'Guardando…')) return;
+  lpFicha(); aviso(`${x.cajon}: ${x.cod} ahora tiene ${n} u.`, 'ok');
+}
+async function sacarSobreLista(id) {
+  const x = S.sobre.find(y => y.id === id); if (!x) return;
+  if (!confirm(`¿Sacar ${x.cod} de ${x.cajon}? (tiene ${x.cant} u.)`)) return;
+  if (!await remoto({ tipo: 'eliminarItem', cajon: x.cajon, codigo: x.cod, nota: 'desde la lista de precios' }, 'Guardando…')) return;
+  lpFicha(); aviso(`${x.cod} salió de ${x.cajon}`, 'ok');
+}
+async function agregarSobreLista(cod) {
+  const cajon = (document.getElementById('lpSobCaj') || {}).value; const n = Math.max(1, parseInt((document.getElementById('lpSobNueva') || {}).value) || 1);
+  if (!cajon) { aviso('No hay otro cajón para elegir', 'err'); return; }
+  const a = infoArticulo(cod);
+  if (!await remoto({ tipo: 'agregarItem', cajon, codigo: cod, cantidad: n, ubicacion: a.ubic && a.ubic !== '-' ? a.ubic : '-', nota: 'desde la lista de precios' }, 'Guardando…')) return;
+  lpFicha(); aviso(`${cod} agregado a ${cajon}: ${n} u.`, 'ok');
 }

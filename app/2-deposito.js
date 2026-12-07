@@ -57,7 +57,7 @@ function listaDeposito() {
   const palabras = q.split(/\s+/);
   for (const r of S.stock) {
     const ub = normalizar(S.ubicCambios[r[0]] || r[3]);
-    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + ub;
+    const t = normalizar(r[0]) + ' ' + normalizar(r[1]) + ' ' + normalizar((S.nombres[r[0]] || {}).desc || '') + ' ' + ub;
     if (palabras.every(p => t.includes(p))) cods.push(r[0]);
     if (cods.length > 60) break;
   }

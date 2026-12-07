@@ -239,3 +239,5 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
 .nav.nav-alerta{animation:titilar 1.2s ease-in-out infinite;box-shadow:inset 3px 0 0 var(--amber)}
 .usuario{font-size:13px;padding:6px 10px;margin-bottom:6px;border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .usuario:hover{border-color:var(--amber)}.usuario.falta{color:var(--amber);border-style:dashed}
+
+.lp-lapiz{background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);cursor:pointer;font-size:12px;padding:0 6px;margin-left:4px;vertical-align:middle}.lp-lapiz:hover{color:var(--amber);border-color:var(--amber)}
