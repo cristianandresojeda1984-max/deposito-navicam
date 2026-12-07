@@ -119,7 +119,7 @@ function lpFicha() {
   if (!cod) { el.innerHTML = `<div class="lp-caja lp-vacio">Escribí un código, una descripción o una ubicación y apretá Enter.</div>`; return; }
   const a = infoArticulo(cod); const st = stockPartes(a); const pr = precioLista(a);
   const nota = S.notas[cod] || { texto: '', fecha: '' };
-  const reem = S.reemplazos[cod]; const deQuien = Object.keys(S.reemplazos).filter(k => S.reemplazos[k] === cod);
+  const reems = reemplazosDe(cod); const deQuien = reemplazadoPor(cod);
   const enCarr = leerCarrito().find(x => x.cod === cod);
   const linkCod = c => `<a href="#" class="lp-link" onclick="verFichaLista('${esc(c)}');return false">${esc(c)}</a>`;
   const r = (k, v, cls) => `<div class="lp-r"><span class="lp-k">${k}</span><span class="lp-s">:</span><span class="lp-v ${cls || ''}">${v}</span></div>`;
@@ -146,11 +146,15 @@ function lpFicha() {
       </div>
     </div>
     <div class="lp-caja" id="lpReem">
-      ${lp.editReem ? `<div class="lp-r"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v"><input class="in" id="lpReemIn" style="max-width:200px;display:inline-block" placeholder="Código nuevo" value="${esc(reem || '')}" onkeydown="if(event.key==='Enter')guardarReemLista('${esc(cod)}');if(event.key==='Escape'){lp.editReem=false;lpFicha()}">
-          <button class="btn pri chico" onclick="guardarReemLista('${esc(cod)}')">Guardar</button> <button class="btn chico" onclick="lp.editReem=false;lpFicha()">Cancelar</button></span></div>`
-        : `<div class="lp-r"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v">${reem ? `${linkCod(reem)} <span class="lp-chico">${esc(infoArticulo(reem).desc || '')}${(() => { const s = stockPartes(infoArticulo(reem)).total; return ' · exist. ' + fmt(s || 0, 0); })()}</span>
-            <button class="btn chico" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">✎ Cambiar</button> <button class="btn chico rojo" onclick="borrarReemLista('${esc(cod)}')">✕</button>`
-          : `— <button class="btn chico" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">＋ Cargar</button>`}</span></div>`}
+      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
+        ${reems.length ? reems.map(c => { const fin = reemplazosFinales(c); const st = stockPartes(infoArticulo(c)).total;
+          return `<div style="margin-bottom:3px">${linkCod(c)} <span class="lp-chico">${esc(infoArticulo(c).desc || '')} · exist. ${fmt(st || 0, 0)}</span>
+            ${fin.length ? `<span class="lp-chico"> → ahora ${fin.map(f => linkCod(f.cod)).join(', ')}</span>` : ''}
+            <button class="btn chico rojo" title="Sacar este reemplazo" onclick="borrarReemLista('${esc(cod)}','${esc(c)}')">✕</button></div>`; }).join('') : '<span>—</span>'}
+        ${lp.editReem ? `<div class="fila" style="gap:6px;margin-top:4px"><input class="in" id="lpReemIn" style="max-width:200px" placeholder="Código nuevo" onkeydown="if(event.key==='Enter')guardarReemLista('${esc(cod)}');if(event.key==='Escape'){lp.editReem=false;lpFicha()}">
+            <button class="btn pri chico" onclick="guardarReemLista('${esc(cod)}')">Guardar</button><button class="btn chico" onclick="lp.editReem=false;lpFicha()">Cancelar</button></div>`
+          : `<button class="btn chico" style="margin-top:4px" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">＋ ${reems.length ? 'Agregar otro' : 'Cargar'}</button>`}
+      </span></div>
       ${deQuien.length ? r('Reemplaza a', deQuien.map(linkCod).join(', ')) : ''}
     </div>
     <div class="lp-caja">
@@ -178,16 +182,13 @@ async function guardarReemLista(viejo) {
   const n = limpiarCodigo((document.getElementById('lpReemIn') || {}).value || '');
   if (n.length < 2) { aviso('Poné el código nuevo', 'err'); return; }
   if (n === viejo) { aviso('Los dos códigos son iguales', 'err'); return; }
-  if (S.reemplazos[viejo] === n) { lp.editReem = false; lpFicha(); return; }
   if (!existeArticulo(n) && !confirm(`${n} no está en la lista ni en el stock. ¿Guardarlo igual?`)) return;
-  if (!await docGuardar('reemplazos', { id: viejo, nuevo: n }, { tipo: 'Reemplazo', detalle: `${viejo} → ${n}` })) return;
-  S.reemplazos[viejo] = n; guardar('reemplazos'); lp.editReem = false; lpFicha();
-  aviso(`Reemplazo guardado: ${viejo} → ${n}`, 'ok');
+  if (!await sumarReemplazo(viejo, n)) return;
+  lp.editReem = false; lpFicha(); aviso(`Reemplazo guardado: ${viejo} → ${n}`, 'ok');
 }
-async function borrarReemLista(v) {
-  if (!confirm(`¿Borrar el reemplazo ${v} → ${S.reemplazos[v]}?`)) return;
-  if (!await docBorrar('reemplazos', v, { tipo: 'Reemplazo', detalle: `Borrado ${v} → ${S.reemplazos[v]}` })) return;
-  delete S.reemplazos[v]; guardar('reemplazos'); lpFicha();
+async function borrarReemLista(v, n) {
+  if (!confirm(`¿Sacar el reemplazo ${v} → ${n}?`)) return;
+  if (await sacarReemplazo(v, n)) lpFicha();
 }
 function alCarritoLista(cod, cant) {
   const n = cant || Math.max(1, parseInt((document.getElementById('lpCant') || {}).value) || 1);

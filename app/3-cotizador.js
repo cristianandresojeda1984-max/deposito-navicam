@@ -32,7 +32,8 @@ VISTAS.cotizador = function () {
       <div class="fila"><input class="in" type="number" min="1" style="width:80px" value="${b.validezDias}" onchange="B().validezDias=Math.max(1,parseInt(this.value)||1);guardar('borrador');pintar()">
       <span>días · hasta <b>${fechaAR(sumarDias(b.fecha, b.validezDias))}</b></span></div>
       <div class="muted" style="margin-top:6px;font-size:12px">Dentro de la validez se respeta el precio.</div>
-      <label class="fila" style="margin-top:10px;cursor:pointer;gap:6px"><input type="checkbox" ${b.mostrarDispo ? 'checked' : ''} onchange="B().mostrarDispo=this.checked;guardar('borrador');pintar()"> <b>Mostrar disponibilidad al cliente</b></label></div>
+      <label class="fila" style="margin-top:10px;cursor:pointer;gap:6px"><input type="checkbox" ${b.mostrarDispo ? 'checked' : ''} onchange="B().mostrarDispo=this.checked;guardar('borrador');pintar()"> <b>Mostrar disponibilidad al cliente</b></label>
+      <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Pone todos los descuentos en 0 (precio de lista). Se puede volver atrás destildando."><input type="checkbox" ${b.sinDesc ? 'checked' : ''} onchange="cambiarSinDesc(this.checked)"> <b>Sin descuentos</b> <span class="muted" style="font-size:12px">(todo a precio de lista)</span></label></div>
     <div class="panel"><span class="lbl">Escala de descuentos del cliente (se aplica sola según la D del código)</span>
       <div class="fila">${cli ? chipsEscala(cli) : '<span class="muted">Elegí un cliente</span>'}</div>
       ${raros.length ? `<div style="margin-top:6px"><span class="tag t-red" style="white-space:normal">D${raros.join(', D')}: valor sin interpretar (${raros.map(d => esc(cli.desc[d])).join(', ')}) → poné el % a mano en la línea</span></div>` : ''}
@@ -72,13 +73,13 @@ function tablaBorrador(b, cli) {
     const alt = dc.alternativas.length > 1 ? dc.alternativas.map(v => `<button class="chip ${Number(l.descPct) === v ? 'on' : ''}" style="padding:1px 6px;font-size:11px" onclick="ponerDesc(${i},${v})">${v}</button>`).join('') : '';
     const base = baseDe(l);
     const nx = S.nexpro[base.cod] || [];
-    const sugerido = !l.reemplazaA && S.reemplazos[base.cod];
+    const sugeridos = l.reemplazaA ? [] : reemplazosFinales(base.cod);
     const precioEditable = marca === 'OTRO' || marca === 'PROPIO' || (!l.usd && !l.listaManual) || (marca === 'NEXPRO' && !l.usd);
     return `<tr><td class="num muted" style="width:26px;text-align:right;padding-right:6px">${i + 1}</td>
       <td style="min-width:230px"><span class="num" style="color:var(--amber);font-weight:600">${esc(l.cod)}</span>${marca === 'NEXPRO' && l.cod !== base.cod ? ` <span class="muted" style="font-size:11px">(Iveco ${esc(base.cod)})</span>` : ''}
-        <div style="font-size:13px">${esc(l.desc)}</div>
+        <div style="font-size:13px">${esc(l.desc)}${marca === 'IVECO' && infoArticulo(l.cod).precioSistema ? ' <span class="tag t-blue" style="font-size:10px">Precio sistema</span>' : ''}</div>
         ${l.reemplazaA ? `<div><span class="tag t-violet">Reemplaza a ${esc(l.reemplazaA)}</span> <a href="#" style="font-size:11px" onclick="quitarReemplazo(${i});return false">quitar</a></div>`
-          : sugerido ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(sugerido)}</span> <button class="btn chico azul" onclick="ponerReemplazo(${i},'${esc(sugerido)}')">Usar</button></div>`
+          : sugeridos.length ? sugeridos.map(f => `<div><span class="tag t-amber">Tiene reemplazo: ${esc(f.cod)}${esc(viaTxt(f))}</span> <button class="btn chico azul" onclick="ponerReemplazo(${i},'${esc(f.cod)}')">Usar</button></div>`).join('') + `<a href="#" style="font-size:11px" onclick="formReemplazo(${i});return false">↔ otro reemplazo</a>`
           : `<a href="#" style="font-size:11px" onclick="formReemplazo(${i});return false">↔ poner reemplazo</a>`}</td>
       <td>${marca === 'PROPIO' ? `<span class="tag t-violet">Artículo propio</span><input class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:12px" placeholder="Marca (opcional)" title="Lo que sale en la columna Marca del presupuesto" value="${esc(l.marcaTxt || '')}" onchange="B().items[${i}].marcaTxt=this.value.trim().toUpperCase();guardar('borrador')">` : `<select class="in" style="width:104px;padding:5px 6px" onchange="cambiarMarca(${i},this.value)">${['IVECO', 'NEXPRO', 'OTRO'].map(m => `<option ${m === marca ? 'selected' : ''}>${m}</option>`).join('')}</select>
         ${marca === 'OTRO' ? `<input class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:12px" placeholder="¿Qué marca?" value="${esc(l.marcaTxt || '')}" onchange="B().items[${i}].marcaTxt=this.value.trim().toUpperCase();guardar('borrador')">` : ''}
@@ -102,7 +103,7 @@ function baseDe(l) { return l.base || { cod: l.cod, desc: l.desc, usd: l.usd, D:
 function datosIveco(cod) { const a = infoArticulo(cod); return { cod, desc: a.desc, usd: a.usd, D: a.D }; }
 function lineaNueva(cod, cant, cli, dolar) {
   const a = infoArticulo(cod);
-  const dc = descCliente(cli, a.D);
+  const dc = { pct: descAuto(cli, a.D) };
   if (a.propio) return calcularLinea({ cod, desc: a.desc, cant, D: '', usd: 0, listaManual: a.precioArs, descPct: 0, manual: false, marca: 'PROPIO', base: datosIveco(cod) }, dolar);
   return calcularLinea({ cod, desc: a.desc, cant, D: a.D, usd: a.usd, listaManual: 0, descPct: dc.pct, manual: false, marca: 'IVECO', base: datosIveco(cod) }, dolar);
 }
@@ -119,7 +120,14 @@ function aplicarMarca(l, idxNexpro) {
     else Object.assign(l, { cod: base.cod, desc: base.desc, usd: 0, D: base.D });
   } else { Object.assign(l, { cod: base.cod, desc: base.desc, usd: 0, D: base.D }); }
 }
-function recalcDesc(l, cli) { if (!l.manual) l.descPct = descCliente(cli, l.D).pct; }
+function recalcDesc(l, cli) { if (!l.manual) l.descPct = descAuto(cli, l.D); }
+// Descuento automático del renglón: 0 si el presupuesto está tildado “sin descuentos”
+function descAuto(cli, D) { return S.borrador && S.borrador.sinDesc ? 0 : descCliente(cli, D).pct; }
+function cambiarSinDesc(si) {
+  const b = B(); b.sinDesc = !!si; const cli = cliente(b.clienteId);
+  b.items.forEach(l => { l.manual = false; l.descPct = descAuto(cli, l.D); calcularLinea(l, b.dolar); });
+  guardar('borrador'); pintar(); aviso(si ? 'Todos los descuentos en 0. Si cambiás uno a mano, queda “manual”.' : 'Volvieron los descuentos de la escala del cliente', 'ok');
+}
 function cambiarMarca(i, m) {
   const b = B(); const l = b.items[i]; l.marca = m;
   if (m !== 'OTRO') l.listaManual = 0;
@@ -148,10 +156,9 @@ async function ponerReemplazo(i, nuevo, pedido) {
   l.reemplazaA = viejo; l.base = datosIveco(nuevo); marcaSegunCodigo(l);
   aplicarMarca(l); recalcDesc(l, cliente(b.clienteId)); calcularLinea(l, b.dolar);
   guardar('borrador'); cerrarModal(); pintar();
-  if (S.reemplazos[viejo] === nuevo) { aviso(`${viejo} reemplazado por ${nuevo}`, 'ok'); return; }
-  const r = await docGuardar('reemplazos', { id: viejo, nuevo }, { tipo: 'Reemplazo', detalle: `${viejo} → ${nuevo}` });
-  if (!r) { aviso(`El renglón quedó con ${nuevo}, pero el reemplazo no se pudo guardar en la planilla. Probá de nuevo desde Datos y ajustes.`, 'err'); return; }
-  S.reemplazos[viejo] = nuevo; ultimoReemp = viejo; guardar('reemplazos'); pintarSeguro();
+  if (reemplazosDe(viejo).includes(nuevo) || reemplazosFinales(viejo).some(f => f.cod === nuevo)) { aviso(`${viejo} reemplazado por ${nuevo}`, 'ok'); return; }
+  if (!await sumarReemplazo(viejo, nuevo)) { aviso(`El renglón quedó con ${nuevo}, pero el reemplazo no se pudo guardar en la planilla. Probá de nuevo desde Datos y ajustes.`, 'err'); return; }
+  ultimoReemp = viejo; pintarSeguro();
   aviso(`Reemplazo guardado: ${viejo} → ${nuevo}`, 'ok');
 }
 // Al cambiar el código del renglón (reemplazo): si el nuevo es de Iveco toma su lista; si es un artículo propio, su precio
@@ -182,11 +189,11 @@ function agregarAlBorrador(cod, cant) {
   else b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar));
   guardar('borrador');
   if (vista === 'cotizador') pintar(); else aviso(`${cod} agregado al presupuesto (${b.items.length} ítems)`, 'ok');
-  if (S.reemplazos[cod] && !(ya && ya.reemplazaA)) aviso(`${cod} tiene un reemplazo cargado: ${S.reemplazos[cod]}. Tocá “Usar” en el renglón.`);
+  if (reemplazosDe(cod).length && !(ya && ya.reemplazaA)) aviso(`${cod} tiene reemplazo cargado: ${textoReemplazos(cod)}. Tocá “Usar” en el renglón.`);
 }
 function cambiarClienteBorrador(id) {
   const b = B(); b.clienteId = id; const cli = cliente(id);
-  b.items.forEach(l => { if (!l.manual) { l.descPct = descCliente(cli, l.D).pct; calcularLinea(l, b.dolar); } });
+  b.items.forEach(l => { if (!l.manual) { l.descPct = descAuto(cli, l.D); calcularLinea(l, b.dolar); } });
   guardar('borrador'); pintar();
 }
 function cambiarCant(i, v) { const b = B(); b.items[i].cant = Math.max(1, parseInt(v) || 1); calcularLinea(b.items[i], b.dolar); guardar('borrador'); pintar(); }
@@ -196,7 +203,7 @@ function ponerDesc(i, v) {
   l.descPct = n; l.manual = (n === dc.pct || dc.alternativas.includes(n)) ? false : 'manual';
   calcularLinea(l, b.dolar); guardar('borrador'); pintar();
 }
-function volverEscala(i) { const b = B(); const l = b.items[i]; l.descPct = descCliente(cliente(b.clienteId), l.D).pct; l.manual = false; calcularLinea(l, b.dolar); guardar('borrador'); pintar(); }
+function volverEscala(i) { const b = B(); const l = b.items[i]; l.descPct = descAuto(cliente(b.clienteId), l.D); l.manual = false; calcularLinea(l, b.dolar); guardar('borrador'); pintar(); }
 function leerPesos(v) { let t = String(v).trim().replace(/[$\s]/g, ''); if (/,\d{1,2}$/.test(t) || (t.includes(',') && t.includes('.'))) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(',', '.'); return parseFloat(t) || 0; }
 function ponerListaManual(i, v) {
   const b = B(); const l = b.items[i]; l.listaManual = leerPesos(v); calcularLinea(l, b.dolar); guardar('borrador'); pintar();
@@ -255,10 +262,10 @@ function armarDesdeBorrador() {
   const b = B(); const cli = cliente(b.clienteId); const t = totales(b.items);
   const ed = b.editandoId ? S.presupuestos.find(p => p.id === b.editandoId) : null;
   return {
-    id: ed ? ed.id : null, num: ed ? ed.num : null, clienteId: b.clienteId, clienteNombre: cli ? cli.nombre : '', categoria: cli ? cli.categoria : '',
+    id: ed ? ed.id : null, num: ed ? ed.num : null, vendedor: (ed && ed.vendedor) || usuarioActual(), clienteId: b.clienteId, clienteNombre: cli ? cli.nombre : '', categoria: cli ? cli.categoria : '',
     escala: cli ? { ...cli.desc } : {}, fecha: b.fecha, validezDias: b.validezDias, hasta: sumarDias(b.fecha, b.validezDias), dolar: b.dolar,
     items: b.items.map(l => { const c = { ...l }; c.dispo = dispoDe(l); return c; }), notas: b.notas, sub: t.sub, borrador: !ed,
-    opciones: { mostrarDispo: !!b.mostrarDispo }
+    opciones: { mostrarDispo: !!b.mostrarDispo, sinDesc: !!b.sinDesc }
   };
 }
 // ---- disponibilidad (stock del depósito + sobre stock)
@@ -300,6 +307,7 @@ async function guardarPresupuesto() {
   const b = B(); const cli = cliente(b.clienteId);
   if (!cli) { aviso('Elegí un cliente', 'err'); return; }
   if (!b.items.length) return;
+  if (!usuarioActual()) { elegirUsuario(() => guardarPresupuesto()); return; }   // primero, quién lo hace
   const sinPrecio = b.items.filter(l => !l.unit);
   if (sinPrecio.length && !confirm(`${sinPrecio.length} ítems quedaron sin precio (${sinPrecio.map(l => l.cod).join(', ')}). ¿Guardar igual?`)) return;
   const p = armarDesdeBorrador(); delete p.borrador; delete p.sub;

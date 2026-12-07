@@ -24,7 +24,7 @@ const TABLAS = {
   presupuestos: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['clienteNombre', 'Cliente'], ['estadoTxt', 'Estado'], ['totalSinIva', 'Total + IVA', 'n'],
     ['vendidoSinIva', 'Vendido + IVA', 'n'], ['hasta', 'Válido hasta'], ['validezDias', 'Días de validez', 'n'], ['dolar', 'Dólar', 'n'], ['motivos', 'Motivos no venta'],
     ['notas', 'Observaciones'], ['clienteId', 'ID cliente'], ['categoria', 'Categoría'], ['estado', 'Estado interno'], ['cierre', 'Cierre', 'j'],
-    ['escala', 'Escala', 'j'], ['items', 'Ítems', 'j'], ['historial', 'Historial', 'j'], ['creado', 'Creado', 'n'], ['opciones', 'Opciones', 'j']],
+    ['escala', 'Escala', 'j'], ['items', 'Ítems', 'j'], ['historial', 'Historial', 'j'], ['creado', 'Creado', 'n'], ['opciones', 'Opciones', 'j'], ['vendedor', 'Presupuestador']],
   agenda: [['id', 'ID'], ['fecha', 'Fecha'], ['texto', 'Qué es'], ['clienteNombre', 'Cliente'], ['anual', 'Todos los años', 'b'], ['clienteId', 'ID cliente']],
   notas: [['id', 'Código'], ['texto', 'Anotación'], ['fecha', 'Fecha'], ['ts', 'TS', 'n']],
   reemplazos: [['id', 'Código pedido'], ['nuevo', 'Código nuevo']],
@@ -39,7 +39,7 @@ const TABLAS = {
 };
 
 const ENC = {
-  stock: ['Codigo', 'Descripcion', 'Ubicacion', 'Stock'],
+  stock: ['Codigo', 'Descripcion', 'Ubicacion', 'Stock', 'Precio sistema USD'],
   precios: ['Codigo', 'Precio USD', 'Descuento', 'Descripcion'],
   sobre: ['Cajon', 'Codigo', 'Cantidad', 'Ubicacion'],
   cajones: ['Cajon'],
@@ -298,7 +298,7 @@ function agregarRegistro(entrada) {
 function leerUbicaciones() { return leerGrande('ubic', {}); }
 
 function datosStock() {
-  return leerTabla('stock').map(r => [cod(r[0]), String(r[1] || '').trim(), String(r[3] === '' ? '-' : r[3]), String(r[2] || '').trim() || '-']);
+  return leerTabla('stock').map(r => [cod(r[0]), String(r[1] || '').trim(), String(r[3] === '' ? '-' : r[3]), String(r[2] || '').trim() || '-', Number(r[4]) > 0 ? Number(r[4]) : '']);
 }
 
 function datosPrecios() {
@@ -372,7 +372,7 @@ function metasTodas() {
   return m;
 }
 function filaGrande(tipo, r) {
-  if (tipo === 'stock') return [cod(r[0]), String(r[1] || '').trim(), String(r[3] === '' ? '-' : r[3]), String(r[2] || '').trim() || '-'];
+  if (tipo === 'stock') return [cod(r[0]), String(r[1] || '').trim(), String(r[3] === '' ? '-' : r[3]), String(r[2] || '').trim() || '-', Number(r[4]) > 0 ? Number(r[4]) : ''];
   if (tipo === 'precios') return [cod(r[0]), Number(r[1]) || 0, String(r[3] || '').trim(), String(r[2] || '').trim() || '-'];
   if (tipo === 'repos') return [cod(r[0]), String(r[1] || '').trim()];
   return [cod(r[0]), cod(r[1]), String(r[2] || '').trim(), Number(r[3]) || 0, String(r[4] || '').trim() || '-', String(r[5] || '').trim()];
@@ -594,8 +594,10 @@ function aplicarOperacion(op) {
       });
       escribirTabla('stock', datos.map(r => {
         const st = parseFloat(r[2]);
-        return [txt(cod(r[0])), txt(r[1]), txt(r[3]), isNaN(st) ? txt(r[2]) : st];
+        const usd = parseFloat(r[4]);   // precio del sistema de gestión pasado a USD (solo lo que no tiene precio de lista Iveco)
+        return [txt(cod(r[0])), txt(r[1]), txt(r[3]), isNaN(st) ? txt(r[2]) : st, isNaN(usd) || usd <= 0 ? '' : usd];
       }));
+      hoja('stock').getRange(1, 1, 1, ENC.stock.length).setValues([ENC.stock]);   // encabezado con la columna del precio del sistema
       escribirTabla('ultimo', datos.map(r => [txt(cod(r[0])), txt(r[3])]));
       guardarGrande('ubic', {});
     } else {
@@ -680,7 +682,7 @@ function migrar() {
     if (!id) return;
     const datos = JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8'));
     if (tipo === 'stock') {
-      escribirTabla('stock', datos.map(r => { const st = parseFloat(r[2]); return [txt(cod(r[0])), txt(r[1]), txt(r[3]), isNaN(st) ? txt(r[2]) : st]; }));
+      escribirTabla('stock', datos.map(r => { const st = parseFloat(r[2]); return [txt(cod(r[0])), txt(r[1]), txt(r[3]), isNaN(st) ? txt(r[2]) : st, '']; }));
       escribirTabla('ultimo', datos.map(r => [txt(cod(r[0])), txt(r[3])]));
       // aplicar las ubicaciones cambiadas desde la app
       const ubic = leerGrande('ubic', {});

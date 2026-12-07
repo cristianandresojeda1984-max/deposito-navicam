@@ -28,7 +28,7 @@ VISTAS.presupuestos = function (op) {
     <input class="in" id="qPresu" placeholder="Buscar n.º, cliente o código…" style="max-width:240px;margin-left:auto" value="${esc(qPresu)}" oninput="qPresu=this.value;clearTimeout(window._tq);window._tq=setTimeout(()=>{pintar();const e=document.getElementById('qPresu');e.focus();e.setSelectionRange(e.value.length,e.value.length)},250)"></div>
   <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)">
     <div class="panel lista-scroll" id="listaPresu">${vis.length ? `<table class="t"><thead><tr><th>N.º</th><th>Cliente</th><th>Vence</th><th class="der">Total</th><th>Estado</th></tr></thead><tbody>
-      ${vis.map(p => `<tr class="click ${p.id === presuSel ? 'sel' : ''}" onclick="elegirPresu('${p.id}')"><td class="num">${numPresu(p)}</td><td>${esc(p.clienteNombre)}<div class="muted" style="font-size:11px">${fechaAR(p.fecha)}</div></td><td>${fechaAR(p.hasta)}</td><td class="der num">${masIva(montoPresu(p))}</td><td>${chipEstado(p)}</td></tr>`).join('')}</tbody></table>`
+      ${vis.map(p => `<tr class="click ${p.id === presuSel ? 'sel' : ''}" onclick="elegirPresu('${p.id}')"><td class="num">${numPresu(p)}</td><td>${esc(p.clienteNombre)}<div class="muted" style="font-size:11px">${fechaAR(p.fecha)}${p.vendedor ? ' · ' + esc(p.vendedor) : ''}</div></td><td>${fechaAR(p.hasta)}</td><td class="der num">${masIva(montoPresu(p))}</td><td>${chipEstado(p)}</td></tr>`).join('')}</tbody></table>`
       : '<div class="vacio">No hay presupuestos en esta vista.</div>'}</div>
     <div id="detPresu" class="fija">${presuSel ? detallePresu(S.presupuestos.find(p => p.id === presuSel)) : '<div class="panel vacio">Elegí un presupuesto de la lista para ver el detalle y confirmar la venta.</div>'}</div>
   </div>`);
@@ -45,7 +45,7 @@ function detallePresu(p) {
   if (abierto && !conf) conf = { vend: p.items.map(l => l.cant), mot: p.items.map(() => ''), motGeneral: '' };
   const cli = cliente(p.clienteId);
   return `<div class="panel">
-    <div class="fila" style="justify-content:space-between"><div><div class="muted">Presupuesto ${numPresu(p)} · ${p.items.length} ítems</div><h3 style="margin:4px 0 0;font-size:19px">${esc(p.clienteNombre)}</h3></div>${chipEstado(p)}</div>
+    <div class="fila" style="justify-content:space-between"><div><div class="muted">Presupuesto ${numPresu(p)} · ${p.items.length} ítems${p.vendedor ? ' · hecho por ' + esc(p.vendedor) : ''}</div><h3 style="margin:4px 0 0;font-size:19px">${esc(p.clienteNombre)}</h3></div>${chipEstado(p)}</div>
     <div class="grid g2" style="margin-top:12px;gap:8px">
       <div><small class="muted">Total</small><div class="num" style="font-size:18px;font-weight:700">${masIva(montoPresu(p))}</div></div>
       <div><small class="muted">Dólar del presupuesto (interno)</small><div class="num">$ ${fmt(p.dolar)}</div></div>
@@ -193,7 +193,7 @@ function abrirEnCotizador(id) {
   if (p.estado === 'cerrado') { aviso('Este presupuesto ya está cerrado (vendido o no vendido): no se puede modificar. Podés copiarlo a uno nuevo.', 'err'); return; }
   if (!puedePisarBorrador()) return;
   const venc = estadoPresu(p) === 'vencido';
-  S.borrador = { editandoId: p.id, clienteId: p.clienteId, validezDias: p.validezDias, fecha: venc ? hoyISO() : p.fecha, dolar: venc ? S.dolar : p.dolar, items: p.items.map(l => ({ ...l })), notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo) };
+  S.borrador = { editandoId: p.id, clienteId: p.clienteId, validezDias: p.validezDias, fecha: venc ? hoyISO() : p.fecha, dolar: venc ? S.dolar : p.dolar, items: p.items.map(l => ({ ...l })), notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc) };
   if (venc) recalcularBorrador(true);
   guardar('borrador'); ir('cotizador');
   if (venc) aviso('Estaba vencido: precios recalculados con la lista y el dólar de hoy. La validez corre desde hoy.', '');
@@ -227,7 +227,7 @@ function armarCopia(p, clienteId, precios) {
   const original = precios === 'original';
   S.borrador = { editandoId: null, clienteId, validezDias: p.validezDias, fecha: hoyISO(), dolar: original ? (Number(p.dolar) || S.dolar) : S.dolar,
     items: p.items.map(l => { const c = { ...l }; delete c.vendido; delete c.motivo; if (c.dispo && !c.dispo.manual) delete c.dispo; if (otro && c.manual) c.manual = false; return c; }),
-    notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo) };
+    notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc) };
   // original: mismo dólar, mismos USD y descuentos; solo se recalcula el descuento si cambia el cliente
   if (!original) recalcularBorrador(true);
   else { const cli = cliente(clienteId); S.borrador.items.forEach(l => { if (otro) recalcDesc(l, cli); calcularLinea(l, S.borrador.dolar); }); }

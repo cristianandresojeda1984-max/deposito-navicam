@@ -180,12 +180,12 @@ function mostrarRevisionPegado() {
     const lista = a.propio ? a.precioArs : a.usd * b.dolar;
     const desc = a.propio ? 0 : descCliente(cli, a.D).pct;
     const unit = r2(lista * (1 - desc / 100)); if (existe) total += unit * r.cant; else faltan++;
-    const reemp = S.reemplazos[r.cod];
+    const reemp = (reemplazosFinales(r.cod)[0] || {}).cod;
     return `<tr><td><input class="in" style="width:130px;padding:4px 6px" value="${esc(r.cod)}" onchange="pegado[${i}].cod=limpiarCodigo(this.value);delete pegado[${i}].reemplazaA;mostrarRevisionPegado()">
         ${r.reemplazaA ? `<div style="font-size:11px" class="muted">reemplaza a ${esc(r.reemplazaA)}</div>` : ''}</td>
       <td style="font-size:13px">${existe ? esc(a.desc) : '<span class="tag t-red">No existe</span> <button class="btn chico azul" onclick="formArticulo({id:pegado[' + i + '].cod},{volverPegado:true})">＋ Crear</button>'}
         ${a.propio ? ' <span class="tag t-violet">propio</span>' : ''}${cuenta[r.cod] > 1 ? ' <span class="tag t-amber">repetido: se suman</span>' : ''}
-        ${reemp && !r.reemplazaA ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(reemp)}</span> <button class="btn chico azul" onclick="pegado[${i}].reemplazaA=pegado[${i}].cod;pegado[${i}].cod='${esc(reemp)}';mostrarRevisionPegado()">Usar</button></div>` : ''}</td>
+        ${reemp && !r.reemplazaA ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(textoReemplazos(r.cod))}</span> <button class="btn chico azul" onclick="pegado[${i}].reemplazaA=pegado[${i}].cod;pegado[${i}].cod='${esc(reemp)}';mostrarRevisionPegado()">Usar</button></div>` : ''}</td>
       <td class="der"><input class="in" type="number" min="1" style="width:70px;text-align:right;padding:4px 6px" value="${r.cant}" onchange="pegado[${i}].cant=Math.max(1,parseInt(this.value)||1);mostrarRevisionPegado()"></td>
       <td class="der num">${existe ? (lista ? plata(unit) : '<span class="muted">sin precio</span>') : ''}${desc ? ` <span class="muted" style="font-size:11px">(-${desc}%)</span>` : ''}</td>
       <td class="der num" style="font-size:12px">${existe ? (a.stock !== null ? esc(a.stock) : '<span class="muted">—</span>') : ''}</td>

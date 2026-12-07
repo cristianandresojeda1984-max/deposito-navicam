@@ -4,7 +4,7 @@ VISTAS.datos = function () {
   main(`<div class="cab"><div><h1>Datos y ajustes</h1><p>Importar los Excel de siempre, exportar, respaldos y datos de la empresa para el presupuesto.</p></div></div>
   <div class="grid g2">
     <div class="panel"><h3>Importar</h3>
-      ${filaImport('Stock del depósito', 'stock', 'impStock')}
+      ${filaImport('Stock del depósito (Excel “Inventario a una fecha” del sistema)', 'stock', 'impStock')}
       ${filaImport('Lista de precios Iveco', 'precios', 'impPrecios')}
       ${filaImport('Sobre stock (cajones)', 'sobre', 'impSobre')}
       ${filaImport('Reposicionados (Lista de PNs reposicionados)', 'repos', 'impRepos')}
@@ -28,10 +28,12 @@ VISTAS.datos = function () {
       ${S.motivos.map((m, i) => `<div class="fila" style="padding:3px 0"><input class="in" value="${esc(m)}" style="max-width:260px" onchange="renombrarMotivo(${i},this.value)"><button class="btn chico rojo" onclick="borrarMotivo(${i})">✕</button></div>`).join('')}
       <div class="fila" style="margin-top:8px"><input class="in" id="motNuevo" placeholder="Nuevo motivo" style="max-width:260px" onkeydown="if(event.key==='Enter')agregarMotivoAjustes()"><button class="btn" onclick="agregarMotivoAjustes()">Agregar</button></div></div>
     <div class="panel"><h3>Reemplazos de códigos</h3>
-      <div class="muted" style="font-size:12px;margin-bottom:8px">Cuando alguien cotiza el código de la izquierda, el cotizador ofrece el de la derecha. Se agregan solos al poner un reemplazo en un presupuesto.</div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px">Cuando alguien cotiza el código de la izquierda, el cotizador ofrece los de la derecha (puede haber varios; si uno de ellos también fue reemplazado, se sigue la cadena hasta el último). Se agregan solos al poner un reemplazo en un presupuesto.</div>
       <div style="max-height:260px;overflow:auto">${Object.keys(S.reemplazos).sort((x, y) => (x === ultimoReemp ? -1 : y === ultimoReemp ? 1 : x.localeCompare(y))).map(v => `<div style="display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:6px 8px;margin-bottom:4px;border-radius:8px;${v === ultimoReemp ? 'background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4)' : 'border:1px solid var(--line)'}">
-        <div><span class="num">${esc(v)}</span> → <span class="num" style="color:var(--amber)">${esc(S.reemplazos[v])}</span>${v === ultimoReemp ? ' <span class="tag t-green">último cargado</span>' : ''}<div class="muted" style="font-size:12px">${esc(infoArticulo(S.reemplazos[v]).desc || '')}</div></div>
-        <button class="btn chico rojo" data-v="${esc(v)}" title="Borrar este reemplazo" onclick="borrarReemplazo(this.dataset.v)">✕</button></div>`).join('') || '<span class="muted">Todavía no hay reemplazos.</span>'}</div>
+        <div><span class="num">${esc(v)}</span> →${v === ultimoReemp ? ' <span class="tag t-green">último cargado</span>' : ''}
+          ${reemplazosDe(v).map(n => { const fin = reemplazosFinales(n); return `<div class="fila" style="gap:6px;margin-top:2px"><span class="num" style="color:var(--amber)">${esc(n)}</span><span class="muted" style="font-size:12px">${esc(infoArticulo(n).desc || '')}${fin.length ? ' → ahora ' + esc(fin.map(f => f.cod).join(', ')) : ''}</span>
+            <button class="btn chico rojo" data-v="${esc(v)}" data-n="${esc(n)}" title="Sacar este reemplazo" onclick="borrarReemplazo(this.dataset.v,this.dataset.n)">✕</button></div>`; }).join('')}</div>
+        <span></span></div>`).join('') || '<span class="muted">Todavía no hay reemplazos.</span>'}</div>
       <div class="fila" style="margin-top:8px"><input class="in" id="rViejo" placeholder="Código que piden" style="max-width:160px" onkeydown="if(event.key==='Enter')document.getElementById('rNuevo').focus()"> → <input class="in" id="rNuevo" placeholder="Código nuevo" style="max-width:160px" onkeydown="if(event.key==='Enter')agregarReemplazoAjustes()"><button class="btn" onclick="agregarReemplazoAjustes()">Agregar</button></div></div>
     <div class="panel"><h3>Equivalencias NEXPRO</h3><div class="muted">${fmt(Object.keys(S.nexpro).length, 0)} códigos Iveco con equivalente NEXPRO. Se actualizan al importar la lista de precios (hoja NEXPRO).</div></div>
   </div>
@@ -70,20 +72,19 @@ async function guardarMotivos(nuevos, detalle) {
 function renombrarMotivo(i, v) { v = v.trim(); if (!v || v === S.motivos[i]) return; const l = S.motivos.slice(); const ant = l[i]; l[i] = v; guardarMotivos(l, `${ant} → ${v}`); }
 function borrarMotivo(i) { if (!confirm('¿Quitar “' + S.motivos[i] + '” de la lista? Los presupuestos que ya lo usan lo conservan.')) return; const l = S.motivos.slice(); const m = l.splice(i, 1)[0]; guardarMotivos(l, 'Quitado: ' + m); }
 function agregarMotivoAjustes() { const v = document.getElementById('motNuevo').value.trim(); if (!v || S.motivos.some(m => normalizar(m) === normalizar(v))) return; guardarMotivos(S.motivos.concat([v]), 'Nuevo: ' + v); }
-async function borrarReemplazo(v) {
-  if (!confirm(`¿Borrar el reemplazo ${v} → ${S.reemplazos[v]}?`)) return;
-  if (!await docBorrar('reemplazos', v, { tipo: 'Reemplazo', detalle: `Borrado ${v} → ${S.reemplazos[v]}` })) return;
-  delete S.reemplazos[v]; guardar('reemplazos'); pintar();
+async function borrarReemplazo(v, n) {
+  if (!confirm(`¿Sacar el reemplazo ${v} → ${n}?`)) return;
+  if (await sacarReemplazo(v, n)) pintar();
 }
 let ultimoReemp = null;
 async function agregarReemplazoAjustes() {
   const v = limpiarCodigo(document.getElementById('rViejo').value), n = limpiarCodigo(document.getElementById('rNuevo').value);
   if (v.length < 2 || n.length < 2) { aviso('Poné los dos códigos: el que piden y el nuevo', 'err'); return; }
   if (v === n) { aviso('Los dos códigos son iguales', 'err'); return; }
-  if (S.reemplazos[v] === n) { ultimoReemp = v; pintar(); aviso(`Ese reemplazo ya estaba cargado: ${v} → ${n} (lo marqué en verde)`, 'ok'); return; }
-  if (S.reemplazos[v] && !confirm(`${v} ya tenía reemplazo: ${S.reemplazos[v]}. ¿Cambiarlo por ${n}?`)) return;
-  if (!await docGuardar('reemplazos', { id: v, nuevo: n }, { tipo: 'Reemplazo', detalle: `${v} → ${n}` })) return;
-  S.reemplazos[v] = n; ultimoReemp = v; guardar('reemplazos'); pintar();
+  if (reemplazosDe(v).includes(n)) { ultimoReemp = v; pintar(); aviso(`Ese reemplazo ya estaba cargado: ${v} → ${n} (lo marqué en verde)`, 'ok'); return; }
+  if (reemplazosDe(v).length && !confirm(`${v} ya tiene reemplazo: ${reemplazosDe(v).join(', ')}. ¿Agregar ${n} como otro reemplazo más?`)) return;
+  if (!await sumarReemplazo(v, n)) return;
+  ultimoReemp = v; pintar();
   aviso(`Reemplazo guardado: ${v} → ${n}`, 'ok');
 }
 
@@ -126,21 +127,72 @@ function leerNexpro(wb) {
   }
   return null;
 }
+// Ubicación del sistema nuevo → formato de siempre: "A151 . ." → "A-15-1", "FILT . ." → "FILT", "OFIC. . ." → "OFIC".
+// Devuelve [ubicación, true si quedó dudosa].
+function convertirUbic(v) {
+  let u = String(v === null || v === undefined ? '' : v).replace(/(\s*\.)+\s*$/, '').replace(/\.$/, '').trim().toUpperCase();
+  if (!u) return ['', false];
+  const partes = u.split(/\s+/).filter(Boolean);
+  if (partes.length > 1) { const r = partes.map(convertirUbic); return [r.map(x => x[0]).join(' / '), r.some(x => x[1])]; }
+  let m;
+  if ((m = u.match(/^([A-Z])(\d{2})(\d)$/))) return [`${m[1]}-${m[2]}-${m[3]}`, false];          // A151 → A-15-1
+  if (/^[A-Z]-\d{1,2}-\d$/.test(u)) return [u, false];                                           // ya viene bien
+  if (/^[A-Z]{2}\d{2,3}$/.test(u) || /^[A-Z]{1,2}-\d{1,2}$/.test(u) || /^[A-Z]{3,}\d?$/.test(u)) return [u, false];  // CB055, X-11, FILT, PISO2
+  return [u.replace(/-$/, ''), true];                                                               // cortadas o raras: se revisan a mano
+}
+const esAlternativo = c => /\dA$/.test(c);   // termina en A: repuesto alternativo, no es código Iveco
+// Precio de lista Iveco (o NEXPRO) del código, en USD; 0 si no está
+let _nxCod = null, _nxVer = null;
+function precioListaIveco(cod) {
+  if (esAlternativo(cod)) return 0;
+  const p = S.precios[cod]; if (p && Number(p[0])) return Number(p[0]);
+  if (_nxVer !== S.nexpro) { _nxCod = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { if (Number(x[2])) _nxCod.set(limpiarCodigo(x[0]), x); })); _nxVer = S.nexpro; }
+  const x = _nxCod.get(cod); return x ? Number(x[2]) : 0;
+}
+function nexproDeCodigo(cod) { precioListaIveco('0'); return _nxCod ? _nxCod.get(cod) : null; }
+// Stock: Excel "Inventario a una fecha" del sistema de gestión. Suma los códigos repetidos, convierte las ubicaciones
+// y guarda el precio del sistema en USD (al dólar de hoy) para lo que no tiene precio de lista Iveco.
 function impStock(ev) {
   leerExcel(ev, async (wb, nombre) => {
-    const campos = { codigo: ['codigo', 'articulo', 'cod'], descripcion: ['descripcion', 'denominacion'], ubicacion: ['ubicacion', 'posicion'], stock: ['stock', 'cantidad', 'cant.', 'cant'] };
-    const out = [];
-    wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e) return; const c = e.col;
-      for (let i = e.fila + 1; i < r.length; i++) { const cod = limpiarCodigo(r[i][c.codigo]); if (cod.length < 2) continue;
-        out.push([cod, c.descripcion !== undefined ? String(r[i][c.descripcion]).trim() : '', c.stock !== undefined ? String(r[i][c.stock]).trim() : '-', c.ubicacion !== undefined ? (String(r[i][c.ubicacion]).trim() || '-') : '-']); } });
-    if (!out.length) { aviso('No encontré un encabezado “Codigo” en ese archivo.', 'err'); return; }
+    const campos = { codigo: ['codigo repuesto'], descripcion: ['descripcion repuesto'], stock: ['stock'], ubicacion: ['ubicacion'], precio: ['precio de lista ($)'], deposito: ['deposito'] };
+    const por = new Map(); let renglones = 0;
+    wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e || e.col.stock === undefined) return; const c = e.col;
+      for (let i = e.fila + 1; i < r.length; i++) {
+        const cod = limpiarCodigo(r[i][c.codigo]); if (cod.length < 2) continue;   // salta el renglón TOTAL
+        renglones++;
+        const cant = parseFloat(String(r[i][c.stock]).replace(',', '.')) || 0;
+        const [ub, dudosa] = c.ubicacion !== undefined ? convertirUbic(r[i][c.ubicacion]) : ['', false];
+        const pr = c.precio !== undefined ? parseFloat(r[i][c.precio]) || 0 : 0;
+        const desc = c.descripcion !== undefined ? String(r[i][c.descripcion]).trim() : '';
+        const a = por.get(cod) || { cod, desc, stock: 0, ubics: [], dudosas: [], precio: 0, veces: 0 };
+        a.stock += cant; a.veces++; if (!a.desc) a.desc = desc; if (pr > a.precio) a.precio = pr;
+        if (ub && !a.ubics.includes(ub)) { a.ubics.push(ub); if (dudosa) a.dudosas.push([ub, String(r[i][c.ubicacion]).trim()]); }
+        por.set(cod, a);
+      } });
+    if (!por.size) { aviso('No reconocí el Excel: tiene que ser el “Inventario a una fecha” del sistema (columnas “Código repuesto”, “Stock”, “Ubicación”, “Precio de lista ($)”).', 'err'); return; }
+    if (!(S.dolar > 0)) { aviso('Falta el valor del dólar en la app', 'err'); return; }
+    const dolar = S.dolar; let conPrecioSist = 0, sinPrecio = 0, repetidos = 0; const dudosas = [];
+    const out = [...por.values()].map(a => {
+      if (a.veces > 1) repetidos++;
+      // una ubicación cortada ("O-61") que es el comienzo de otra completa del mismo código ("O-61-3") se descarta
+      a.ubics = a.ubics.filter(u => !a.ubics.some(o => o !== u && o.startsWith(u + '-')));
+      a.dudosas.filter(d => a.ubics.includes(d[0])).forEach(d => dudosas.push(`${a.cod}: “${d[1]}” → ${a.ubics.join(' / ')}`));
+      let usdSist = '';
+      if (!precioListaIveco(a.cod)) { if (a.precio > 0) { usdSist = Math.round(a.precio / dolar * 10000) / 10000; conPrecioSist++; } else sinPrecio++; }
+      return [a.cod, a.desc, String(Math.round(a.stock * 100) / 100), a.ubics.join(' / ') || '-', usdSist];
+    });
     const r = await remoto({ tipo: 'subirDatos', tipoDatos: 'stock', archivo: nombre, contenido: JSON.stringify(out) }, `Subiendo stock (${fmt(out.length, 0)} artículos)…`, 120000);
     if (!r) return;
     const res = r.resultado || {};
     S.stock = out; S.ubicCambios = {}; if (res.meta) { S.metas.stock = res.meta.version; S.archivos.stock = nombre + ' · ' + (res.meta.fecha || ''); }
     guardar('stock', 'ubicCambios', 'metas', 'archivos'); indexarStock();
-    abrirModal(`<h3 style="margin-top:0">Stock cargado y compartido</h3><p>${fmt(out.length, 0)} artículos de ${esc(nombre)}.</p>
-      ${res.totalConflictos ? `<p><b>${res.totalConflictos} ubicaciones</b> cambiadas desde la última importación (en la app o en la planilla) se reemplazaron por las del Excel:</p><div class="muted" style="max-height:240px;overflow:auto;font-size:12px">${(res.conflictosUbicacion || []).map(x => `${esc(x.codigo)}: ${esc(x.app)} → Excel ${esc(x.excel)}`).join('<br>')}</div>` : ''}
+    abrirModal(`<h3 style="margin-top:0">Stock cargado y compartido</h3>
+      <p>${fmt(out.length, 0)} artículos (${fmt(renglones, 0)} renglones) de ${esc(nombre)}.</p>
+      <ul><li>${fmt(repetidos, 0)} códigos venían repetidos: se sumó el stock.</li>
+        <li>${fmt(conPrecioSist, 0)} artículos sin precio de lista Iveco toman el <b>precio del sistema</b>, pasado a dólares a $ ${fmt(dolar, 2)}.</li>
+        ${sinPrecio ? `<li>${fmt(sinPrecio, 0)} artículos no tienen precio ni en la lista ni en el Excel.</li>` : ''}</ul>
+      ${dudosas.length ? `<p><b>${dudosas.length} ubicaciones</b> no las pude pasar al formato de siempre; quedaron así (revisalas):</p><div class="muted" style="max-height:200px;overflow:auto;font-size:12px">${dudosas.map(esc).join('<br>')}</div>` : ''}
+      ${res.totalConflictos ? `<p><b>${res.totalConflictos} ubicaciones</b> cambiadas desde la última importación (en la app o en la planilla) se reemplazaron por las del Excel:</p><div class="muted" style="max-height:200px;overflow:auto;font-size:12px">${(res.conflictosUbicacion || []).map(x => `${esc(x.codigo)}: ${esc(x.app)} → Excel ${esc(x.excel)}`).join('<br>')}</div>` : ''}
       <button class="btn pri" onclick="cerrarModal()">Listo</button>`);
     pintar();
   });
@@ -271,6 +323,16 @@ function pintarNumerito() {
   if (!s) { s = document.createElement('span'); s.className = 'badge-nav'; b.appendChild(s); }
   s.textContent = n; s.title = n + ' presupuesto' + (n > 1 ? 's vencen' : ' vence') + ' hoy';
 }
+// Sugerencias nuevas: el botón del menú se pone amarillo y titila (con el número)
+function pintarAvisoSug() {
+  const b = document.querySelector('.nav[data-v=sugerencias]'); if (!b) return;
+  const n = (S.sugerencias || []).filter(x => (x.estado || 'nueva') === 'nueva').length;
+  b.classList.toggle('nav-alerta', n > 0);
+  let s = b.querySelector('.badge-nav');
+  if (!n) { if (s) s.remove(); b.title = ''; return; }
+  if (!s) { s = document.createElement('span'); s.className = 'badge-nav'; b.appendChild(s); }
+  s.textContent = n; b.title = n + ' sugerencia' + (n > 1 ? 's nuevas' : ' nueva') + ' para revisar';
+}
 function avisarVencimientos() {
   pintarNumerito();
   const hoy = hoyISO(); let cambio = false;
@@ -290,7 +352,7 @@ function avisarVencimientos() {
     indexarStock(); indexarSobre(); pintarDolar();
     document.getElementById('carga').remove();
     estadoSync({ ok: null, msg: 'Conectando con Google…' });
-    ir(MODO_LISTA ? 'lista' : 'inicio'); carritoPendienteAlArrancar();
+    ir(MODO_LISTA ? 'lista' : 'inicio'); pintarUsuario(); carritoPendienteAlArrancar();
     await sincronizar();
     setInterval(() => sincronizar(), 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });

@@ -89,6 +89,7 @@ function etiquetasArticulo(a) {
   let s = '';
   if (a.repos) s += `<span class="tag t-amber" title="Mes del cambio: ${esc(a.reposMes)}">Reposicionado${a.reposMes ? ' · ' + esc(a.reposMes) : ''}</span>`;
   if (a.propio) s += `<span class="tag t-violet">Artículo propio${a.tipo ? ' · ' + esc(a.tipo) : ''}</span>`;
+  else if (a.precioSistema) s += `<span class="tag t-blue" title="No tiene precio de lista Iveco: el precio sale del sistema de gestión (pasado a dólares el día que se cargó el stock)">Precio sistema</span>`;
   else if (!a.enLista) s += `<span class="tag t-red">No está en la lista</span>`;
   return s;
 }

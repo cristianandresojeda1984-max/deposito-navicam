@@ -235,3 +235,7 @@ tr.fila-marcada td{background:rgba(245,180,40,.18)!important;transition:backgrou
 .sg-mini{position:relative;display:inline-block}
 .sg-mini button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;font-size:12px}
 td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:4px 1px}
+@keyframes titilar{0%,100%{background:rgba(245,180,40,.28);color:#ffd77a}50%{background:rgba(245,180,40,.06);color:var(--txt)}}
+.nav.nav-alerta{animation:titilar 1.2s ease-in-out infinite;box-shadow:inset 3px 0 0 var(--amber)}
+.usuario{font-size:13px;padding:6px 10px;margin-bottom:6px;border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usuario:hover{border-color:var(--amber)}.usuario.falta{color:var(--amber);border-style:dashed}

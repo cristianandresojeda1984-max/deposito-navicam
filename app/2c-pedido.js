@@ -62,7 +62,7 @@ function calcFilaPedido(f) {
   const estanteria = total === null ? null : total - enSobre;
   const disp = total === null ? 0 : Math.max(0, total);
   const estado = !existe ? 'noexiste' : disp <= 0 ? 'sin' : disp >= f.cant ? 'ok' : 'parcial';
-  return Object.assign({}, f, { desc: a.desc, ubic: a.ubic && a.ubic !== '-' ? a.ubic : '', total, enSobre, cajones, estanteria, estado, falta: Math.max(0, f.cant - disp), reemplazo: S.reemplazos[f.cod] || '' });
+  return Object.assign({}, f, { desc: a.desc, ubic: a.ubic && a.ubic !== '-' ? a.ubic : '', total, enSobre, cajones, estanteria, estado, falta: Math.max(0, f.cant - disp), reemplazo: textoReemplazos(f.cod) });
 }
 const EST_PED = { ok: ['✔ Alcanza', 't-green'], parcial: ['⚠ Parcial', 't-amber'], sin: ['✖ Sin stock', 't-red'], noexiste: ['? No existe', 't-gris'] };
 // Orden: tocando el encabezado de cada columna (otra vez = al revés). 'ubic' y 'orig' son los atajos de arriba.

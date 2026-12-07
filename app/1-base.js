@@ -128,6 +128,7 @@ function ir(v, opciones) {
   document.getElementById('main').innerHTML = '';
   if (fn) fn(opciones || {});
   window.scrollTo(0, 0);
+  if (typeof pintarAvisoSug === 'function') pintarAvisoSug();
 }
 function pintar() {
   const fn = VISTAS[vista]; if (!fn) return;
@@ -135,6 +136,8 @@ function pintar() {
   fn({ repintar: true });
   document.querySelectorAll('#main .lista-scroll').forEach((e, i) => { if (sc[i]) e.scrollTop = sc[i]; });
   if (typeof pintarNumerito === 'function') pintarNumerito();
+  if (typeof pintarAvisoSug === 'function') pintarAvisoSug();
+  pintarUsuario();
 }
 function menuMovil() { document.getElementById('side').classList.toggle('abierto'); }
 function main(html) { document.getElementById('main').innerHTML = html; }
@@ -179,12 +182,17 @@ function infoArticulo(cod) {
   if (pr) return { cod, desc: pr.desc || '', usd: 0, D: '', enLista: false, propio: true, precioArs: Number(pr.precio) || 0, tipo: pr.tipo || '',
     stock: pr.stock === null || pr.stock === undefined || pr.stock === '' ? null : pr.stock, ubic: pr.ubic || '-',
     sobre: sob.reduce((a, x) => a + (x.cant || 0), 0), sobreDet: sob, repos: false, reposMes: '' };
+  // Precio: lista Iveco (o NEXPRO); si no está o es alternativo (termina en A), el del sistema de gestión (guardado en USD)
+  const usdLista = precioListaIveco(cod);
+  const usdSist = !usdLista && st && Number(st[4]) > 0 ? Number(st[4]) : 0;
+  const alt = esAlternativo(cod);
   return {
     cod,
     desc: (st && st[1]) || (p && p[1]) || '',
-    usd: p ? Number(p[0]) || 0 : 0,
-    D: p ? String(p[2] || '').trim() : '',
-    enLista: !!p,
+    usd: usdLista || usdSist || (!alt && p ? Number(p[0]) || 0 : 0),
+    D: p && !alt && !usdSist ? String(p[2] || '').trim() : (usdLista && !p ? (nexproDeCodigo(cod) || [])[3] || '' : ''),
+    precioSistema: !!usdSist,
+    enLista: !!p && !alt,
     stock: st ? (desc ? Math.round(((parseFloat(String(st[2]).replace(',', '.')) || 0) - desc) * 100) / 100 : st[2]) : null, stockDesc: desc,
     ubic: st ? (S.ubicCambios[cod] || st[3]) : null,
     sobre: sob.reduce((a, x) => a + (x.cant || 0), 0),
@@ -351,4 +359,69 @@ function comboCerrar(id, elegido) {
   const h = document.getElementById(id), q = document.getElementById(id + '_q'); if (!h || !q) return;
   if (!q.value.trim() && h.value) { h.value = ''; const fn = h.dataset.fn; if (fn && typeof window[fn] === 'function') window[fn](''); return; }   // borró el nombre: sin cliente
   const c = cliente(h.value); q.value = c ? c.nombre : '';   // si no eligió, vuelve a mostrar el que estaba
+}
+
+// ============ Quién usa este equipo (presupuestador): se elige una vez y queda en cada presupuesto que hace ============
+function usuarioActual() { try { return localStorage.getItem('navicam_usuario') || ''; } catch (e) { return _usuarioMem || ''; } }
+let _usuarioMem = '';
+function nombresConocidos() {
+  const n = new Set();
+  (S.presupuestos || []).forEach(p => p.vendedor && n.add(p.vendedor));
+  return [...n].sort((a, b) => a.localeCompare(b));
+}
+function pintarUsuario() {
+  const el = document.getElementById('usuarioTxt'); if (!el) return;
+  const u = usuarioActual(); el.textContent = u ? '👤 ' + u : '👤 ¿Quién sos?'; el.classList.toggle('falta', !u);
+}
+let _trasUsuario = null;
+function elegirUsuario(despues) {
+  _trasUsuario = despues || null;
+  const u = usuarioActual(); const otros = nombresConocidos();
+  abrirModal(`<h3 style="margin-top:0">¿Quién usa este equipo?</h3>
+    <p class="muted" style="margin-top:0">Queda guardado en los presupuestos que hagas, para ver las métricas de cada uno y del grupo. Alcanza con el nombre.</p>
+    ${otros.length ? `<div class="fila" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${otros.map(n => `<button class="btn chico ${n === u ? 'pri' : ''}" onclick="guardarUsuario('${esc(n).replace(/'/g, "\\'")}')">${esc(n)}</button>`).join('')}</div>` : ''}
+    <input class="in" id="usuIn" placeholder="Tu nombre" value="${esc(u)}" onkeydown="if(event.key==='Enter')guardarUsuario(this.value)">
+    <div class="fila" style="justify-content:flex-end;margin-top:10px;gap:6px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn pri" onclick="guardarUsuario(document.getElementById('usuIn').value)">Guardar</button></div>`);
+  setTimeout(() => { const i = document.getElementById('usuIn'); if (i) { i.focus(); i.select(); } }, 50);
+}
+function guardarUsuario(v) {
+  const n = String(v || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  if (n.length < 2) { aviso('Escribí tu nombre', 'err'); return; }
+  try { localStorage.setItem('navicam_usuario', n); } catch (e) { _usuarioMem = n; }
+  cerrarModal(); pintarUsuario(); aviso('Listo: este equipo es de ' + n, 'ok');
+  const f = _trasUsuario; _trasUsuario = null; if (f) f();
+}
+
+// ============ Reemplazos: un código puede tener varios (se guardan "A, B") y se siguen las cadenas (A→B→C) ============
+function reemplazosDe(cod) { return String(S.reemplazos[cod] || '').split(/\s*[,;]\s*/).map(limpiarCodigo).filter(c => c.length >= 2 && c !== cod); }
+// Códigos finales siguiendo la cadena (los que ya no tienen otro reemplazo), con el camino recorrido
+function reemplazosFinales(cod) {
+  const out = []; const visto = new Set([cod]);
+  const seguir = (c, camino) => {
+    const l = reemplazosDe(c).filter(x => !visto.has(x));
+    if (!l.length) { if (camino.length) out.push({ cod: c, camino }); return; }
+    l.forEach(x => { visto.add(x); seguir(x, camino.concat([x])); });
+  };
+  seguir(cod, []); return out;
+}
+function viaTxt(f) { return f.camino.length > 1 ? ' (vía ' + f.camino.slice(0, -1).join(' → ') + ')' : ''; }
+function textoReemplazos(cod) { return reemplazosFinales(cod).map(f => f.cod + viaTxt(f)).join(', '); }
+function reemplazadoPor(cod) { return Object.keys(S.reemplazos).filter(k => reemplazosDe(k).includes(cod)); }
+async function guardarListaReemplazos(viejo, lista, detalle) {
+  if (!lista.length) {
+    if (!await docBorrar('reemplazos', viejo, { tipo: 'Reemplazo', detalle })) return false;
+    delete S.reemplazos[viejo];
+  } else {
+    const txt = lista.join(', ');
+    if (!await docGuardar('reemplazos', { id: viejo, nuevo: txt }, { tipo: 'Reemplazo', detalle })) return false;
+    S.reemplazos[viejo] = txt;
+  }
+  guardar('reemplazos'); return true;
+}
+async function sumarReemplazo(viejo, nuevo) {
+  const l = reemplazosDe(viejo); if (l.includes(nuevo)) return true;
+  return guardarListaReemplazos(viejo, l.concat([nuevo]), `${viejo} → ${nuevo}${l.length ? ' (además de ' + l.join(', ') + ')' : ''}`);
+}
+async function sacarReemplazo(viejo, nuevo) {
+  return guardarListaReemplazos(viejo, reemplazosDe(viejo).filter(x => x !== nuevo), `Borrado ${viejo} → ${nuevo}`);
 }

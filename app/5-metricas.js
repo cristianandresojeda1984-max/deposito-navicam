@@ -1,9 +1,11 @@
 // ============ Métricas ============
-let mPeriodo = null, mCat = 'todas', mCli = 'todos';
+let mPeriodo = null, mCat = 'todas', mCli = 'todos', mVen = 'todos';
+const venDe = p => p.vendedor || 'Sin asignar';
 VISTAS.metricas = function () {
   if (!mPeriodo) mPeriodo = mesDe(hoyISO());
   const meses = [...new Set(S.presupuestos.map(p => mesDe(p.fecha)).concat([mesDe(hoyISO())]))].sort().reverse();
-  const base = S.presupuestos.filter(p => (mCat === 'todas' || p.categoria === mCat) && (mCli === 'todos' || p.clienteId === mCli));
+  const base0 = S.presupuestos.filter(p => (mCat === 'todas' || p.categoria === mCat) && (mCli === 'todos' || p.clienteId === mCli));
+  const base = base0.filter(p => mVen === 'todos' || venDe(p) === mVen);
   const ps = base.filter(p => mPeriodo === 'todo' || mesDe(p.fecha) === mPeriodo);
   const presup = ps.reduce((a, p) => a + montoPresu(p), 0);
   const cerrados = ps.filter(p => p.estado === 'cerrado');
@@ -31,12 +33,19 @@ VISTAS.metricas = function () {
   _metListas = { cli: cliOrden, art: artOrden };
   // categorías
   const porCat = CATEGORIAS.map(c => { const l = ps.filter(p => p.categoria === c.id); const cer = l.filter(p => p.estado === 'cerrado'); const v = cer.reduce((a, p) => a + montoVendido(p), 0); const pc = cer.reduce((a, p) => a + montoPresu(p), 0); return { c, n: l.length, pres: l.reduce((a, p) => a + montoPresu(p), 0), vend: v, cierre: pc ? v / pc : null }; });
+  // por presupuestador (grupal: no depende del filtro de presupuestador)
+  const psGrupo = base0.filter(p => mPeriodo === 'todo' || mesDe(p.fecha) === mPeriodo);
+  const porVen = {};
+  psGrupo.forEach(p => { const k = venDe(p); const v = porVen[k] = porVen[k] || { n: 0, pres: 0, vend: 0, presCerr: 0 }; v.n++; v.pres += montoPresu(p); if (p.estado === 'cerrado') { v.vend += montoVendido(p); v.presCerr += montoPresu(p); } });
+  const venOrden = Object.entries(porVen).sort((a, b) => b[1].vend - a[1].vend || b[1].pres - a[1].pres);
+  const vendedores = [...new Set(S.presupuestos.map(venDe))].sort((a, b) => a.localeCompare(b));
   const pct = x => x === null || isNaN(x) ? '—' : fmt(x * 100, 0) + ' %';
   main(`<div class="cab"><div><h1>Métricas de operaciones</h1><p>Salen solas de los presupuestos hechos en la app y de cómo terminó cada uno (no incluyen ventas hechas por fuera). Montos sin IVA.</p></div>
     <div class="acciones"><button class="btn" onclick="exportarMetricas()">⬇ Exportar a Excel</button></div></div>
   <div class="fila" style="margin-bottom:14px">
     <div class="campo"><span class="lbl">Período</span><select class="in" onchange="mPeriodo=this.value;pintar()"><option value="todo" ${mPeriodo === 'todo' ? 'selected' : ''}>Todo</option>${meses.map(m => `<option value="${m}" ${m === mPeriodo ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>
     <div class="campo"><span class="lbl">Categoría</span><select class="in" onchange="mCat=this.value;pintar()"><option value="todas">Todas</option>${CATEGORIAS.map(c => `<option value="${c.id}" ${c.id === mCat ? 'selected' : ''}>${c.largo}</option>`).join('')}</select></div>
+    <div class="campo"><span class="lbl">Presupuestador</span><select class="in" onchange="mVen=this.value;pintar()"><option value="todos">Todos</option>${vendedores.map(v => `<option ${v === mVen ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
     <div class="campo"><span class="lbl">Cliente</span><select class="in" onchange="mCli=this.value;pintar()"><option value="todos">Todos</option>${[...S.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(c => `<option value="${c.id}" ${c.id === mCli ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
   </div>
   <div class="grid g4">
@@ -53,7 +62,8 @@ VISTAS.metricas = function () {
   <div class="grid g3" style="margin-top:14px">
     <div class="panel"><div class="fila" style="justify-content:space-between;margin-bottom:8px"><div><h3 style="margin:0">Clientes que más compran</h3><div class="muted" style="font-size:12px">${cliOrden.length} clientes</div></div>${cliOrden.length ? '<button class="btn chico" onclick="excelRanking(\'cli\')">⬇ Excel</button>' : ''}</div>${cliOrden.length ? `<div class="lista-scroll" style="max-height:520px;overflow:auto"><table class="t tabla-fija"><tr><th>Cliente</th><th class="der">Vendido</th><th class="der">Cierre</th></tr>${cliOrden.map(c => `<tr><td>${esc(c.nombre)}<div class="muted" style="font-size:11px">${c.n} presup. · ${plata0(c.pres)}</div></td><td class="der num">${plata0(c.vend)}</td><td class="der">${pct(c.presCerr ? c.vend / c.presCerr : null)}</td></tr>`).join('')}</table></div>` : '<div class="muted">Sin datos.</div>'}</div>
     <div class="panel"><div class="fila" style="justify-content:space-between;margin-bottom:8px"><div><h3 style="margin:0">Artículos más cotizados</h3><div class="muted" style="font-size:12px">${artOrden.length} artículos</div></div>${artOrden.length ? '<button class="btn chico" onclick="excelRanking(\'art\')">⬇ Excel</button>' : ''}</div>${artOrden.length ? `<div class="lista-scroll" style="max-height:520px;overflow:auto"><table class="t tabla-fija"><tr><th>Código</th><th class="der" title="Veces cotizado">Veces</th><th class="der" title="Unidades cotizadas">Cotiz.</th><th class="der" title="Unidades vendidas">Vend.</th><th class="der" title="Stock actual">Stock</th></tr>${artOrden.map(([c, a]) => `<tr><td><span class="num" style="color:var(--amber)">${esc(c)}</span><div class="muted" style="font-size:11px">${esc(a.desc)}</div></td><td class="der">${a.veces}</td><td class="der">${a.cot}</td><td class="der">${a.vend}</td>${celdaStockMet(c)}</tr>`).join('')}</table></div>` : '<div class="muted">Sin datos.</div>'}</div>
-    <div class="panel tabla-scroll"><h3>Por categoría de cliente</h3><table class="t"><tr><th>Categoría</th><th class="der">Presup.</th><th class="der">Vendido</th><th class="der">Cierre</th></tr>${porCat.map(x => `<tr><td>${x.c.corto}<div class="muted" style="font-size:11px">${x.n} presupuestos</div></td><td class="der num">${plata0(x.pres)}</td><td class="der num">${plata0(x.vend)}</td><td class="der">${pct(x.cierre)}</td></tr>`).join('')}</table></div>
+    <div class="panel tabla-scroll"><h3>Por presupuestador</h3><table class="t"><tr><th>Presupuestador</th><th class="der">Presup.</th><th class="der">Vendido</th><th class="der">Cierre</th></tr>${venOrden.map(([k, x]) => `<tr style="${k === mVen ? 'background:var(--panel2)' : ''}"><td>${esc(k)}<div class="muted" style="font-size:11px">${x.n} presupuestos</div></td><td class="der num">${plata0(x.pres)}</td><td class="der num">${plata0(x.vend)}</td><td class="der">${pct(x.presCerr ? x.vend / x.presCerr : null)}</td></tr>`).join('')}</table>
+      <h3 style="margin-top:16px">Por categoría de cliente</h3><table class="t"><tr><th>Categoría</th><th class="der">Presup.</th><th class="der">Vendido</th><th class="der">Cierre</th></tr>${porCat.map(x => `<tr><td>${x.c.corto}<div class="muted" style="font-size:11px">${x.n} presupuestos</div></td><td class="der num">${plata0(x.pres)}</td><td class="der num">${plata0(x.vend)}</td><td class="der">${pct(x.cierre)}</td></tr>`).join('')}</table></div>
   </div>`);
 };
 function graficoMeses(base) {
@@ -87,7 +97,7 @@ function filasRanking(tipo) {
 }
 function textoFiltrosMet() {
   const per = !mPeriodo || mPeriodo === 'todo' ? 'todo' : mPeriodo;
-  return per + (mCat && mCat !== 'todas' ? '_' + catCorto(mCat) : '') + (mCli && mCli !== 'todos' ? '_' + ((cliente(mCli) || {}).nombre || '') : '');
+  return per + (mVen && mVen !== 'todos' ? '_' + mVen : '') + (mCat && mCat !== 'todas' ? '_' + catCorto(mCat) : '') + (mCli && mCli !== 'todos' ? '_' + ((cliente(mCli) || {}).nombre || '') : '');
 }
 function excelRanking(tipo) {
   const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet(filasRanking(tipo));
@@ -97,8 +107,8 @@ function excelRanking(tipo) {
 }
 function exportarMetricas() {
   const wb = XLSX.utils.book_new();
-  const p1 = [['N.º', 'Fecha', 'Cliente', 'Categoría', 'Válido hasta', 'Dólar (interno)', 'Ítems', 'Total + IVA', 'Estado', 'Vendido + IVA', 'Fecha cierre', 'Motivos']];
-  S.presupuestos.forEach(p => p1.push([numPresu(p), fechaAR(p.fecha), p.clienteNombre, catCorto(p.categoria), fechaAR(p.hasta), p.dolar, p.items.length, montoPresu(p), ESTADO_TXT[estadoPresu(p)], montoVendido(p), p.cierre ? p.cierre.fecha : '', motivosDe(p).join(', ')]));
+  const p1 = [['N.º', 'Fecha', 'Presupuestador', 'Cliente', 'Categoría', 'Válido hasta', 'Dólar (interno)', 'Ítems', 'Total + IVA', 'Estado', 'Vendido + IVA', 'Fecha cierre', 'Motivos']];
+  S.presupuestos.forEach(p => p1.push([numPresu(p), fechaAR(p.fecha), venDe(p), p.clienteNombre, catCorto(p.categoria), fechaAR(p.hasta), p.dolar, p.items.length, montoPresu(p), ESTADO_TXT[estadoPresu(p)], montoVendido(p), p.cierre ? p.cierre.fecha : '', motivosDe(p).join(', ')]));
   const p2 = [['N.º', 'Cliente', 'Código', 'Descripción', 'D', 'Cant', 'Precio lista', 'Desc %', 'Unitario', 'Subtotal', 'Vendido', 'Motivo']];
   S.presupuestos.forEach(p => p.items.forEach(l => p2.push([numPresu(p), p.clienteNombre, valorCelda(l.cod), l.desc, l.D, l.cant, l.listaArs, l.descPct, l.unit, l.sub, p.estado === 'cerrado' ? (l.vendido || 0) : '', l.motivo || ''])));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(p1), 'Presupuestos');
