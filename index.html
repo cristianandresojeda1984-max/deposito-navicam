@@ -289,7 +289,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-07 16:38</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-07 17:11</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -336,10 +336,10 @@ function dbBorrarTodo() {
 
 // ============ Estado ============
 const CLAVES = ['dolar', 'stock', 'precios', 'sobre', 'cajones', 'notas', 'ubicCambios', 'reposicionado', 'pedidoNegocio', 'promos',
-  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres'];
+  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx'];
 const S = {
   dolar: 1520, stock: [], precios: {}, sobre: [], cajones: [], notas: {}, ubicCambios: {}, reposicionado: {}, pedidoNegocio: {}, promos: {},
-  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}
+  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}
 };
 const MOTIVOS_BASE = ['Precio', 'Plazo de entrega', 'Sin stock', 'Lo compró en otro lado', 'Otro'];
 const CATEGORIAS = [
@@ -726,6 +726,39 @@ async function sumarReemplazo(viejo, nuevo) {
 async function sacarReemplazo(viejo, nuevo) {
   return guardarListaReemplazos(viejo, reemplazosDe(viejo).filter(x => x !== nuevo), `Borrado ${viejo} → ${nuevo}`);
 }
+
+// ============ Equivalencias NEXPRO (segunda marca de Iveco): tabla editable en la app ============
+// S.equivNx[codIveco] = "NX1, NX2". Si todavía no se migró (tabla vacía), se usa la hoja NEXPRO de la lista.
+let _nxInfo = null, _nxInfoVer = null;
+function infoNexproLista(nc) {   // [código, descripción, USD, D, aplicación] según la hoja NEXPRO de la lista
+  if (_nxInfoVer !== S.nexpro) { _nxInfo = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { const c = limpiarCodigo(x[0]); if (!_nxInfo.has(c)) _nxInfo.set(c, x); })); _nxInfoVer = S.nexpro; }
+  return _nxInfo.get(nc) || null;
+}
+function nexproDe(cod) {
+  if (!Object.keys(S.equivNx || {}).length) return (S.nexpro[cod] || []).map(x => limpiarCodigo(x[0]));
+  return String(S.equivNx[cod] || '').split(/\s*[,;]\s*/).map(limpiarCodigo).filter(c => c.length >= 2 && c !== cod);
+}
+// Lista con el formato de la hoja NEXPRO (para el cotizador): [código, descripción, USD, D, aplicación]
+function nexproFilas(cod) {
+  return nexproDe(cod).map(nc => { const x = infoNexproLista(nc); if (x) return x; const a = infoArticulo(nc); return [nc, a.desc || '', a.usd || 0, a.D || '-', '']; });
+}
+function ivecoDeNexpro(nc) {
+  if (!Object.keys(S.equivNx || {}).length) return Object.keys(S.nexpro || {}).filter(g => (S.nexpro[g] || []).some(x => limpiarCodigo(x[0]) === nc));
+  return Object.keys(S.equivNx).filter(g => nexproDe(g).includes(nc));
+}
+async function guardarEquivNx(cod, lista, detalle) {
+  if (!lista.length) {
+    if (!await docBorrar('equivnx', cod, { tipo: 'Equivalencia NEXPRO', detalle })) return false;
+    delete S.equivNx[cod];
+  } else {
+    const txt = lista.join(', ');
+    if (!await docGuardar('equivnx', { id: cod, nexpro: txt, fecha: fechaAR(hoyISO()) }, { tipo: 'Equivalencia NEXPRO', detalle })) return false;
+    S.equivNx[cod] = txt;
+  }
+  guardar('equivNx'); return true;
+}
+async function sumarEquivNx(cod, nc) { const l = nexproDe(cod); if (l.includes(nc)) return true; return guardarEquivNx(cod, l.concat([nc]), `${cod} → NEXPRO ${nc}`); }
+async function sacarEquivNx(cod, nc) { return guardarEquivNx(cod, nexproDe(cod).filter(x => x !== nc), `Sacado NEXPRO ${nc} de ${cod}`); }
 
 // ============ Inicio ============
 VISTAS.inicio = function () {
@@ -1817,7 +1850,7 @@ function cotizadorAPedido() {
 const MODO_LISTA = (() => { try { return new URLSearchParams(location.search).has('lista'); } catch (e) { return false; } })();
 if (MODO_LISTA) document.documentElement.classList.add('modo-lista');
 const IVA_LISTA = 1.21;
-const lp = { q: '', sel: 0, res: [], ficha: null, editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false };
+const lp = { q: '', sel: 0, res: [], ficha: null, editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false };
 
 function abrirListaPrecios() {
   let u = location.pathname + '?lista=1';
@@ -1924,7 +1957,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false }); limpiarBusqLista(); lpFicha();
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha();
 }
 function lpFicha() {
   const el = document.getElementById('lpFicha'); if (!el) return;
@@ -1932,7 +1965,7 @@ function lpFicha() {
   if (!cod) { el.innerHTML = `<div class="lp-caja lp-vacio">Escribí un código, una descripción o una ubicación y apretá Enter.</div>`; return; }
   const a = infoArticulo(cod); const st = stockPartes(a); const pr = precioLista(a);
   const nota = S.notas[cod] || { texto: '', fecha: '' };
-  const reems = reemplazosDe(cod); const deQuien = reemplazadoPor(cod);
+  const reems = reemplazosDe(cod); const deQuien = reemplazadoPor(cod); const nxs = nexproDe(cod); const nxDe = ivecoDeNexpro(cod);
   const enCarr = leerCarrito().find(x => x.cod === cod);
   const linkCod = c => `<a href="#" class="lp-link" onclick="verFichaLista('${esc(c)}');return false">${esc(c)}</a>`;
   const r = (k, v, cls) => `<div class="lp-r"><span class="lp-k">${k}</span><span class="lp-s">:</span><span class="lp-v ${cls || ''}">${v}</span></div>`;
@@ -1974,7 +2007,7 @@ function lpFicha() {
         <span class="lp-cant"><button type="button" onclick="pasoCant('lpSobNueva',-1)">−</button><input class="in" type="number" min="1" id="lpSobNueva" value="1"><button type="button" onclick="pasoCant('lpSobNueva',1)">+</button></span>
         <button class="btn chico pri" onclick="agregarSobreLista('${esc(cod)}')">＋ Agregar</button></div>`}</div>` : ''}
     <div class="lp-caja" id="lpReem">
-      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
+      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo Iveco</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
         ${reems.length ? reems.map(c => { const fin = reemplazosFinales(c); const st = stockPartes(infoArticulo(c)).total;
           return `<div style="margin-bottom:3px">${linkCod(c)} <span class="lp-chico">${esc(infoArticulo(c).desc || '')} · exist. ${fmt(st || 0, 0)}</span>
             ${fin.length ? `<span class="lp-chico"> → ahora ${fin.map(f => linkCod(f.cod)).join(', ')}</span>` : ''}
@@ -1984,6 +2017,17 @@ function lpFicha() {
           : `<button class="btn chico" style="margin-top:4px" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">${reems.length ? '✎ Editar reemplazos' : '＋ Cargar'}</button>`}
       </span></div>
       ${deQuien.length ? r('Reemplaza a', deQuien.map(linkCod).join(', ')) : ''}
+    </div>
+    <div class="lp-caja">
+      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Equiv. NEXPRO</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
+        ${nxs.length ? nxs.map(c => { const x = infoNexproLista(c); const ai = infoArticulo(c); const usd = (x && Number(x[2])) || ai.usd;
+          return `<div style="margin-bottom:3px">${linkCod(c)} <span class="lp-chico">${esc((x && x[1]) || ai.desc || '')}${usd ? ' · ' + plata(usd * S.dolar) : ''} · exist. ${fmt(stockPartes(ai).total || 0, 0)}</span>
+            ${lp.editNx ? `<button class="btn chico rojo" onclick="sacarNxLista('${esc(cod)}','${esc(c)}')">Sacar</button>` : ''}</div>`; }).join('') : '<span>—</span>'}
+        ${lp.editNx ? `<div class="fila" style="gap:6px;margin-top:4px"><input class="in" id="lpNxIn" style="max-width:200px" placeholder="Código NEXPRO" onkeydown="if(event.key==='Enter')guardarNxLista('${esc(cod)}');if(event.key==='Escape'){lp.editNx=false;lpFicha()}">
+            <button class="btn pri chico" onclick="guardarNxLista('${esc(cod)}')">＋ Agregar</button><button class="btn chico" onclick="lp.editNx=false;lpFicha()">Listo</button></div>`
+          : `<button class="btn chico" style="margin-top:4px" onclick="lp.editNx=true;lpFicha();document.getElementById('lpNxIn').focus()">${nxs.length ? '✎ Editar equivalentes' : '＋ Cargar'}</button>`}
+      </span></div>
+      ${nxDe.length ? r('NEXPRO de', nxDe.map(linkCod).join(', ')) : ''}
     </div>
     <div class="lp-caja">
       <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Anotación</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
@@ -2162,6 +2206,19 @@ async function agregarSobreLista(cod) {
   lpFicha(); aviso(`${cod} agregado a ${cajon}: ${n} u.`, 'ok');
 }
 
+async function guardarNxLista(cod) {
+  const n = limpiarCodigo((document.getElementById('lpNxIn') || {}).value || '');
+  if (n.length < 2) { aviso('Poné el código NEXPRO', 'err'); return; }
+  if (n === cod) { aviso('Es el mismo código', 'err'); return; }
+  if (!existeArticulo(n) && !infoNexproLista(n) && !confirm(`${n} no está en la lista ni en el stock. ¿Guardarlo igual?`)) return;
+  if (!await sumarEquivNx(cod, n)) return;
+  lpFicha(); aviso(`Equivalente NEXPRO guardado: ${cod} → ${n}`, 'ok');
+}
+async function sacarNxLista(cod, n) {
+  if (!confirm(`¿Seguro que querés sacar el equivalente NEXPRO ${n} de ${cod}?\n\nDeja de ofrecerse en el cotizador para todos.`)) return;
+  if (await sacarEquivNx(cod, n)) lpFicha();
+}
+
 // ============ Cotizador ============
 function borradorVacio(clienteId) {
   return { editandoId: null, clienteId: clienteId || '', validezDias: Number(S.ajustes.validez) || 7, fecha: hoyISO(), dolar: S.dolar, items: [], notas: '' };
@@ -2236,7 +2293,7 @@ function tablaBorrador(b, cli) {
     const marca = l.marca || 'IVECO';
     const alt = dc.alternativas.length > 1 ? dc.alternativas.map(v => `<button class="chip ${Number(l.descPct) === v ? 'on' : ''}" style="padding:1px 6px;font-size:11px" onclick="ponerDesc(${i},${v})">${v}</button>`).join('') : '';
     const base = baseDe(l);
-    const nx = S.nexpro[base.cod] || [];
+    const nx = nexproFilas(base.cod);
     const sugeridos = l.reemplazaA ? [] : reemplazosFinales(base.cod);
     const precioEditable = marca === 'OTRO' || marca === 'PROPIO' || (!l.usd && !l.listaManual) || (marca === 'NEXPRO' && !l.usd);
     return `<tr><td class="num muted" style="width:26px;text-align:right;padding-right:6px">${i + 1}</td>
@@ -2278,7 +2335,7 @@ function aplicarMarca(l, idxNexpro) {
   if (m === 'PROPIO') { const pr = S.propios[base.cod]; Object.assign(l, { cod: base.cod, desc: base.desc, usd: 0, D: '' }); if (pr && !l.listaManual) l.listaManual = Number(pr.precio) || 0; }
   else if (m === 'IVECO') { Object.assign(l, { cod: base.cod, desc: base.desc, usd: base.usd, D: base.D, listaManual: 0 }); }
   else if (m === 'NEXPRO') {
-    const nx = S.nexpro[base.cod] || [];
+    const nx = nexproFilas(base.cod);
     const x = nx[idxNexpro || 0];
     if (x) Object.assign(l, { cod: x[0], desc: x[1] || base.desc, usd: Number(x[2]) || 0, D: String(x[3] || '').trim(), listaManual: 0 });
     else Object.assign(l, { cod: base.cod, desc: base.desc, usd: 0, D: base.D });
@@ -2296,7 +2353,7 @@ function cambiarMarca(i, m) {
   const b = B(); const l = b.items[i]; l.marca = m;
   if (m !== 'OTRO') l.listaManual = 0;
   aplicarMarca(l); recalcDesc(l, cliente(b.clienteId)); calcularLinea(l, b.dolar);
-  if (m === 'NEXPRO' && !(S.nexpro[baseDe(l).cod] || []).length) aviso(`${baseDe(l).cod} no tiene equivalente NEXPRO en la lista: poné el precio a mano.`);
+  if (m === 'NEXPRO' && !nexproFilas(baseDe(l).cod).length) aviso(`${baseDe(l).cod} no tiene equivalente NEXPRO cargado: poné el precio a mano (o cargalo en la ficha de la Lista de precios).`);
   guardar('borrador'); pintar();
 }
 function elegirNexpro(i, k) { const b = B(); const l = b.items[i]; aplicarMarca(l, Number(k)); recalcDesc(l, cliente(b.clienteId)); calcularLinea(l, b.dolar); guardar('borrador'); pintar(); }
@@ -2342,7 +2399,7 @@ function refrescarLinea(l, cli, dolar) {
   const base = baseDe(l); const a = infoArticulo(base.cod);
   if (l.marca === 'PROPIO') { if (a.propio && a.precioArs) l.listaManual = a.precioArs; calcularLinea(l, dolar); return; }
   if (a.usd) l.base = { ...base, usd: a.usd, D: a.D, desc: a.desc || base.desc };
-  const nxIdx = (S.nexpro[l.base.cod] || []).findIndex(x => x[0] === l.cod);
+  const nxIdx = nexproFilas(l.base.cod).findIndex(x => limpiarCodigo(x[0]) === l.cod);
   if ((l.marca || 'IVECO') !== 'OTRO') aplicarMarca(l, Math.max(0, nxIdx));
   recalcDesc(l, cli); calcularLinea(l, dolar);
 }
@@ -3433,7 +3490,7 @@ VISTAS.datos = function () {
             ${editReempAj ? `<button class="btn chico rojo" data-v="${esc(v)}" data-n="${esc(n)}" title="Sacar este reemplazo" onclick="borrarReemplazo(this.dataset.v,this.dataset.n)">Sacar</button>` : ''}</div>`; }).join('')}</div>
         <span></span></div>`).join('') || '<span class="muted">Todavía no hay reemplazos.</span>'}</div>
       <div class="fila" style="margin-top:8px"><input class="in" id="rViejo" placeholder="Código que piden" style="max-width:160px" onkeydown="if(event.key==='Enter')document.getElementById('rNuevo').focus()"> → <input class="in" id="rNuevo" placeholder="Código nuevo" style="max-width:160px" onkeydown="if(event.key==='Enter')agregarReemplazoAjustes()"><button class="btn" onclick="agregarReemplazoAjustes()">Agregar</button></div></div>
-    <div class="panel"><h3>Equivalencias NEXPRO</h3><div class="muted">${fmt(Object.keys(S.nexpro).length, 0)} códigos Iveco con equivalente NEXPRO. Se actualizan al importar la lista de precios (hoja NEXPRO).</div></div>
+    <div class="panel"><h3>Equivalencias NEXPRO</h3><div class="muted">${Object.keys(S.equivNx).length ? `${fmt(Object.keys(S.equivNx).length, 0)} códigos Iveco con equivalente NEXPRO. Se editan en la ficha de la Lista de precios (“Equivalente NEXPRO”) y quedan en la hoja “Equivalencias NEXPRO” de la planilla. Cargar una lista de precios nueva no las cambia.` : `${fmt(Object.keys(S.nexpro).length, 0)} códigos Iveco con equivalente NEXPRO, tomados de la hoja NEXPRO de la lista de precios.`}</div></div>
   </div>
   <div class="panel" style="margin-top:14px"><div class="fila" style="justify-content:space-between"><h3 style="margin:0">Registro de cambios</h3><button class="btn" onclick="ir('historial')">Ver el historial completo</button></div></div>`);
 };
@@ -3763,6 +3820,16 @@ function avisarVencimientos() {
     const c = document.getElementById('carga'); if (c) c.textContent = 'No se pudo iniciar: ' + e.message; else aviso('Error al iniciar: ' + e.message, 'err');
   }
 })();
+// Migración única: copia la hoja NEXPRO de la lista de precios a la tabla editable "Equivalencias NEXPRO"
+async function migrarEquivNx() {
+  if (Object.keys(S.equivNx).length) { aviso('Las equivalencias NEXPRO ya están migradas'); return null; }
+  const hoy = fechaAR(hoyISO());
+  const docs = Object.keys(S.nexpro).map(g => ({ id: g, nexpro: [...new Set((S.nexpro[g] || []).map(x => limpiarCodigo(x[0])).filter(c => c.length >= 2))].join(', '), fecha: hoy })).filter(d => d.nexpro);
+  const r = await remoto({ tipo: 'guardarDocs', tabla: 'equivnx', reemplazarTodo: true, docs, reg: { tipo: 'Equivalencia NEXPRO', detalle: `Migración desde la lista de precios: ${docs.length} códigos Iveco` } }, 'Migrando equivalencias NEXPRO…', 90000);
+  if (!r) return null;
+  S.equivNx = {}; docs.forEach(d => { S.equivNx[d.id] = d.nexpro; }); guardar('equivNx');
+  return docs.length;
+}
 
 // ============ Sugerencias: cualquiera que use la app deja correcciones o ideas (quedan en la planilla) ============
 const SECCIONES_SUG = [['inicio', 'Inicio'], ['deposito', 'Depósito'], ['pedido', 'Armar pedido'], ['sobre', 'Sobre stock'], ['articulos', 'Artículos propios'],
@@ -3905,7 +3972,7 @@ async function borrarSug(id) {
 // Todo lo compartido vive en la planilla "Navicam App Datos". Este dispositivo guarda una copia para abrir rápido y sin señal.
 const URL_API_PROD = 'https://script.google.com/macros/s/AKfycbwY3sVIFHj0Nbymj8P66lrOXABlW_Knh6xIFuY-mU539xOPD8VVk-NPNpR87scLpiTJBg/exec';
 const URL_API = (() => { try { const u = new URLSearchParams(location.search).get('api'); if (u && /^http:\/\/localhost(:\d+)?\//.test(u)) return u; } catch (e) {} return URL_API_PROD; })();
-const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias', 'nombres'];
+const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias', 'nombres', 'equivnx'];
 
 function fetchConLimite(url, opciones, ms) {
   const ac = new AbortController();
@@ -4002,6 +4069,7 @@ function aplicarTabla(t, docs) {
   else if (t === 'pedidos') { S.pedidos = docs.map(d => Object.assign({}, d, { items: Array.isArray(d.items) ? d.items : [] })); marcarPedidos(); }
   else if (t === 'articulos') { S.propios = {}; docs.forEach(d => { S.propios[d.id] = { desc: d.desc || '', tipo: d.tipo || '', ubic: d.ubic || '', stock: d.stock, precio: d.precio, fecha: d.fecha || '' }; }); }
   else if (t === 'sugerencias') S.sugerencias = docs.slice();
+  else if (t === 'equivnx') { S.equivNx = {}; docs.forEach(d => { if (d.nexpro) S.equivNx[d.id] = d.nexpro; }); }
   else if (t === 'nombres') { S.nombres = {}; docs.forEach(d => { if (d.desc) S.nombres[d.id] = d; }); }
   else if (t === 'ajustes') { const a = { ...AJUSTES_BASE }; docs.forEach(d => { a[d.id] = d.id === 'validez' ? Number(d.valor) || 7 : d.valor; }); S.ajustes = a; }
   guardar(t === 'articulos' ? 'propios' : t);
@@ -4065,7 +4133,7 @@ function estadoSync(e) {
     + (planillaUrl ? ` · <a href="${esc(planillaUrl)}" target="_blank">planilla</a>` : '');
 }
 // ---- Protección: este dispositivo nunca se vacía por una respuesta rara del servidor ----
-const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias', nombres: 'nombres editados' };
+const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias', nombres: 'nombres editados', equivnx: 'equivalencias NEXPRO' };
 function cantidadLocal(t) {
   const n = o => Array.isArray(o) ? o.length : o ? Object.keys(o).length : 0;
   return { clientes: n(S.clientes), presupuestos: n(S.presupuestos), reemplazos: n(S.reemplazos), notas: n(S.notas), agenda: n(S.agenda), stock: n(S.stock), precios: n(S.precios), repos: n(S.reposicionado), nexpro: n(S.nexpro), sobre: n(S.sobre), articulos: n(S.propios), pedidos: n(S.pedidos) }[t] || 0;
@@ -4161,7 +4229,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-07 16:38';
+const VERSION_APP = '2026-12-07 17:11';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

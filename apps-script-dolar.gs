@@ -14,7 +14,7 @@ const HOJAS = {
   cajones: 'Cajones', registro: 'Registro', ultimo: '_ultimo_excel_stock',
   repos: 'Reposicionados', nexpro: 'NEXPRO',
   clientes: 'Clientes', presupuestos: 'Presupuestos', agenda: 'Agenda', notas: 'Anotaciones',
-  reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados'
+  reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -36,6 +36,8 @@ const TABLAS = {
   pedidos: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['estado', 'Estado'], ['resumen', 'Resumen'], ['items', 'Ítems', 'j'], ['creado', 'Creado', 'n']],
   // Sugerencias y correcciones que deja cualquiera que use la app
   // Descripciones editadas en la app: tienen prioridad sobre la del sistema y no se pisan al cargar el Excel
+  // Equivalencias NEXPRO editables en la app (se cargaron una vez desde la hoja NEXPRO de la lista de precios)
+  equivnx: [['id', 'Código Iveco'], ['nexpro', 'Códigos NEXPRO'], ['fecha', 'Fecha']],
   nombres: [['id', 'Código'], ['desc', 'Descripción editada'], ['original', 'Descripción del sistema (al editar)'], ['fecha', 'Fecha']],
   sugerencias: [['id', 'ID'], ['fecha', 'Fecha'], ['nombre', 'Quién'], ['seccion', 'Sección'], ['texto', 'Sugerencia'], ['estado', 'Estado'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['imagenes', 'Capturas (IDs en Drive)', 'j']]
 };

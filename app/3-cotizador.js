@@ -72,7 +72,7 @@ function tablaBorrador(b, cli) {
     const marca = l.marca || 'IVECO';
     const alt = dc.alternativas.length > 1 ? dc.alternativas.map(v => `<button class="chip ${Number(l.descPct) === v ? 'on' : ''}" style="padding:1px 6px;font-size:11px" onclick="ponerDesc(${i},${v})">${v}</button>`).join('') : '';
     const base = baseDe(l);
-    const nx = S.nexpro[base.cod] || [];
+    const nx = nexproFilas(base.cod);
     const sugeridos = l.reemplazaA ? [] : reemplazosFinales(base.cod);
     const precioEditable = marca === 'OTRO' || marca === 'PROPIO' || (!l.usd && !l.listaManual) || (marca === 'NEXPRO' && !l.usd);
     return `<tr><td class="num muted" style="width:26px;text-align:right;padding-right:6px">${i + 1}</td>
@@ -114,7 +114,7 @@ function aplicarMarca(l, idxNexpro) {
   if (m === 'PROPIO') { const pr = S.propios[base.cod]; Object.assign(l, { cod: base.cod, desc: base.desc, usd: 0, D: '' }); if (pr && !l.listaManual) l.listaManual = Number(pr.precio) || 0; }
   else if (m === 'IVECO') { Object.assign(l, { cod: base.cod, desc: base.desc, usd: base.usd, D: base.D, listaManual: 0 }); }
   else if (m === 'NEXPRO') {
-    const nx = S.nexpro[base.cod] || [];
+    const nx = nexproFilas(base.cod);
     const x = nx[idxNexpro || 0];
     if (x) Object.assign(l, { cod: x[0], desc: x[1] || base.desc, usd: Number(x[2]) || 0, D: String(x[3] || '').trim(), listaManual: 0 });
     else Object.assign(l, { cod: base.cod, desc: base.desc, usd: 0, D: base.D });
@@ -132,7 +132,7 @@ function cambiarMarca(i, m) {
   const b = B(); const l = b.items[i]; l.marca = m;
   if (m !== 'OTRO') l.listaManual = 0;
   aplicarMarca(l); recalcDesc(l, cliente(b.clienteId)); calcularLinea(l, b.dolar);
-  if (m === 'NEXPRO' && !(S.nexpro[baseDe(l).cod] || []).length) aviso(`${baseDe(l).cod} no tiene equivalente NEXPRO en la lista: poné el precio a mano.`);
+  if (m === 'NEXPRO' && !nexproFilas(baseDe(l).cod).length) aviso(`${baseDe(l).cod} no tiene equivalente NEXPRO cargado: poné el precio a mano (o cargalo en la ficha de la Lista de precios).`);
   guardar('borrador'); pintar();
 }
 function elegirNexpro(i, k) { const b = B(); const l = b.items[i]; aplicarMarca(l, Number(k)); recalcDesc(l, cliente(b.clienteId)); calcularLinea(l, b.dolar); guardar('borrador'); pintar(); }
@@ -178,7 +178,7 @@ function refrescarLinea(l, cli, dolar) {
   const base = baseDe(l); const a = infoArticulo(base.cod);
   if (l.marca === 'PROPIO') { if (a.propio && a.precioArs) l.listaManual = a.precioArs; calcularLinea(l, dolar); return; }
   if (a.usd) l.base = { ...base, usd: a.usd, D: a.D, desc: a.desc || base.desc };
-  const nxIdx = (S.nexpro[l.base.cod] || []).findIndex(x => x[0] === l.cod);
+  const nxIdx = nexproFilas(l.base.cod).findIndex(x => limpiarCodigo(x[0]) === l.cod);
   if ((l.marca || 'IVECO') !== 'OTRO') aplicarMarca(l, Math.max(0, nxIdx));
   recalcDesc(l, cli); calcularLinea(l, dolar);
 }

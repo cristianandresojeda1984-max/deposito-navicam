@@ -36,10 +36,10 @@ function dbBorrarTodo() {
 
 // ============ Estado ============
 const CLAVES = ['dolar', 'stock', 'precios', 'sobre', 'cajones', 'notas', 'ubicCambios', 'reposicionado', 'pedidoNegocio', 'promos',
-  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres'];
+  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx'];
 const S = {
   dolar: 1520, stock: [], precios: {}, sobre: [], cajones: [], notas: {}, ubicCambios: {}, reposicionado: {}, pedidoNegocio: {}, promos: {},
-  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}
+  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}
 };
 const MOTIVOS_BASE = ['Precio', 'Plazo de entrega', 'Sin stock', 'Lo compró en otro lado', 'Otro'];
 const CATEGORIAS = [
@@ -426,3 +426,36 @@ async function sumarReemplazo(viejo, nuevo) {
 async function sacarReemplazo(viejo, nuevo) {
   return guardarListaReemplazos(viejo, reemplazosDe(viejo).filter(x => x !== nuevo), `Borrado ${viejo} → ${nuevo}`);
 }
+
+// ============ Equivalencias NEXPRO (segunda marca de Iveco): tabla editable en la app ============
+// S.equivNx[codIveco] = "NX1, NX2". Si todavía no se migró (tabla vacía), se usa la hoja NEXPRO de la lista.
+let _nxInfo = null, _nxInfoVer = null;
+function infoNexproLista(nc) {   // [código, descripción, USD, D, aplicación] según la hoja NEXPRO de la lista
+  if (_nxInfoVer !== S.nexpro) { _nxInfo = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { const c = limpiarCodigo(x[0]); if (!_nxInfo.has(c)) _nxInfo.set(c, x); })); _nxInfoVer = S.nexpro; }
+  return _nxInfo.get(nc) || null;
+}
+function nexproDe(cod) {
+  if (!Object.keys(S.equivNx || {}).length) return (S.nexpro[cod] || []).map(x => limpiarCodigo(x[0]));
+  return String(S.equivNx[cod] || '').split(/\s*[,;]\s*/).map(limpiarCodigo).filter(c => c.length >= 2 && c !== cod);
+}
+// Lista con el formato de la hoja NEXPRO (para el cotizador): [código, descripción, USD, D, aplicación]
+function nexproFilas(cod) {
+  return nexproDe(cod).map(nc => { const x = infoNexproLista(nc); if (x) return x; const a = infoArticulo(nc); return [nc, a.desc || '', a.usd || 0, a.D || '-', '']; });
+}
+function ivecoDeNexpro(nc) {
+  if (!Object.keys(S.equivNx || {}).length) return Object.keys(S.nexpro || {}).filter(g => (S.nexpro[g] || []).some(x => limpiarCodigo(x[0]) === nc));
+  return Object.keys(S.equivNx).filter(g => nexproDe(g).includes(nc));
+}
+async function guardarEquivNx(cod, lista, detalle) {
+  if (!lista.length) {
+    if (!await docBorrar('equivnx', cod, { tipo: 'Equivalencia NEXPRO', detalle })) return false;
+    delete S.equivNx[cod];
+  } else {
+    const txt = lista.join(', ');
+    if (!await docGuardar('equivnx', { id: cod, nexpro: txt, fecha: fechaAR(hoyISO()) }, { tipo: 'Equivalencia NEXPRO', detalle })) return false;
+    S.equivNx[cod] = txt;
+  }
+  guardar('equivNx'); return true;
+}
+async function sumarEquivNx(cod, nc) { const l = nexproDe(cod); if (l.includes(nc)) return true; return guardarEquivNx(cod, l.concat([nc]), `${cod} → NEXPRO ${nc}`); }
+async function sacarEquivNx(cod, nc) { return guardarEquivNx(cod, nexproDe(cod).filter(x => x !== nc), `Sacado NEXPRO ${nc} de ${cod}`); }

@@ -4,7 +4,7 @@
 const MODO_LISTA = (() => { try { return new URLSearchParams(location.search).has('lista'); } catch (e) { return false; } })();
 if (MODO_LISTA) document.documentElement.classList.add('modo-lista');
 const IVA_LISTA = 1.21;
-const lp = { q: '', sel: 0, res: [], ficha: null, editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false };
+const lp = { q: '', sel: 0, res: [], ficha: null, editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false };
 
 function abrirListaPrecios() {
   let u = location.pathname + '?lista=1';
@@ -111,7 +111,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false }); limpiarBusqLista(); lpFicha();
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha();
 }
 function lpFicha() {
   const el = document.getElementById('lpFicha'); if (!el) return;
@@ -119,7 +119,7 @@ function lpFicha() {
   if (!cod) { el.innerHTML = `<div class="lp-caja lp-vacio">Escribí un código, una descripción o una ubicación y apretá Enter.</div>`; return; }
   const a = infoArticulo(cod); const st = stockPartes(a); const pr = precioLista(a);
   const nota = S.notas[cod] || { texto: '', fecha: '' };
-  const reems = reemplazosDe(cod); const deQuien = reemplazadoPor(cod);
+  const reems = reemplazosDe(cod); const deQuien = reemplazadoPor(cod); const nxs = nexproDe(cod); const nxDe = ivecoDeNexpro(cod);
   const enCarr = leerCarrito().find(x => x.cod === cod);
   const linkCod = c => `<a href="#" class="lp-link" onclick="verFichaLista('${esc(c)}');return false">${esc(c)}</a>`;
   const r = (k, v, cls) => `<div class="lp-r"><span class="lp-k">${k}</span><span class="lp-s">:</span><span class="lp-v ${cls || ''}">${v}</span></div>`;
@@ -161,7 +161,7 @@ function lpFicha() {
         <span class="lp-cant"><button type="button" onclick="pasoCant('lpSobNueva',-1)">−</button><input class="in" type="number" min="1" id="lpSobNueva" value="1"><button type="button" onclick="pasoCant('lpSobNueva',1)">+</button></span>
         <button class="btn chico pri" onclick="agregarSobreLista('${esc(cod)}')">＋ Agregar</button></div>`}</div>` : ''}
     <div class="lp-caja" id="lpReem">
-      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
+      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo Iveco</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
         ${reems.length ? reems.map(c => { const fin = reemplazosFinales(c); const st = stockPartes(infoArticulo(c)).total;
           return `<div style="margin-bottom:3px">${linkCod(c)} <span class="lp-chico">${esc(infoArticulo(c).desc || '')} · exist. ${fmt(st || 0, 0)}</span>
             ${fin.length ? `<span class="lp-chico"> → ahora ${fin.map(f => linkCod(f.cod)).join(', ')}</span>` : ''}
@@ -171,6 +171,17 @@ function lpFicha() {
           : `<button class="btn chico" style="margin-top:4px" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">${reems.length ? '✎ Editar reemplazos' : '＋ Cargar'}</button>`}
       </span></div>
       ${deQuien.length ? r('Reemplaza a', deQuien.map(linkCod).join(', ')) : ''}
+    </div>
+    <div class="lp-caja">
+      <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Equiv. NEXPRO</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
+        ${nxs.length ? nxs.map(c => { const x = infoNexproLista(c); const ai = infoArticulo(c); const usd = (x && Number(x[2])) || ai.usd;
+          return `<div style="margin-bottom:3px">${linkCod(c)} <span class="lp-chico">${esc((x && x[1]) || ai.desc || '')}${usd ? ' · ' + plata(usd * S.dolar) : ''} · exist. ${fmt(stockPartes(ai).total || 0, 0)}</span>
+            ${lp.editNx ? `<button class="btn chico rojo" onclick="sacarNxLista('${esc(cod)}','${esc(c)}')">Sacar</button>` : ''}</div>`; }).join('') : '<span>—</span>'}
+        ${lp.editNx ? `<div class="fila" style="gap:6px;margin-top:4px"><input class="in" id="lpNxIn" style="max-width:200px" placeholder="Código NEXPRO" onkeydown="if(event.key==='Enter')guardarNxLista('${esc(cod)}');if(event.key==='Escape'){lp.editNx=false;lpFicha()}">
+            <button class="btn pri chico" onclick="guardarNxLista('${esc(cod)}')">＋ Agregar</button><button class="btn chico" onclick="lp.editNx=false;lpFicha()">Listo</button></div>`
+          : `<button class="btn chico" style="margin-top:4px" onclick="lp.editNx=true;lpFicha();document.getElementById('lpNxIn').focus()">${nxs.length ? '✎ Editar equivalentes' : '＋ Cargar'}</button>`}
+      </span></div>
+      ${nxDe.length ? r('NEXPRO de', nxDe.map(linkCod).join(', ')) : ''}
     </div>
     <div class="lp-caja">
       <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Anotación</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
@@ -347,4 +358,17 @@ async function agregarSobreLista(cod) {
   const a = infoArticulo(cod);
   if (!await remoto({ tipo: 'agregarItem', cajon, codigo: cod, cantidad: n, ubicacion: a.ubic && a.ubic !== '-' ? a.ubic : '-', nota: 'desde la lista de precios' }, 'Guardando…')) return;
   lpFicha(); aviso(`${cod} agregado a ${cajon}: ${n} u.`, 'ok');
+}
+
+async function guardarNxLista(cod) {
+  const n = limpiarCodigo((document.getElementById('lpNxIn') || {}).value || '');
+  if (n.length < 2) { aviso('Poné el código NEXPRO', 'err'); return; }
+  if (n === cod) { aviso('Es el mismo código', 'err'); return; }
+  if (!existeArticulo(n) && !infoNexproLista(n) && !confirm(`${n} no está en la lista ni en el stock. ¿Guardarlo igual?`)) return;
+  if (!await sumarEquivNx(cod, n)) return;
+  lpFicha(); aviso(`Equivalente NEXPRO guardado: ${cod} → ${n}`, 'ok');
+}
+async function sacarNxLista(cod, n) {
+  if (!confirm(`¿Seguro que querés sacar el equivalente NEXPRO ${n} de ${cod}?\n\nDeja de ofrecerse en el cotizador para todos.`)) return;
+  if (await sacarEquivNx(cod, n)) lpFicha();
 }

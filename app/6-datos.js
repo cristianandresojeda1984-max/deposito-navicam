@@ -35,7 +35,7 @@ VISTAS.datos = function () {
             ${editReempAj ? `<button class="btn chico rojo" data-v="${esc(v)}" data-n="${esc(n)}" title="Sacar este reemplazo" onclick="borrarReemplazo(this.dataset.v,this.dataset.n)">Sacar</button>` : ''}</div>`; }).join('')}</div>
         <span></span></div>`).join('') || '<span class="muted">Todavía no hay reemplazos.</span>'}</div>
       <div class="fila" style="margin-top:8px"><input class="in" id="rViejo" placeholder="Código que piden" style="max-width:160px" onkeydown="if(event.key==='Enter')document.getElementById('rNuevo').focus()"> → <input class="in" id="rNuevo" placeholder="Código nuevo" style="max-width:160px" onkeydown="if(event.key==='Enter')agregarReemplazoAjustes()"><button class="btn" onclick="agregarReemplazoAjustes()">Agregar</button></div></div>
-    <div class="panel"><h3>Equivalencias NEXPRO</h3><div class="muted">${fmt(Object.keys(S.nexpro).length, 0)} códigos Iveco con equivalente NEXPRO. Se actualizan al importar la lista de precios (hoja NEXPRO).</div></div>
+    <div class="panel"><h3>Equivalencias NEXPRO</h3><div class="muted">${Object.keys(S.equivNx).length ? `${fmt(Object.keys(S.equivNx).length, 0)} códigos Iveco con equivalente NEXPRO. Se editan en la ficha de la Lista de precios (“Equivalente NEXPRO”) y quedan en la hoja “Equivalencias NEXPRO” de la planilla. Cargar una lista de precios nueva no las cambia.` : `${fmt(Object.keys(S.nexpro).length, 0)} códigos Iveco con equivalente NEXPRO, tomados de la hoja NEXPRO de la lista de precios.`}</div></div>
   </div>
   <div class="panel" style="margin-top:14px"><div class="fila" style="justify-content:space-between"><h3 style="margin:0">Registro de cambios</h3><button class="btn" onclick="ir('historial')">Ver el historial completo</button></div></div>`);
 };
@@ -365,3 +365,13 @@ function avisarVencimientos() {
     const c = document.getElementById('carga'); if (c) c.textContent = 'No se pudo iniciar: ' + e.message; else aviso('Error al iniciar: ' + e.message, 'err');
   }
 })();
+// Migración única: copia la hoja NEXPRO de la lista de precios a la tabla editable "Equivalencias NEXPRO"
+async function migrarEquivNx() {
+  if (Object.keys(S.equivNx).length) { aviso('Las equivalencias NEXPRO ya están migradas'); return null; }
+  const hoy = fechaAR(hoyISO());
+  const docs = Object.keys(S.nexpro).map(g => ({ id: g, nexpro: [...new Set((S.nexpro[g] || []).map(x => limpiarCodigo(x[0])).filter(c => c.length >= 2))].join(', '), fecha: hoy })).filter(d => d.nexpro);
+  const r = await remoto({ tipo: 'guardarDocs', tabla: 'equivnx', reemplazarTodo: true, docs, reg: { tipo: 'Equivalencia NEXPRO', detalle: `Migración desde la lista de precios: ${docs.length} códigos Iveco` } }, 'Migrando equivalencias NEXPRO…', 90000);
+  if (!r) return null;
+  S.equivNx = {}; docs.forEach(d => { S.equivNx[d.id] = d.nexpro; }); guardar('equivNx');
+  return docs.length;
+}
