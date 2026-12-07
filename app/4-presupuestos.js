@@ -93,7 +93,8 @@ function bloqueConfirmar(p) {
     <span id="nuevoMotivoBox"><button class="chip" onclick="campoNuevoMotivo()">＋ Agregar motivo</button></span></div></div>` : ''}
   <div class="fila" style="margin-top:14px">
     <button class="btn verde" onclick="confirmarVenta('${p.id}')" ${vendidos.length ? '' : 'disabled'}>✔ Confirmar venta de lo marcado</button>
-    <button class="btn rojo" onclick="noSeVendio('${p.id}')">No se vendió nada</button></div>`;
+    <button class="btn rojo" onclick="noSeVendio('${p.id}')">No se vendió nada</button>
+    <button class="btn azul" onclick="reservarEnPedido('${p.id}')" ${vendidos.length ? '' : 'disabled'} title="Lleva lo tildado a Armar pedido para reservarlo. No cierra el presupuesto ni baja stock.">☑ Armar pedido</button></div>`;
 }
 function bloqueResultado(p) {
   const t = totales(p.items, 'vendido');
@@ -128,6 +129,13 @@ async function agregarMotivo() {
     S.motivos.push(v); guardar('motivos');
   }
   repintarDetalle();
+}
+// Lleva lo tildado (con las cantidades elegidas) a Armar pedido, sin cerrar el presupuesto ni bajar stock: solo para reservar
+function reservarEnPedido(id) {
+  const p = S.presupuestos.find(x => x.id === id); if (!p) return;
+  const filas = p.items.map((l, i) => ({ cod: l.cod, cant: conf.vend[i] || 0 })).filter(f => f.cant > 0);
+  if (!filas.length) { aviso('Tildá los ítems a reservar', 'err'); return; }
+  cargarEnPedido(filas, p.clienteNombre, `el presupuesto ${numPresu(p)} (para reservar)`);
 }
 function confirmarVenta(id) {
   const p = S.presupuestos.find(x => x.id === id);
