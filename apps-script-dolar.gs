@@ -147,6 +147,10 @@ function hoja(clave) {
       const desde = h.getMaxColumns();
       h.insertColumnsAfter(desde, enc.length - desde);
       h.getRange(1, desde + 1, 1, enc.length - desde).setValues([enc.slice(desde)]).setFontWeight('bold');
+    } else if (enc && h.getLastRow() >= 1) {
+      // columnas nuevas al final con el encabezado vacío: ponerle el nombre
+      const fila = h.getRange(1, 1, 1, enc.length).getValues()[0];
+      enc.forEach((e, i) => { if (fila[i] === '' && i >= fila.findIndex(x => x === '')) h.getRange(1, i + 1).setValue(e).setFontWeight('bold'); });
     }
     _hojas[clave] = h;
     return h;
