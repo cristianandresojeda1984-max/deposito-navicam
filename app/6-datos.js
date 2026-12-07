@@ -136,6 +136,8 @@ function convertirUbic(v) {
   if (partes.length > 1) { const r = partes.map(convertirUbic); return [r.map(x => x[0]).join(' / '), r.some(x => x[1])]; }
   let m;
   if ((m = u.match(/^([A-Z])(\d{2})(\d)$/))) return [`${m[1]}-${m[2]}-${m[3]}`, false];          // A151 → A-15-1
+  if ((m = u.match(/^([A-Z])(\d{3})(\d)$/))) return [`${m[1]}-${m[2]}-${m[3]}`, false];          // H1051 → H-105-1
+  if (/^[A-Z]-\d{3}-\d$/.test(u)) return [u, false];
   if (/^[A-Z]-\d{1,2}-\d$/.test(u)) return [u, false];                                           // ya viene bien
   if (/^[A-Z]{2}\d{2,3}$/.test(u) || /^[A-Z]{1,2}-\d{1,2}$/.test(u) || /^[A-Z]{3,}\d?$/.test(u)) return [u, false];  // CB055, X-11, FILT, PISO2
   return [u.replace(/-$/, ''), true];                                                               // cortadas o raras: se revisan a mano
