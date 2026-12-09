@@ -85,7 +85,7 @@ function bloqueConfirmar(p) {
     <td style="width:28px;vertical-align:top;padding-top:12px"><input type="checkbox" ${conf.vend[i] > 0 ? 'checked' : ''} onchange="marcarItem(${i},this.checked)"></td>
     <td><span class="num" style="color:var(--amber)">${esc(l.cod)}</span> <span class="tag t-gris">${esc(marcaDe(l))}</span> <span class="num muted" style="font-size:12px">${plata(l.unit)} c/u + IVA</span><div style="font-size:12px" class="muted">${esc(l.desc)}${l.reemplazaA ? ' · reemplaza a ' + esc(l.reemplazaA) : ''}</div>
       ${conf.vend[i] < l.cant ? `<select class="in" style="margin-top:6px;max-width:240px;padding:5px 8px" onchange="conf.mot[${i}]=this.value">${opcionesMotivo(conf.mot[i])}</select>` : ''}</td>
-    <td class="der" style="white-space:nowrap;vertical-align:top"><input class="in" type="number" min="0" max="${l.cant}" value="${conf.vend[i]}" style="width:60px;text-align:right" onchange="cantVendida(${i},this.value)"> <span class="muted">de ${l.cant}</span></td>
+    <td class="der" style="white-space:nowrap;vertical-align:top"><input class="in" type="number" min="0" step="${esFraccionable(l.cod) ? 'any' : '1'}" max="${l.cant}" value="${conf.vend[i]}" style="width:60px;text-align:right" onchange="cantVendida(${i},this.value)"> <span class="muted">de ${fmtCant(l.cant)}</span></td>
     <td style="vertical-align:top;width:34px"><button class="btn chico rojo" title="Quitar este artículo del presupuesto" onclick="quitarDelPresu('${p.id}',${i})">🗑</button></td></tr>`).join('')}</table>
   <div class="fila" style="justify-content:space-between;margin-top:12px"><span>Vendido (${vendidos.length} de ${p.items.length} ítems)</span><b class="num" style="font-size:17px">${masIva(t.sub)}</b></div>
   ${noVend.length ? `<div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:6px">Motivo de lo que no se vendió (tocá uno para ponerlo en todos los que no tienen motivo)</div>
@@ -100,7 +100,7 @@ function bloqueResultado(p) {
   const t = totales(p.items, 'vendido');
   return `<div style="font-weight:600;margin-bottom:8px">Resultado</div>
   <table class="t">${p.items.map((l, i) => `<tr><td class="num muted" style="width:22px;text-align:right">${i + 1}</td><td><span class="num" style="color:var(--amber)">${esc(l.cod)}</span> <span class="tag t-gris">${esc(marcaDe(l))}</span><div style="font-size:12px" class="muted">${esc(l.desc)}${l.reemplazaA ? ' · reemplaza a ' + esc(l.reemplazaA) : ''}</div></td>
-    <td class="der">${l.vendido || 0} de ${l.cant}</td>
+    <td class="der">${fmtCant(l.vendido || 0)} de ${fmtCant(l.cant)}</td>
     <td>${(l.vendido || 0) >= l.cant ? '<span class="tag t-green">vendido</span>' : `<span class="tag t-red">${(l.vendido || 0) ? 'parcial' : 'no vendido'}${l.motivo ? ' · ' + esc(l.motivo) : ''}</span>`}</td></tr>`).join('')}</table>
   <div class="fila" style="justify-content:space-between;margin-top:10px"><span>Total vendido</span><b class="num" style="font-size:17px">${masIva(t.sub)}</b></div>`;
 }
@@ -109,13 +109,13 @@ async function quitarDelPresu(id, i) {
   if (p.items.length === 1) { aviso('Es el único artículo: si no sirve, eliminá el presupuesto.', 'err'); return; }
   if (!confirm(`¿Quitar ${l.cod} ${l.desc} del presupuesto ${numPresu(p)}?`)) return;
   const q = JSON.parse(JSON.stringify(p)); q.items.splice(i, 1);
-  q.historial.push({ fecha: ahoraTxt(), texto: `Quitado ${l.cod} (${l.cant} u.)` });
+  q.historial.push({ fecha: ahoraTxt(), texto: `Quitado ${l.cod} (${fmtCant(l.cant)} ${esFraccionable(l.cod) ? 'h' : 'u.'})` });
   if (!await docGuardar('presupuestos', presuADoc(q), { tipo: 'Presupuesto', detalle: `${numPresu(q)}: quitado ${l.cod}` })) return;
   Object.assign(p, q); guardar('presupuestos'); conf = null; repintarDetalle(); aviso(`Se quitó ${l.cod}`, 'ok');
 }
 function repintarDetalle() { const p = S.presupuestos.find(x => x.id === presuSel); if (p) document.getElementById('detPresu').innerHTML = detallePresu(p); }
 function marcarItem(i, on) { const p = S.presupuestos.find(x => x.id === presuSel); conf.vend[i] = on ? p.items[i].cant : 0; repintarDetalle(); }
-function cantVendida(i, v) { const p = S.presupuestos.find(x => x.id === presuSel); conf.vend[i] = Math.max(0, Math.min(p.items[i].cant, parseInt(v) || 0)); repintarDetalle(); }
+function cantVendida(i, v) { const p = S.presupuestos.find(x => x.id === presuSel); conf.vend[i] = Math.min(p.items[i].cant, leerCant(v || 0, p.items[i].cod, 0)); repintarDetalle(); }
 function motivoATodos(m) { const p = S.presupuestos.find(x => x.id === presuSel); p.items.forEach((l, i) => { if (conf.vend[i] < l.cant && !conf.mot[i]) conf.mot[i] = m; }); conf.motGeneral = m; repintarDetalle(); }
 function campoNuevoMotivo() {
   document.getElementById('nuevoMotivoBox').innerHTML = `<input class="in" id="txtMotivo" placeholder="Nuevo motivo" style="width:180px;padding:4px 8px" onkeydown="if(event.key==='Enter')agregarMotivo()"> <button class="btn chico pri" onclick="agregarMotivo()">Agregar</button>`;

@@ -44,7 +44,7 @@ VISTAS.cotizador = function () {
     <div class="fila" style="align-items:flex-end">
       <div class="busca" style="flex:1;min-width:240px"><span class="lbl">Código o descripción</span>
         <input class="in" id="busq" autocomplete="off" placeholder="Ej: 2992242 o filtro aceite" oninput="sugerir(this.value)" onkeydown="teclaBusq(event)"><div class="sug" id="sug" style="display:none"></div></div>
-      <div class="campo" style="width:auto"><span class="lbl">Cantidad</span><span class="lp-cant"><button type="button" title="Menos" onclick="pasoCant('cantNueva',-1)">−</button><input class="in" id="cantNueva" type="number" min="1" value="1" onkeydown="if(event.key==='Enter')agregarDesdeBuscador()"><button type="button" title="Más" onclick="pasoCant('cantNueva',1)">+</button></span></div>
+      <div class="campo" style="width:auto"><span class="lbl">Cantidad</span><span class="lp-cant"><button type="button" title="Menos" onclick="pasoCant('cantNueva',-1)">−</button><input class="in" id="cantNueva" type="number" min="0.01" step="any" value="1" onkeydown="if(event.key==='Enter')agregarDesdeBuscador()"><button type="button" title="Más" onclick="pasoCant('cantNueva',1)">+</button></span></div>
       <button class="btn pri" onclick="agregarDesdeBuscador()">Agregar</button>
       <button class="btn azul" onclick="formPegar()">Pegar códigos y cantidades</button>
       <button class="btn" onclick="formCopiarAnterior()">Copiar de un presupuesto anterior</button>
@@ -85,7 +85,7 @@ function tablaBorrador(b, cli) {
         ${marca === 'OTRO' ? `<input class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:12px" placeholder="¿Qué marca?" value="${esc(l.marcaTxt || '')}" onchange="B().items[${i}].marcaTxt=this.value.trim().toUpperCase();guardar('borrador')">` : ''}
         ${marca === 'NEXPRO' && nx.length > 1 ? `<select class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:11px" title="Hay ${nx.length} equivalentes NEXPRO" onchange="elegirNexpro(${i},this.value)">${nx.map((x, k) => `<option value="${k}" ${x[0] === l.cod ? 'selected' : ''} title="${esc(x[4])}">${esc(x[0])}</option>`).join('')}</select>` : ''}
         ${marca === 'NEXPRO' && !nx.length ? '<div class="tag t-red" style="white-space:normal;margin-top:4px">Sin equivalente: precio a mano</div>' : ''}`}</td>
-      <td class="der"><span class="lp-cant"><button type="button" title="Menos" onclick="cambiarCant(${i},Math.max(1,${l.cant}-1))">−</button><input class="in" type="number" min="1" value="${l.cant}" onchange="cambiarCant(${i},this.value)"><button type="button" title="Más" onclick="cambiarCant(${i},${l.cant}+1)">+</button></span></td>
+      <td class="der"><span class="lp-cant"><button type="button" title="Menos" onclick="cambiarCant(${i},Math.max(pasoDe('${esc(l.cod)}'),${l.cant}-pasoDe('${esc(l.cod)}')))">−</button><input class="in" type="number" min="${esFraccionable(l.cod) ? '0.01' : '1'}" step="${esFraccionable(l.cod) ? 'any' : '1'}" value="${l.cant}" title="${esFraccionable(l.cod) ? 'Horas: podés poner fracciones (1,5 · 0,25)' : ''}" onchange="cambiarCant(${i},this.value)"><button type="button" title="Más" onclick="cambiarCant(${i},${l.cant}+pasoDe('${esc(l.cod)}'))">+</button></span></td>
       <td class="cen">${esc(l.D || '—')}</td>
       <td class="der num">${precioEditable ? `<input class="in" placeholder="$ a mano" style="width:110px;text-align:right" value="${l.listaManual ? fmt(l.listaManual) : ''}" onchange="ponerListaManual(${i},this.value)">` : plata(l.listaArs)}</td>
       <td class="der"><div class="fila" style="justify-content:flex-end;gap:4px;flex-wrap:nowrap">${alt}<input class="in" type="number" step="0.5" value="${l.descPct}" style="width:64px;text-align:right" onchange="ponerDesc(${i},this.value)"></div>
@@ -183,9 +183,9 @@ function refrescarLinea(l, cli, dolar) {
   recalcDesc(l, cli); calcularLinea(l, dolar);
 }
 function agregarAlBorrador(cod, cant) {
-  const b = B(); cant = Number(cant) || 1;
+  const b = B(); cant = leerCant(cant, cod);
   const ya = b.items.find(l => l.cod === cod || baseDe(l).cod === cod || l.reemplazaA === cod);
-  if (ya) { ya.cant += cant; calcularLinea(ya, b.dolar); }
+  if (ya) { ya.cant = Math.round((ya.cant + cant) * 100) / 100; calcularLinea(ya, b.dolar); }
   else b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar));
   guardar('borrador');
   if (vista === 'cotizador') pintar(); else aviso(`${cod} agregado al presupuesto (${b.items.length} ítems)`, 'ok');
@@ -196,7 +196,7 @@ function cambiarClienteBorrador(id) {
   b.items.forEach(l => { if (!l.manual) { l.descPct = descAuto(cli, l.D); calcularLinea(l, b.dolar); } });
   guardar('borrador'); pintar();
 }
-function cambiarCant(i, v) { const b = B(); b.items[i].cant = Math.max(1, parseInt(v) || 1); calcularLinea(b.items[i], b.dolar); guardar('borrador'); pintar(); }
+function cambiarCant(i, v) { const b = B(); b.items[i].cant = leerCant(v, b.items[i].cod); calcularLinea(b.items[i], b.dolar); guardar('borrador'); pintar(); }
 function ponerDesc(i, v) {
   const b = B(); const l = b.items[i]; const n = Math.min(100, Math.max(0, parseFloat(String(v).replace(',', '.')) || 0));
   const dc = descCliente(cliente(b.clienteId), l.D);
@@ -244,7 +244,7 @@ function agregarDesdeBuscador() {
   const v = limpiarCodigo(document.getElementById('busq').value);
   if (v.length < 2) return;
   let cod = v;
-  const cant = parseInt(document.getElementById('cantNueva').value) || 1;
+  const cant = parseFloat(String(document.getElementById('cantNueva').value).replace(',', '.')) || 1;
   if (!existeArticulo(cod)) {
     const r = buscarArticulos(v, 1);
     if (r.length) cod = r[0];
@@ -254,8 +254,9 @@ function agregarDesdeBuscador() {
   setTimeout(() => { const i = document.getElementById('busq'); if (i) { i.value = ''; i.focus(); } }, 0);
 }
 function agregarSinPintar(cod, cant) {
+  cant = leerCant(cant, cod);
   const b = B(); const ya = b.items.find(l => l.cod === cod || baseDe(l).cod === cod || l.reemplazaA === cod);
-  if (ya) { ya.cant += cant; calcularLinea(ya, b.dolar); } else b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar));
+  if (ya) { ya.cant = Math.round((ya.cant + cant) * 100) / 100; calcularLinea(ya, b.dolar); } else b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar));
 }
 // --- guardar
 function armarDesdeBorrador() {

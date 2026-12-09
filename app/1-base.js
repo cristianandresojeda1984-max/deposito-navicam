@@ -72,6 +72,17 @@ function indexarSobre() {
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function r2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
 function fmt(n, dec = 2) { return Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+// Cantidades: enteras, salvo la mano de obra (código MO), que va en horas con fracción (1,5 · 0,25)
+function esFraccionable(cod) { return limpiarCodigo(cod) === 'MO'; }
+function leerCant(v, cod, min) {
+  if (min === undefined) min = 1;
+  let n = parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.'));
+  if (!isFinite(n)) n = min || 1;
+  n = esFraccionable(cod) ? Math.round(n * 100) / 100 : Math.round(n);
+  return Math.max(esFraccionable(cod) && min > 0 ? 0.01 : min, n);
+}
+function fmtCant(n) { n = Number(n) || 0; return Number.isInteger(n) ? String(n) : fmt(n, 2).replace(/,?0+$/, ''); }
+function pasoDe(cod) { return esFraccionable(cod) ? 0.5 : 1; }
 function plata(n) { return '$ ' + fmt(n); }
 function plata0(n) { return '$ ' + fmt(Math.round(n), 0); }
 function masIva(n) { return plata(n) + ' <span class="iva">+ IVA</span>'; }

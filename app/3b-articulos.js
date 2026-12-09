@@ -159,8 +159,8 @@ function leerLineaPegada(f) {
   if (iCod < 0) iCod = t.findIndex(x => x.replace(/\D/g, '').length >= 6);
   if (iCod < 0) return null;
   const iCant = t.findIndex((x, i) => i !== iCod && esCant(x));
-  const cant = iCant >= 0 ? Math.max(1, Math.round(parseFloat(t[iCant].replace(',', '.')))) : 1;
-  return { cod: limpiarCodigo(t[iCod]), cant };
+  const cod = limpiarCodigo(t[iCod]);
+  return { cod, cant: iCant >= 0 ? leerCant(t[iCant], cod) : 1 };
 }
 function leerPegado() {
   const lineas = document.getElementById('txtPegar').value.split(/\r?\n/).filter(f => f.trim());
@@ -186,7 +186,7 @@ function mostrarRevisionPegado() {
       <td style="font-size:13px">${existe ? esc(a.desc) : '<span class="tag t-red">No existe</span> <button class="btn chico azul" onclick="formArticulo({id:pegado[' + i + '].cod},{volverPegado:true})">＋ Crear</button>'}
         ${a.propio ? ' <span class="tag t-violet">propio</span>' : ''}${cuenta[r.cod] > 1 ? ' <span class="tag t-amber">repetido: se suman</span>' : ''}
         ${reemp && !r.reemplazaA ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(textoReemplazos(r.cod))}</span> <button class="btn chico azul" onclick="pegado[${i}].reemplazaA=pegado[${i}].cod;pegado[${i}].cod='${esc(reemp)}';mostrarRevisionPegado()">Usar</button></div>` : ''}</td>
-      <td class="der"><input class="in" type="number" min="1" style="width:70px;text-align:right;padding:4px 6px" value="${r.cant}" onchange="pegado[${i}].cant=Math.max(1,parseInt(this.value)||1);mostrarRevisionPegado()"></td>
+      <td class="der"><input class="in" type="number" min="1" step="${esFraccionable(r.cod) ? 'any' : '1'}" style="width:70px;text-align:right;padding:4px 6px" value="${r.cant}" onchange="pegado[${i}].cant=leerCant(this.value,pegado[${i}].cod);mostrarRevisionPegado()"></td>
       <td class="der num">${existe ? (lista ? plata(unit) : '<span class="muted">sin precio</span>') : ''}${desc ? ` <span class="muted" style="font-size:11px">(-${desc}%)</span>` : ''}</td>
       <td class="der num" style="font-size:12px">${existe ? (a.stock !== null ? esc(a.stock) : '<span class="muted">—</span>') : ''}</td>
       <td><button class="btn chico rojo" title="Sacar" onclick="pegado.splice(${i},1);mostrarRevisionPegado()">✕</button></td></tr>`;

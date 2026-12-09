@@ -292,7 +292,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-09 10:10</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-09 14:54</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -375,6 +375,17 @@ function indexarSobre() {
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function r2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
 function fmt(n, dec = 2) { return Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+// Cantidades: enteras, salvo la mano de obra (código MO), que va en horas con fracción (1,5 · 0,25)
+function esFraccionable(cod) { return limpiarCodigo(cod) === 'MO'; }
+function leerCant(v, cod, min) {
+  if (min === undefined) min = 1;
+  let n = parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.'));
+  if (!isFinite(n)) n = min || 1;
+  n = esFraccionable(cod) ? Math.round(n * 100) / 100 : Math.round(n);
+  return Math.max(esFraccionable(cod) && min > 0 ? 0.01 : min, n);
+}
+function fmtCant(n) { n = Number(n) || 0; return Number.isInteger(n) ? String(n) : fmt(n, 2).replace(/,?0+$/, ''); }
+function pasoDe(cod) { return esFraccionable(cod) ? 0.5 : 1; }
 function plata(n) { return '$ ' + fmt(n); }
 function plata0(n) { return '$ ' + fmt(Math.round(n), 0); }
 function masIva(n) { return plata(n) + ' <span class="iva">+ IVA</span>'; }
@@ -2268,7 +2279,7 @@ VISTAS.cotizador = function () {
     <div class="fila" style="align-items:flex-end">
       <div class="busca" style="flex:1;min-width:240px"><span class="lbl">Código o descripción</span>
         <input class="in" id="busq" autocomplete="off" placeholder="Ej: 2992242 o filtro aceite" oninput="sugerir(this.value)" onkeydown="teclaBusq(event)"><div class="sug" id="sug" style="display:none"></div></div>
-      <div class="campo" style="width:auto"><span class="lbl">Cantidad</span><span class="lp-cant"><button type="button" title="Menos" onclick="pasoCant('cantNueva',-1)">−</button><input class="in" id="cantNueva" type="number" min="1" value="1" onkeydown="if(event.key==='Enter')agregarDesdeBuscador()"><button type="button" title="Más" onclick="pasoCant('cantNueva',1)">+</button></span></div>
+      <div class="campo" style="width:auto"><span class="lbl">Cantidad</span><span class="lp-cant"><button type="button" title="Menos" onclick="pasoCant('cantNueva',-1)">−</button><input class="in" id="cantNueva" type="number" min="0.01" step="any" value="1" onkeydown="if(event.key==='Enter')agregarDesdeBuscador()"><button type="button" title="Más" onclick="pasoCant('cantNueva',1)">+</button></span></div>
       <button class="btn pri" onclick="agregarDesdeBuscador()">Agregar</button>
       <button class="btn azul" onclick="formPegar()">Pegar códigos y cantidades</button>
       <button class="btn" onclick="formCopiarAnterior()">Copiar de un presupuesto anterior</button>
@@ -2309,7 +2320,7 @@ function tablaBorrador(b, cli) {
         ${marca === 'OTRO' ? `<input class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:12px" placeholder="¿Qué marca?" value="${esc(l.marcaTxt || '')}" onchange="B().items[${i}].marcaTxt=this.value.trim().toUpperCase();guardar('borrador')">` : ''}
         ${marca === 'NEXPRO' && nx.length > 1 ? `<select class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:11px" title="Hay ${nx.length} equivalentes NEXPRO" onchange="elegirNexpro(${i},this.value)">${nx.map((x, k) => `<option value="${k}" ${x[0] === l.cod ? 'selected' : ''} title="${esc(x[4])}">${esc(x[0])}</option>`).join('')}</select>` : ''}
         ${marca === 'NEXPRO' && !nx.length ? '<div class="tag t-red" style="white-space:normal;margin-top:4px">Sin equivalente: precio a mano</div>' : ''}`}</td>
-      <td class="der"><span class="lp-cant"><button type="button" title="Menos" onclick="cambiarCant(${i},Math.max(1,${l.cant}-1))">−</button><input class="in" type="number" min="1" value="${l.cant}" onchange="cambiarCant(${i},this.value)"><button type="button" title="Más" onclick="cambiarCant(${i},${l.cant}+1)">+</button></span></td>
+      <td class="der"><span class="lp-cant"><button type="button" title="Menos" onclick="cambiarCant(${i},Math.max(pasoDe('${esc(l.cod)}'),${l.cant}-pasoDe('${esc(l.cod)}')))">−</button><input class="in" type="number" min="${esFraccionable(l.cod) ? '0.01' : '1'}" step="${esFraccionable(l.cod) ? 'any' : '1'}" value="${l.cant}" title="${esFraccionable(l.cod) ? 'Horas: podés poner fracciones (1,5 · 0,25)' : ''}" onchange="cambiarCant(${i},this.value)"><button type="button" title="Más" onclick="cambiarCant(${i},${l.cant}+pasoDe('${esc(l.cod)}'))">+</button></span></td>
       <td class="cen">${esc(l.D || '—')}</td>
       <td class="der num">${precioEditable ? `<input class="in" placeholder="$ a mano" style="width:110px;text-align:right" value="${l.listaManual ? fmt(l.listaManual) : ''}" onchange="ponerListaManual(${i},this.value)">` : plata(l.listaArs)}</td>
       <td class="der"><div class="fila" style="justify-content:flex-end;gap:4px;flex-wrap:nowrap">${alt}<input class="in" type="number" step="0.5" value="${l.descPct}" style="width:64px;text-align:right" onchange="ponerDesc(${i},this.value)"></div>
@@ -2407,9 +2418,9 @@ function refrescarLinea(l, cli, dolar) {
   recalcDesc(l, cli); calcularLinea(l, dolar);
 }
 function agregarAlBorrador(cod, cant) {
-  const b = B(); cant = Number(cant) || 1;
+  const b = B(); cant = leerCant(cant, cod);
   const ya = b.items.find(l => l.cod === cod || baseDe(l).cod === cod || l.reemplazaA === cod);
-  if (ya) { ya.cant += cant; calcularLinea(ya, b.dolar); }
+  if (ya) { ya.cant = Math.round((ya.cant + cant) * 100) / 100; calcularLinea(ya, b.dolar); }
   else b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar));
   guardar('borrador');
   if (vista === 'cotizador') pintar(); else aviso(`${cod} agregado al presupuesto (${b.items.length} ítems)`, 'ok');
@@ -2420,7 +2431,7 @@ function cambiarClienteBorrador(id) {
   b.items.forEach(l => { if (!l.manual) { l.descPct = descAuto(cli, l.D); calcularLinea(l, b.dolar); } });
   guardar('borrador'); pintar();
 }
-function cambiarCant(i, v) { const b = B(); b.items[i].cant = Math.max(1, parseInt(v) || 1); calcularLinea(b.items[i], b.dolar); guardar('borrador'); pintar(); }
+function cambiarCant(i, v) { const b = B(); b.items[i].cant = leerCant(v, b.items[i].cod); calcularLinea(b.items[i], b.dolar); guardar('borrador'); pintar(); }
 function ponerDesc(i, v) {
   const b = B(); const l = b.items[i]; const n = Math.min(100, Math.max(0, parseFloat(String(v).replace(',', '.')) || 0));
   const dc = descCliente(cliente(b.clienteId), l.D);
@@ -2468,7 +2479,7 @@ function agregarDesdeBuscador() {
   const v = limpiarCodigo(document.getElementById('busq').value);
   if (v.length < 2) return;
   let cod = v;
-  const cant = parseInt(document.getElementById('cantNueva').value) || 1;
+  const cant = parseFloat(String(document.getElementById('cantNueva').value).replace(',', '.')) || 1;
   if (!existeArticulo(cod)) {
     const r = buscarArticulos(v, 1);
     if (r.length) cod = r[0];
@@ -2478,8 +2489,9 @@ function agregarDesdeBuscador() {
   setTimeout(() => { const i = document.getElementById('busq'); if (i) { i.value = ''; i.focus(); } }, 0);
 }
 function agregarSinPintar(cod, cant) {
+  cant = leerCant(cant, cod);
   const b = B(); const ya = b.items.find(l => l.cod === cod || baseDe(l).cod === cod || l.reemplazaA === cod);
-  if (ya) { ya.cant += cant; calcularLinea(ya, b.dolar); } else b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar));
+  if (ya) { ya.cant = Math.round((ya.cant + cant) * 100) / 100; calcularLinea(ya, b.dolar); } else b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar));
 }
 // --- guardar
 function armarDesdeBorrador() {
@@ -2714,8 +2726,8 @@ function leerLineaPegada(f) {
   if (iCod < 0) iCod = t.findIndex(x => x.replace(/\D/g, '').length >= 6);
   if (iCod < 0) return null;
   const iCant = t.findIndex((x, i) => i !== iCod && esCant(x));
-  const cant = iCant >= 0 ? Math.max(1, Math.round(parseFloat(t[iCant].replace(',', '.')))) : 1;
-  return { cod: limpiarCodigo(t[iCod]), cant };
+  const cod = limpiarCodigo(t[iCod]);
+  return { cod, cant: iCant >= 0 ? leerCant(t[iCant], cod) : 1 };
 }
 function leerPegado() {
   const lineas = document.getElementById('txtPegar').value.split(/\r?\n/).filter(f => f.trim());
@@ -2741,7 +2753,7 @@ function mostrarRevisionPegado() {
       <td style="font-size:13px">${existe ? esc(a.desc) : '<span class="tag t-red">No existe</span> <button class="btn chico azul" onclick="formArticulo({id:pegado[' + i + '].cod},{volverPegado:true})">＋ Crear</button>'}
         ${a.propio ? ' <span class="tag t-violet">propio</span>' : ''}${cuenta[r.cod] > 1 ? ' <span class="tag t-amber">repetido: se suman</span>' : ''}
         ${reemp && !r.reemplazaA ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(textoReemplazos(r.cod))}</span> <button class="btn chico azul" onclick="pegado[${i}].reemplazaA=pegado[${i}].cod;pegado[${i}].cod='${esc(reemp)}';mostrarRevisionPegado()">Usar</button></div>` : ''}</td>
-      <td class="der"><input class="in" type="number" min="1" style="width:70px;text-align:right;padding:4px 6px" value="${r.cant}" onchange="pegado[${i}].cant=Math.max(1,parseInt(this.value)||1);mostrarRevisionPegado()"></td>
+      <td class="der"><input class="in" type="number" min="1" step="${esFraccionable(r.cod) ? 'any' : '1'}" style="width:70px;text-align:right;padding:4px 6px" value="${r.cant}" onchange="pegado[${i}].cant=leerCant(this.value,pegado[${i}].cod);mostrarRevisionPegado()"></td>
       <td class="der num">${existe ? (lista ? plata(unit) : '<span class="muted">sin precio</span>') : ''}${desc ? ` <span class="muted" style="font-size:11px">(-${desc}%)</span>` : ''}</td>
       <td class="der num" style="font-size:12px">${existe ? (a.stock !== null ? esc(a.stock) : '<span class="muted">—</span>') : ''}</td>
       <td><button class="btn chico rojo" title="Sacar" onclick="pegado.splice(${i},1);mostrarRevisionPegado()">✕</button></td></tr>`;
@@ -2857,7 +2869,7 @@ function bloqueConfirmar(p) {
     <td style="width:28px;vertical-align:top;padding-top:12px"><input type="checkbox" ${conf.vend[i] > 0 ? 'checked' : ''} onchange="marcarItem(${i},this.checked)"></td>
     <td><span class="num" style="color:var(--amber)">${esc(l.cod)}</span> <span class="tag t-gris">${esc(marcaDe(l))}</span> <span class="num muted" style="font-size:12px">${plata(l.unit)} c/u + IVA</span><div style="font-size:12px" class="muted">${esc(l.desc)}${l.reemplazaA ? ' · reemplaza a ' + esc(l.reemplazaA) : ''}</div>
       ${conf.vend[i] < l.cant ? `<select class="in" style="margin-top:6px;max-width:240px;padding:5px 8px" onchange="conf.mot[${i}]=this.value">${opcionesMotivo(conf.mot[i])}</select>` : ''}</td>
-    <td class="der" style="white-space:nowrap;vertical-align:top"><input class="in" type="number" min="0" max="${l.cant}" value="${conf.vend[i]}" style="width:60px;text-align:right" onchange="cantVendida(${i},this.value)"> <span class="muted">de ${l.cant}</span></td>
+    <td class="der" style="white-space:nowrap;vertical-align:top"><input class="in" type="number" min="0" step="${esFraccionable(l.cod) ? 'any' : '1'}" max="${l.cant}" value="${conf.vend[i]}" style="width:60px;text-align:right" onchange="cantVendida(${i},this.value)"> <span class="muted">de ${fmtCant(l.cant)}</span></td>
     <td style="vertical-align:top;width:34px"><button class="btn chico rojo" title="Quitar este artículo del presupuesto" onclick="quitarDelPresu('${p.id}',${i})">🗑</button></td></tr>`).join('')}</table>
   <div class="fila" style="justify-content:space-between;margin-top:12px"><span>Vendido (${vendidos.length} de ${p.items.length} ítems)</span><b class="num" style="font-size:17px">${masIva(t.sub)}</b></div>
   ${noVend.length ? `<div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:6px">Motivo de lo que no se vendió (tocá uno para ponerlo en todos los que no tienen motivo)</div>
@@ -2872,7 +2884,7 @@ function bloqueResultado(p) {
   const t = totales(p.items, 'vendido');
   return `<div style="font-weight:600;margin-bottom:8px">Resultado</div>
   <table class="t">${p.items.map((l, i) => `<tr><td class="num muted" style="width:22px;text-align:right">${i + 1}</td><td><span class="num" style="color:var(--amber)">${esc(l.cod)}</span> <span class="tag t-gris">${esc(marcaDe(l))}</span><div style="font-size:12px" class="muted">${esc(l.desc)}${l.reemplazaA ? ' · reemplaza a ' + esc(l.reemplazaA) : ''}</div></td>
-    <td class="der">${l.vendido || 0} de ${l.cant}</td>
+    <td class="der">${fmtCant(l.vendido || 0)} de ${fmtCant(l.cant)}</td>
     <td>${(l.vendido || 0) >= l.cant ? '<span class="tag t-green">vendido</span>' : `<span class="tag t-red">${(l.vendido || 0) ? 'parcial' : 'no vendido'}${l.motivo ? ' · ' + esc(l.motivo) : ''}</span>`}</td></tr>`).join('')}</table>
   <div class="fila" style="justify-content:space-between;margin-top:10px"><span>Total vendido</span><b class="num" style="font-size:17px">${masIva(t.sub)}</b></div>`;
 }
@@ -2881,13 +2893,13 @@ async function quitarDelPresu(id, i) {
   if (p.items.length === 1) { aviso('Es el único artículo: si no sirve, eliminá el presupuesto.', 'err'); return; }
   if (!confirm(`¿Quitar ${l.cod} ${l.desc} del presupuesto ${numPresu(p)}?`)) return;
   const q = JSON.parse(JSON.stringify(p)); q.items.splice(i, 1);
-  q.historial.push({ fecha: ahoraTxt(), texto: `Quitado ${l.cod} (${l.cant} u.)` });
+  q.historial.push({ fecha: ahoraTxt(), texto: `Quitado ${l.cod} (${fmtCant(l.cant)} ${esFraccionable(l.cod) ? 'h' : 'u.'})` });
   if (!await docGuardar('presupuestos', presuADoc(q), { tipo: 'Presupuesto', detalle: `${numPresu(q)}: quitado ${l.cod}` })) return;
   Object.assign(p, q); guardar('presupuestos'); conf = null; repintarDetalle(); aviso(`Se quitó ${l.cod}`, 'ok');
 }
 function repintarDetalle() { const p = S.presupuestos.find(x => x.id === presuSel); if (p) document.getElementById('detPresu').innerHTML = detallePresu(p); }
 function marcarItem(i, on) { const p = S.presupuestos.find(x => x.id === presuSel); conf.vend[i] = on ? p.items[i].cant : 0; repintarDetalle(); }
-function cantVendida(i, v) { const p = S.presupuestos.find(x => x.id === presuSel); conf.vend[i] = Math.max(0, Math.min(p.items[i].cant, parseInt(v) || 0)); repintarDetalle(); }
+function cantVendida(i, v) { const p = S.presupuestos.find(x => x.id === presuSel); conf.vend[i] = Math.min(p.items[i].cant, leerCant(v || 0, p.items[i].cod, 0)); repintarDetalle(); }
 function motivoATodos(m) { const p = S.presupuestos.find(x => x.id === presuSel); p.items.forEach((l, i) => { if (conf.vend[i] < l.cant && !conf.mot[i]) conf.mot[i] = m; }); conf.motGeneral = m; repintarDetalle(); }
 function campoNuevoMotivo() {
   document.getElementById('nuevoMotivoBox').innerHTML = `<input class="in" id="txtMotivo" placeholder="Nuevo motivo" style="width:180px;padding:4px 8px" onkeydown="if(event.key==='Enter')agregarMotivo()"> <button class="btn chico pri" onclick="agregarMotivo()">Agregar</button>`;
@@ -3067,7 +3079,7 @@ function hojaCliente(p) {
       <div style="text-align:right"><div class="gris" style="font-size:12px;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Sus descuentos por escala</div>
         <div style="display:flex;gap:6px;justify-content:flex-end">${['5', '6', '7', '8', '9'].map(d => `<span class="h-chip">D${d} <b>${esc(textoDesc(escala[d]))}</b></span>`).join('')}</div></div></div>
     <table><tr><th class="r" style="width:26px">N.º</th><th>Código</th><th>Descripción</th><th>Marca</th><th class="r">Cant</th><th class="r">Precio lista</th><th style="text-align:center">D</th><th class="r">Desc.</th><th class="r">Unitario + IVA</th><th class="r">Subtotal + IVA</th></tr>
-      ${p.items.map((l, i) => `<tr><td class="r gris">${i + 1}</td><td style="font-family:Consolas,monospace">${esc(l.cod)}</td><td>${esc(l.desc)}${l.reemplazaA ? `<div style="font-size:11px;color:#6b4bb8">Reemplaza a ${esc(l.reemplazaA)}</div>` : ''}${verDispo(p) ? `<div style="font-size:11px;color:${textoDispo(l) === 'Inmediata' ? '#0f6b3d' : /sin abastecimiento/i.test(textoDispo(l)) ? '#b42318' : '#9a5b00'}">Disponibilidad: ${esc(textoDispo(l))}</div>` : ''}</td><td>${esc(marcaDe(l))}</td><td class="r">${l.cant}</td><td class="r">${fmt(l.listaArs)}</td><td style="text-align:center;color:#4a5468">${esc((l.marca || 'IVECO') === 'IVECO' && l.D ? l.D : '—')}</td>
+      ${p.items.map((l, i) => `<tr><td class="r gris">${i + 1}</td><td style="font-family:Consolas,monospace">${esc(l.cod)}</td><td>${esc(l.desc)}${l.reemplazaA ? `<div style="font-size:11px;color:#6b4bb8">Reemplaza a ${esc(l.reemplazaA)}</div>` : ''}${verDispo(p) ? `<div style="font-size:11px;color:${textoDispo(l) === 'Inmediata' ? '#0f6b3d' : /sin abastecimiento/i.test(textoDispo(l)) ? '#b42318' : '#9a5b00'}">Disponibilidad: ${esc(textoDispo(l))}</div>` : ''}</td><td>${esc(marcaDe(l))}</td><td class="r">${fmtCant(l.cant)}</td><td class="r">${fmt(l.listaArs)}</td><td style="text-align:center;color:#4a5468">${esc((l.marca || 'IVECO') === 'IVECO' && l.D ? l.D : '—')}</td>
         <td class="r ${l.descPct ? 'd' : 'gris'}">${pctTxt(l.descPct)}</td><td class="r">${fmt(l.unit)}</td><td class="r">${fmt(l.sub)}</td></tr>`).join('')}</table>
     <div style="display:flex;justify-content:space-between;gap:24px;align-items:flex-start">
       <div style="flex:1;font-size:13px;color:#4a5468;line-height:1.5">Todos los precios son en pesos <b style="color:#141a26">+ IVA</b>.${p.notas ? '<br><br><b style="color:#141a26">Observaciones:</b> ' + esc(p.notas) : ''}</div>
@@ -3125,7 +3137,7 @@ function pdfPresupuesto(p) {
   doc.autoTable({
     startY: 176, margin: { left: M, right: M },
     head: [['N.º', 'Código', 'Descripción', 'Marca', 'Cant', 'Precio lista', 'D', 'Desc.', 'Unitario + IVA', 'Subtotal + IVA']],
-    body: p.items.map((l, i) => [String(i + 1), l.cod, l.desc + (l.reemplazaA ? '\nReemplaza a ' + l.reemplazaA : '') + (verDispo(p) ? '\nDisponibilidad: ' + textoDispo(l) : ''), marcaDe(l), String(l.cant), fmt(l.listaArs), String((l.marca || 'IVECO') === 'IVECO' && l.D ? l.D : '—'), pctTxt(l.descPct), fmt(l.unit), fmt(l.sub)]),
+    body: p.items.map((l, i) => [String(i + 1), l.cod, l.desc + (l.reemplazaA ? '\nReemplaza a ' + l.reemplazaA : '') + (verDispo(p) ? '\nDisponibilidad: ' + textoDispo(l) : ''), marcaDe(l), fmtCant(l.cant), fmt(l.listaArs), String((l.marca || 'IVECO') === 'IVECO' && l.D ? l.D : '—'), pctTxt(l.descPct), fmt(l.unit), fmt(l.sub)]),
     styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 5, textColor: tinta, lineColor: [221, 226, 234], lineWidth: { bottom: 0.6 } },
     headStyles: { fillColor: tinta, textColor: 255, fontStyle: 'bold', lineWidth: 0 },
     columnStyles: { 0: { halign: 'right', cellWidth: 22, textColor: gris }, 1: { cellWidth: 58 }, 3: { cellWidth: 40 }, 4: { halign: 'right', cellWidth: 30 }, 5: { halign: 'right', cellWidth: 60 }, 6: { halign: 'center', cellWidth: 20, textColor: gris }, 7: { halign: 'right', cellWidth: 34 }, 8: { halign: 'right', cellWidth: 62 }, 9: { halign: 'right', cellWidth: 66 } },
@@ -4459,7 +4471,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-09 10:10';
+const VERSION_APP = '2026-12-09 14:54';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
