@@ -15,7 +15,7 @@ const HOJAS = {
   repos: 'Reposicionados', nexpro: 'NEXPRO',
   clientes: 'Clientes', presupuestos: 'Presupuestos', agenda: 'Agenda', notas: 'Anotaciones',
   reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO',
-  portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes'
+  portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes', papelera: 'Papelera'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -44,6 +44,7 @@ const TABLAS = {
     ['totalLista', 'Total lista sin IVA', 'n'], ['totalCliente', 'Total cliente sin IVA', 'n'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['leido', 'Leído', 'b'], ['leidoPor', 'Abierto por'], ['leidoEn', 'Abierto el']],
   sugcli: [['id', 'ID'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['cod', 'Código'], ['sugerido', 'Sugiere'], ['comentario', 'Comentario'], ['estado', 'Estado'], ['creado', 'Creado', 'n']],
   notascli: [['id', 'ID'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['texto', 'Nota'], ['fecha', 'Fecha']],
+  papelera: [['id', 'ID'], ['tabla', 'Tabla'], ['docId', 'ID original'], ['fecha', 'Borrado el'], ['por', 'Borrado por'], ['resumen', 'Qué era'], ['doc', 'Contenido', 'j'], ['creado', 'Creado', 'n']],
   equivnx: [['id', 'Código Iveco'], ['nexpro', 'Códigos NEXPRO'], ['fecha', 'Fecha']],
   nombres: [['id', 'Código'], ['desc', 'Descripción editada'], ['original', 'Descripción del sistema (al editar)'], ['fecha', 'Fecha']],
   sugerencias: [['id', 'ID'], ['fecha', 'Fecha'], ['nombre', 'Quién'], ['seccion', 'Sección'], ['texto', 'Sugerencia'], ['estado', 'Estado'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['imagenes', 'Capturas (IDs en Drive)', 'j']]
@@ -375,6 +376,19 @@ function guardarDocServidor(t, doc) {
   h.getRange(n, 1, 1, fila.length).setValues([fila]);
   return doc;
 }
+// Antes de borrar un documento se guarda una copia en la Papelera (se conservan los últimos 400)
+function aPapelera(t, id, op) {
+  try {
+    const n = buscarFilaDoc(t, String(id || '').trim()); if (n === -1) return;
+    const doc = filaADoc(t, hoja(t).getRange(n, 1, 1, TABLAS[t].length).getValues()[0]);
+    const resumen = (HOJAS[t] || t) + ': ' + String((op.reg && op.reg.detalle) || doc.clienteNombre || doc.nombre || doc.titulo || doc.texto || doc.cod || doc.id).slice(0, 200);
+    guardarDocServidor('papelera', { id: 'pp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tabla: t, docId: doc.id, fecha: ahoraTexto(),
+      por: String(op.dispositivo || '').slice(0, 40), resumen: resumen, doc: doc, creado: Date.now() });
+    const h = hoja('papelera'), sobran = h.getLastRow() - 1 - 400;
+    if (sobran > 0) h.deleteRows(2, sobran);
+    subirVersion('t_papelera', {});
+  } catch (e) {}
+}
 function borrarDocServidor(t, id) {
   const n = buscarFilaDoc(t, String(id || '').trim());
   if (n === -1) return false;
@@ -543,11 +557,22 @@ function aplicarOperacion(op) {
 
   } else if (op.tipo === 'borrarDoc') {
     if (!TABLAS[op.tabla]) return { ok: false, error: 'tabla desconocida' };
+    if (op.tabla !== 'papelera') aPapelera(op.tabla, op.docId, op);
     borrarDocServidor(op.tabla, op.docId);
     subirVersion('t_' + op.tabla, {});
     resultado = { tabla: op.tabla, id: op.docId };
     tipo = String((op.reg && op.reg.tipo) || ('BORRAR_' + String(op.tabla).toUpperCase()));
     detalle = String((op.reg && op.reg.detalle) || op.docId);
+
+  } else if (op.tipo === 'restaurar') {
+    const e = leerDocs('papelera').find(x => x.id === String(op.id_papelera || ''));
+    if (!e || !e.doc || !TABLAS[e.tabla]) return { ok: false, error: 'Ya no está en la papelera' };
+    if (buscarFilaDoc(e.tabla, String(e.doc.id || '')) !== -1) return { ok: false, error: 'Ya existe otro con el mismo ID: no lo piso' };
+    guardarDocServidor(e.tabla, e.doc);
+    borrarDocServidor('papelera', e.id);
+    subirVersion('t_' + e.tabla, {}); subirVersion('t_papelera', {});
+    resultado = { tabla: e.tabla, id: e.doc.id };
+    tipo = 'Papelera'; detalle = 'Restaurado: ' + e.resumen;
 
   } else if (op.tipo === 'cambiarCant') {
     const cajon = normCajon(op.cajon), codigo = cod(op.codigo);

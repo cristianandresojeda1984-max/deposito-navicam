@@ -29,7 +29,7 @@ function nombreDispositivo() { return /Mobi|Android|iPhone|iPad/i.test(navigator
 // Envía una operación. Si la respuesta de Google no llega, confirma consultando el registro (como en la app anterior).
 async function enviarOp(op, ms) {
   op.id = 'op' + Date.now() + Math.random().toString(36).slice(2, 8);
-  op.dispositivo = nombreDispositivo();
+  op.dispositivo = nombreDispositivo() + (usuarioActual() ? ' · ' + usuarioActual() : '');
   const limite = ms || 30000;
   let terminado = false, envioFallidoEn = 0;
   const viaEnvio = (async () => {

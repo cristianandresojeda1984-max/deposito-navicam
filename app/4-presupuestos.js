@@ -181,7 +181,7 @@ async function reabrir(id) {
 }
 async function eliminarPresu(id) {
   const p = S.presupuestos.find(x => x.id === id);
-  if (!confirm('¿Eliminar el presupuesto ' + numPresu(p) + ' de ' + p.clienteNombre + '? No se puede deshacer.')) return;
+  if (!confirm('¿Eliminar el presupuesto ' + numPresu(p) + ' de ' + p.clienteNombre + '? Queda en la Papelera por si hay que recuperarlo.')) return;
   if (!await docBorrar('presupuestos', id, { tipo: 'Presupuesto', detalle: numPresu(p) + ' eliminado (' + p.clienteNombre + ')' })) return;
   S.presupuestos = S.presupuestos.filter(x => x.id !== id); guardar('presupuestos'); presuSel = null; pintar();
 }

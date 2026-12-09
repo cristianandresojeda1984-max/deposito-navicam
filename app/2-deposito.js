@@ -252,6 +252,37 @@ function grupoHist(t) {
   if (/sobre|caj/i.test(t)) return 'sobre'; if (/ubicac/i.test(t)) return 'ubic'; if (/presupuesto|motivo/i.test(t)) return 'presu';
   if (/client|descuento/i.test(t)) return 'clientes'; return 'otros';
 }
+// ---- Papelera: lo borrado (presupuestos, pedidos, clientes, notas, agenda…) se puede recuperar
+let papelera = null, qPap = '';
+let _cargPap = false;
+async function cargarPapelera() {
+  if (_cargPap) return; _cargPap = true;
+  try { const d = await apiGet({ accion: 'tabla', t: 'papelera' }, 30000); papelera = (d.docs || []).sort((a, b) => (b.creado || 0) - (a.creado || 0)); }
+  catch (e) { papelera = papelera || []; aviso('No se pudo leer la papelera: ' + e.message, 'err'); }
+  _cargPap = false;
+  if (vista === 'papelera') pintar();
+}
+VISTAS.papelera = function (op) {
+  if (!papelera) { main('<div class="cab"><div><h1>Papelera</h1></div></div><div class="vacio">Cargando…</div>'); cargarPapelera(); return; }
+  if (!op || !op.repintar) cargarPapelera();
+  const q = normalizar(qPap);
+  const l = papelera.filter(e => !q || normalizar(e.resumen + ' ' + e.fecha + ' ' + e.por).includes(q));
+  main(`<div class="cab"><div><h1>Papelera</h1><p>Lo que se borra queda acá (los últimos 400). Con “Recuperar” vuelve a su lugar tal cual estaba, con el mismo número.</p></div>
+    <div class="acciones"><button class="btn" onclick="papelera=null;pintar()">↻ Actualizar</button></div></div>
+    <div class="fila" style="margin-bottom:12px"><input class="in" id="qPap" placeholder="Buscar cliente, número, fecha…" style="max-width:300px" value="${esc(qPap)}" oninput="qPap=this.value;pintar();const e=document.getElementById('qPap');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>
+    <div class="panel lista-scroll">${l.length ? `<table class="t"><thead><tr><th>Borrado el</th><th>Qué era</th><th>Borrado por</th><th></th></tr></thead><tbody>
+      ${l.map(e => `<tr><td class="muted num" style="font-size:12px;white-space:nowrap">${esc(e.fecha)}</td><td>${esc(e.resumen)}</td><td class="muted" style="font-size:12px">${esc(e.por || '—')}</td>
+        <td class="der" style="white-space:nowrap"><button class="btn chico verde" onclick="recuperarPapelera('${e.id}')">↩ Recuperar</button></td></tr>`).join('')}</tbody></table>`
+      : `<div class="vacio">${papelera.length ? 'Nada coincide con la búsqueda.' : 'La papelera está vacía.'}</div>`}</div>`);
+};
+async function recuperarPapelera(id) {
+  const e = (papelera || []).find(x => x.id === id); if (!e) return;
+  if (!confirm('¿Recuperar ' + e.resumen + '?')) return;
+  const r = await remoto({ tipo: 'restaurar', id_papelera: id, reg: { tipo: 'Papelera', detalle: 'Restaurado: ' + e.resumen } }, 'Recuperando…');
+  if (!r) return;
+  papelera = papelera.filter(x => x.id !== id);
+  aviso('Recuperado ✔', 'ok'); await sincronizar(true); pintar();
+}
 VISTAS.historial = function (op) {
   if (!op || !op.repintar) refrescarRegistro();
   const q = normalizar(qHist);
