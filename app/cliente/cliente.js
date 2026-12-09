@@ -37,12 +37,15 @@ async function bajarTabla(tipo, meta) {
   const clave = TOKEN.slice(0, 8) + '_' + tipo;
   const cache = await idbLeer(clave);
   if (cache && meta && cache.v === meta.version) return cache.filas;
-  let filas = [], desde = 0, total = 1;
-  while (desde < total) {
-    estadoCarga(`Bajando ${tipo === 'precios' ? 'lista de precios' : tipo === 'stock' ? 'stock' : 'NEXPRO'}… ${total > 1 ? Math.min(100, Math.round(desde / total * 100)) + ' %' : ''}`);
-    const d = await api('pagina', { tipo, desde, cuantos: 5000 }, 60000);
-    total = d.total; filas = filas.concat(d.filas); desde += 5000;
-  }
+  // primera página para saber el total; el resto de a 4 en paralelo
+  const nombre = tipo === 'precios' ? 'lista de precios' : tipo === 'stock' ? 'stock' : 'NEXPRO';
+  estadoCarga(`Bajando ${nombre}… (la primera vez tarda un poco)`);
+  const p0 = await api('pagina', { tipo, desde: 0, cuantos: 5000 }, 60000);
+  const partes = [p0.filas]; const total = p0.total; let hechas = 1; const n = Math.ceil(total / 5000);
+  const pendientes = []; for (let i = 1; i < n; i++) pendientes.push(i);
+  async function trabajador() { while (pendientes.length) { const i = pendientes.shift(); const d = await api('pagina', { tipo, desde: i * 5000, cuantos: 5000 }, 60000); partes[i] = d.filas; hechas++; estadoCarga(`Bajando ${nombre}… ${Math.round(hechas / n * 100)} %`); } }
+  await Promise.all([trabajador(), trabajador(), trabajador(), trabajador()]);
+  const filas = [].concat(...partes);
   idbGuardar(clave, { v: meta ? meta.version : null, filas });
   return filas;
 }
@@ -55,7 +58,7 @@ async function arrancar() {
     estadoCarga('Conectando…');
     C.info = await api('info');
     const [pr, nx, st, ex] = await Promise.all([bajarTabla('precios', C.info.metas.precios), bajarTabla('nexpro', C.info.metas.nexpro), bajarTabla('stock', C.info.metas.stock), api('extras', {}, 60000)]);
-    pr.forEach(r => { C.P.set(limpiarCodigo(r[0]), { usd: Number(r[1]) || 0, D: String(r[2] || '').trim(), desc: r[3] || '' }); });
+    pr.forEach(r => { C.P.set(limpiarCodigo(r[0]), { usd: Number(r[1]) || 0, desc: r[2] || '', D: String(r[3] || '').trim() }); });   // [código, USD, descripción, D]
     nx.forEach(r => { const c = limpiarCodigo(r[1]); if (!C.NX.has(c)) C.NX.set(c, { desc: r[2] || '', usd: Number(r[3]) || 0, D: String(r[4] || '').trim() }); });
     st.forEach(r => { C.ST.set(limpiarCodigo(r[0]), { desc: r[1] || '', cant: r[2], usdSist: Number(r[3]) || 0, hay: !!r[4] }); });
     aplicarExtras(ex);
