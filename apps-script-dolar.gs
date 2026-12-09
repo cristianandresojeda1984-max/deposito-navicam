@@ -41,7 +41,7 @@ const TABLAS = {
   // Listas de precios para clientes: cada cliente entra con su link (token) y ve solo lo suyo
   portales: [['id', 'ID cliente'], ['nombre', 'Cliente'], ['token', 'Clave del link'], ['activo', 'Activo', 'b'], ['verStock', 'Ve cantidades', 'b'], ['sinD', '% sin código de descuento', 'n'], ['creado', 'Creado', 'n']],
   pedidoscli: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['estado', 'Estado'], ['obs', 'Observaciones / OC'], ['items', 'Ítems', 'j'],
-    ['totalLista', 'Total lista sin IVA', 'n'], ['totalCliente', 'Total cliente sin IVA', 'n'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n']],
+    ['totalLista', 'Total lista sin IVA', 'n'], ['totalCliente', 'Total cliente sin IVA', 'n'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['leido', 'Leído', 'b'], ['leidoPor', 'Abierto por'], ['leidoEn', 'Abierto el']],
   sugcli: [['id', 'ID'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['cod', 'Código'], ['sugerido', 'Sugiere'], ['comentario', 'Comentario'], ['estado', 'Estado'], ['creado', 'Creado', 'n']],
   notascli: [['id', 'ID'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['texto', 'Nota'], ['fecha', 'Fecha']],
   equivnx: [['id', 'Código Iveco'], ['nexpro', 'Códigos NEXPRO'], ['fecha', 'Fecha']],

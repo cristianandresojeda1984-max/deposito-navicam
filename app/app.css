@@ -243,3 +243,15 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
 .lp-lapiz{background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);cursor:pointer;font-size:12px;padding:0 6px;margin-left:4px;vertical-align:middle}.lp-lapiz:hover{color:var(--amber);border-color:var(--amber)}
 
 .ok-txt{color:var(--green)}.rojo-txt{color:var(--red)}
+
+/* Pedidos de clientes: bandeja tipo mail */
+.pc-fila{display:grid;grid-template-columns:16px 96px minmax(0,1fr) 140px 100px 130px 120px 18px;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;color:var(--muted)}
+.pc-fila:hover{background:var(--panel2)}
+.pc-fila .pc-cli{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-fila .pc-tot{text-align:right}.pc-fila .tag{justify-self:start}
+.pc-punto{color:var(--amber);font-size:12px}
+.pc-nuevo{background:rgba(245,180,40,.10);color:var(--txt);font-weight:700;border-left:3px solid var(--amber)}
+.pc-nuevo .pc-num,.pc-nuevo .pc-cli{color:var(--amber)}
+.pc-abierto{background:var(--panel2);color:var(--txt)}
+.pc-cuerpo{padding:12px 14px 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+@media (max-width:820px){.pc-fila{grid-template-columns:14px 80px minmax(0,1fr) 18px}.pc-fila .pc-fecha,.pc-fila .pc-ren,.pc-fila .pc-tot,.pc-fila .tag{display:none}}

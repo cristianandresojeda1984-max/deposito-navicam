@@ -46,7 +46,7 @@ async function copiarLinkPortal(cid) {
 
 // ---- panel "Pedidos de clientes"
 let pcTab = 'pedidos', pcFiltro = 'abiertos';
-function pendientesPortal() { return (S.pedidosCli || []).filter(p => p.estado === 'nuevo').length + (S.sugCli || []).filter(s => s.estado === 'nueva').length; }
+function pendientesPortal() { return (S.pedidosCli || []).filter(p => !p.leido).length + (S.sugCli || []).filter(s => s.estado === 'nueva').length; }
 function pintarAvisoPedCli() {
   const b = document.querySelector('.nav[data-v=pedidoscli]'); if (!b) return;
   const n = pendientesPortal();
@@ -54,20 +54,21 @@ function pintarAvisoPedCli() {
   let s = b.querySelector('.badge-nav');
   if (!n) { if (s) s.remove(); return; }
   if (!s) { s = document.createElement('span'); s.className = 'badge-nav'; b.appendChild(s); }
-  s.textContent = n; b.title = n + ' pedido(s) o sugerencia(s) de clientes sin ver';
+  s.textContent = n; b.title = n + ' pedido(s) sin abrir o sugerencia(s) de clientes sin ver';
 }
 VISTAS.pedidoscli = function () {
   const ps = (S.pedidosCli || []).slice().sort((a, b) => (b.creado || 0) - (a.creado || 0))
     .filter(p => pcFiltro === 'todos' || (pcFiltro === 'abiertos' ? ['nuevo', 'preparacion'].includes(p.estado) : p.estado === pcFiltro));
   const sg = (S.sugCli || []).filter(s => s.estado === 'nueva').sort((a, b) => (b.creado || 0) - (a.creado || 0));
   const cuenta = e => (S.pedidosCli || []).filter(p => p.estado === e).length;
+  const sinLeer = (S.pedidosCli || []).filter(p => !p.leido).length;
   main(`<div class="cab"><div><h1>Pedidos de clientes</h1><p>Lo que mandan los clientes desde su lista de precios. Los links se crean en Clientes → ficha del cliente.</p></div></div>
     <div class="fila" style="gap:6px;margin-bottom:10px">
-      <button class="btn ${pcTab === 'pedidos' ? 'pri' : ''}" onclick="pcTab='pedidos';pintar()">Pedidos${cuenta('nuevo') ? ` (${cuenta('nuevo')} nuevos)` : ''}</button>
+      <button class="btn ${pcTab === 'pedidos' ? 'pri' : ''}" onclick="pcTab='pedidos';pintar()">Pedidos${sinLeer ? ` (${sinLeer} sin abrir)` : ''}</button>
       <button class="btn ${pcTab === 'sug' ? 'pri' : ''}" onclick="pcTab='sug';pintar()">Sugerencias de reemplazo${sg.length ? ` (${sg.length})` : ''}</button>
       <button class="btn ${pcTab === 'links' ? 'pri' : ''}" onclick="pcTab='links';pintar()">Clientes con link (${(S.portales || []).filter(p => p.activo).length})</button></div>
     ${pcTab === 'pedidos' ? `<div class="fila" style="gap:6px;margin-bottom:10px">${[['abiertos', `Abiertos (${cuenta('nuevo') + cuenta('preparacion')})`], ['listo', `Listos (${cuenta('listo')})`], ['rechazado', `Rechazados (${cuenta('rechazado')})`], ['todos', 'Todos']].map(f => `<button class="btn chico ${pcFiltro === f[0] ? 'pri' : ''}" onclick="pcFiltro='${f[0]}';pintar()">${f[1]}</button>`).join('')}</div>
-      ${ps.length ? ps.map(tarjetaPedCli).join('') : '<div class="vacio">No hay pedidos acá.</div>'}`
+      ${ps.length ? `<div class="panel" style="padding:0;overflow:hidden">${ps.map(tarjetaPedCli).join('')}</div>` : '<div class="vacio">No hay pedidos acá.</div>'}`
     : pcTab === 'sug' ? (sg.length ? sg.map(s => `<div class="panel" style="margin-bottom:8px"><div class="muted" style="font-size:12px">${esc(s.fecha)} · <b style="color:var(--txt)">${esc(s.clienteNombre)}</b></div>
         <div style="margin-top:4px">Para <b class="num">${esc(s.cod)}</b> <span class="muted">${esc(infoArticulo(s.cod).desc || '')}</span> sugiere <b class="num" style="color:var(--amber)">${esc(s.sugerido)}</b> <span class="muted">${esc(infoArticulo(s.sugerido).desc || '(no está en la lista ni en el stock)')}</span></div>
         ${s.comentario ? `<div style="margin-top:4px;white-space:pre-wrap">“${esc(s.comentario)}”</div>` : ''}
@@ -83,17 +84,36 @@ function tarjetaPedCli(p) {
       <td class="der num">${plata(l.lista)}</td><td class="der">${l.D ? 'D' + esc(l.D) + ' · ' : ''}${fmt(l.pct, 0)} %</td><td class="der num">${plata(l.cliente)}</td><td class="der num">${plata(l.cliente * l.cant)}</td>
       <td class="num">${esc(a.ubic && a.ubic !== '-' ? a.ubic : '—')}${caj ? `<div class="muted" style="font-size:11px">${esc(caj)}</div>` : ''}</td><td class="der num ${st !== null && st < l.cant ? 'rojo-txt' : ''}">${st === null ? '—' : fmt(st, 0)}</td></tr>`;
   }).join('');
-  return `<div class="panel" style="margin-bottom:10px">
+  const abierto = pcAbiertos.has(p.id), nuevo = !p.leido, n = String(p.num || '').padStart(4, '0');
+  const renglon = `<div class="pc-fila${nuevo ? ' pc-nuevo' : ''}${abierto ? ' pc-abierto' : ''}" onclick="abrirPedCli('${p.id}')" title="${abierto ? 'Plegar' : 'Ver el pedido'}">
+      <span class="pc-punto">${nuevo ? '●' : ''}</span><span class="pc-num">Pedido ${n}</span><span class="pc-cli">${esc(p.clienteNombre)}</span>
+      <span class="pc-fecha">${esc(p.fecha)}</span><span class="pc-ren muted">${(p.items || []).length} renglones</span><span class="pc-tot num">${plata(p.totalCliente)}</span>
+      <span class="tag ${e[1]}">${e[0]}</span><span class="pc-flecha">${abierto ? '▾' : '▸'}</span></div>`;
+  if (!abierto) return renglon;
+  return renglon + `<div class="pc-cuerpo">
     <div class="fila" style="justify-content:space-between;align-items:flex-start;gap:8px">
-      <div><b style="font-size:16px">Pedido web ${String(p.num || '').padStart(4, '0')} · ${esc(p.clienteNombre)}</b><div class="muted" style="font-size:12px">${esc(p.fecha)} · ${(p.items || []).length} renglones</div>
-        ${p.obs ? `<div style="margin-top:4px"><span class="muted">Obs. / OC:</span> <b>${esc(p.obs)}</b></div>` : ''}</div>
-      <div class="fila" style="gap:6px"><span class="tag ${e[1]}">${e[0]}</span><select class="in" style="width:auto;padding:3px 6px;font-size:12px" onchange="estadoPedCli('${p.id}',this.value)">${Object.keys(ESTADOS_PC).map(k => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${ESTADOS_PC[k][0]}</option>`).join('')}</select></div></div>
+      <div>${p.obs ? `<div><span class="muted">Obs. / OC:</span> <b>${esc(p.obs)}</b></div>` : ''}
+        <div class="muted" style="font-size:12px">${p.leidoPor || p.leidoEn ? `Abierto${p.leidoPor ? ' por ' + esc(p.leidoPor) : ''}${p.leidoEn ? ' · ' + esc(p.leidoEn) : ''}` : ''}</div></div>
+      <div class="fila" style="gap:6px"><button class="btn chico" onclick="noLeidoPedCli('${p.id}')" title="Vuelve a quedar resaltado como nuevo">✉ Marcar como no leído</button><select class="in" style="width:auto;padding:3px 6px;font-size:12px" onchange="estadoPedCli('${p.id}',this.value)">${Object.keys(ESTADOS_PC).map(k => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${ESTADOS_PC[k][0]}</option>`).join('')}</select></div></div>
     <div class="tabla-scroll" style="margin-top:8px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista c/u</th><th class="der">Desc.</th><th class="der">Cliente c/u</th><th class="der">Subtotal</th><th>Ubicación</th><th class="der">Stock hoy</th></tr>${filas}</table></div>
     <div class="fila" style="justify-content:space-between;margin-top:8px;flex-wrap:wrap;gap:8px">
       <div class="muted" style="font-size:13px">Lista ${plata(p.totalLista)} · <b style="color:var(--txt)">Cliente ${plata(p.totalCliente)} + IVA</b> (${plata(p.totalCliente * 1.21)} con IVA)</div>
       <div class="fila" style="gap:6px"><button class="btn chico" onclick="responderPedCli('${p.id}')">✎ Respuesta al cliente</button><button class="btn chico azul" onclick="pedCliAPedido('${p.id}')">☑ Armar pedido</button><button class="btn chico pri" onclick="pedCliAPresupuesto('${p.id}')">＄ Pasar a presupuesto</button></div></div>
     ${p.respuesta ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--green);background:var(--panel2);font-size:13px"><b>Respuesta:</b> ${esc(p.respuesta)}</div>` : ''}
   </div>`;
+}
+const pcAbiertos = new Set();
+function abrirPedCli(id) {
+  const p = (S.pedidosCli || []).find(x => x.id === id); if (!p) return;
+  if (pcAbiertos.has(id)) { pcAbiertos.delete(id); pintar(); return; }
+  pcAbiertos.add(id);
+  if (!p.leido) { p.leido = true; p.leidoPor = usuarioActual() || nombreDispositivo(); p.leidoEn = ahoraTxt(); guardarPedCli(p, `Pedido web ${String(p.num).padStart(4, '0')} (${p.clienteNombre}): abierto`); }
+  else pintar();
+}
+function noLeidoPedCli(id) {
+  const p = (S.pedidosCli || []).find(x => x.id === id); if (!p) return;
+  p.leido = false; p.leidoPor = ''; p.leidoEn = ''; pcAbiertos.delete(id);
+  guardarPedCli(p, `Pedido web ${String(p.num).padStart(4, '0')} (${p.clienteNombre}): marcado como no leído`);
 }
 async function guardarPedCli(p, detalle) {
   if (!await docGuardar('pedidoscli', p, { tipo: 'Pedido de cliente', detalle })) return false;
