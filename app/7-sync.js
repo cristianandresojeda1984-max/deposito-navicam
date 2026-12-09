@@ -114,7 +114,7 @@ function aplicarTabla(t, docs) {
   else if (t === 'equivnx') { S.equivNx = {}; docs.forEach(d => { if (d.nexpro) S.equivNx[d.id] = d.nexpro; }); }
   else if (t === 'nombres') { S.nombres = {}; docs.forEach(d => { if (d.desc) S.nombres[d.id] = d; }); }
   else if (t === 'ajustes') { const a = { ...AJUSTES_BASE }; docs.forEach(d => { a[d.id] = d.id === 'validez' ? Number(d.valor) || 7 : d.valor; }); S.ajustes = a; }
-  guardar(t === 'articulos' ? 'propios' : t);
+  guardar({ articulos: 'propios', pedidoscli: 'pedidosCli', sugcli: 'sugCli', equivnx: 'equivNx' }[t] || t);
 }
 function aplicarSobre(sobre) {
   if (!sobre) return;
@@ -194,6 +194,8 @@ function idPlanilla(url) { const m = String(url || '').match(/\/d\/([^/]+)/); re
 async function sincronizar(forzar) {
   if (sincronizando || escribiendo) return; sincronizando = true;
   let cambio = false; alertasDatos = [];
+  // arreglo: estas tablas no quedaban guardadas en el equipo; se vuelven a bajar una vez
+  if (!S.metas.claves2) { ['t_pedidoscli', 't_sugcli', 't_equivnx'].forEach(k => delete S.metas[k]); S.metas.claves2 = 1; guardar('metas'); }
   try {
     const d = await apiGet({ accion: 'estado' });
     if (!d.servidor) throw new Error('El servidor de Google todavía es la versión anterior');
