@@ -108,6 +108,7 @@ function informePedido() {
       <td style="font-size:13px">${f.estanteria === null ? '<span class="muted">—</span>' : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
       <td><span class="tag ${EST_PED[f.estado][1]}">${EST_PED[f.estado][0]}</span>${f.estado === 'parcial' ? `<div class="muted" style="font-size:12px">falta${f.falta > 1 ? 'n' : ''} ${num(f.falta)}</div>` : ''}</td></tr>`).join('')}</table></div>`;
 }
+function dPed(cod) { const d = String((infoArticulo(cod) || {}).D || '').trim(); return d && d !== '-' ? d : ''; }
 function pdfPedido() {
   const l = filasPedidoOrdenadas(); if (!l.length) return;
   const doc = pdfBase(); const W = doc.internal.pageSize.getWidth(); const fecha = new Date().toLocaleDateString('es-AR');
@@ -120,12 +121,12 @@ function pdfPedido() {
   const txtEst = f => f.estado === 'ok' ? 'Alcanza' : f.estado === 'parcial' ? 'Falta ' + fmt(f.falta, 0) : f.estado === 'sin' ? 'Sin stock' : 'No existe';
   doc.autoTable(Object.assign({}, ESTILO_TABLA, {
     startY: 118, styles: Object.assign({}, ESTILO_TABLA.styles, { fontSize: 9.5 }),
-    head: [['Código', 'Descripción', 'Observación', 'Pedido', 'Estantería', 'Sobre stock', 'Estado', 'OK']],
-    body: l.map(f => [f.cod, (f.desc || '') + (f.reemplazo ? '\nReemplazo: ' + f.reemplazo : ''), f.obs || '', fmt(f.cant, 0),
+    head: [['Código', 'Descripción', 'D', 'Observación', 'Pedido', 'Estantería', 'Sobre stock', 'Estado', 'OK']],
+    body: l.map(f => [f.cod, (f.desc || '') + (f.reemplazo ? '\nReemplazo: ' + f.reemplazo : ''), dPed(f.cod) || '—', f.obs || '', fmt(f.cant, 0),
       f.estanteria === null ? '—' : fmt(Math.max(0, f.estanteria), 0) + ' u.' + (f.ubic ? '\n' + f.ubic : ''),
       f.cajones.length ? f.cajones.map(x => x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón ') + ': ' + x.cant).join('\n') : '—', txtEst(f), '']),
-    columnStyles: { 0: { font: 'courier', fontStyle: 'bold', cellWidth: 76 }, 2: { cellWidth: 72, fontSize: 9 }, 3: { cellWidth: 48, halign: 'center', fontStyle: 'bold', fontSize: 11 }, 4: { cellWidth: 64, halign: 'center' }, 5: { cellWidth: 60 }, 6: { cellWidth: 50 }, 7: { cellWidth: 26 } },
-    didParseCell: d => { if (d.section === 'body' && d.column.index === 6) { const f = l[d.row.index]; if (f.estado !== 'ok') d.cell.styles.fontStyle = 'bold'; } }
+    columnStyles: { 0: { font: 'courier', fontStyle: 'bold', cellWidth: 76 }, 2: { cellWidth: 26, halign: 'center', fontStyle: 'bold' }, 3: { cellWidth: 76, fontSize: 9 }, 4: { cellWidth: 44, halign: 'center', fontStyle: 'bold', fontSize: 11 }, 5: { cellWidth: 62, halign: 'center' }, 6: { cellWidth: 58 }, 7: { cellWidth: 50 }, 8: { cellWidth: 26 } },
+    didParseCell: d => { if (d.section === 'body' && d.column.index === 7) { const f = l[d.row.index]; if (f.estado !== 'ok') d.cell.styles.fontStyle = 'bold'; } }
   }));
   pieDePagina(doc, 'Armado de pedido' + (pedido.cliente.trim() ? ' · ' + pedido.cliente.trim().toUpperCase() : '') + ' · ' + fecha);
   doc.save(('Pedido ' + (pedido.cliente.trim() || '') + ' ' + fecha.replace(/\//g, '-')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf');
@@ -133,12 +134,12 @@ function pdfPedido() {
 // Excel del pedido completo (mismas columnas que el PDF)
 function excelPedido() {
   const l = filasPedidoOrdenadas(); if (!l.length) return;
-  const filas = [['Código', 'Descripción', 'Observación', 'Pedido', 'Ubicación', 'Estantería', 'Sobre stock', 'Falta', 'Estado', 'Reemplazo']].concat(l.map(f => [
-    valorCelda(f.cod), f.desc || '', f.obs || '', f.cant, f.ubic || '', f.estanteria === null ? '' : Math.max(0, f.estanteria),
+  const filas = [['Código', 'Descripción', 'D', 'Observación', 'Pedido', 'Ubicación', 'Estantería', 'Sobre stock', 'Falta', 'Estado', 'Reemplazo']].concat(l.map(f => [
+    valorCelda(f.cod), f.desc || '', dPed(f.cod), f.obs || '', f.cant, f.ubic || '', f.estanteria === null ? '' : Math.max(0, f.estanteria),
     f.cajones.map(x => x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón ') + ': ' + x.cant).join(', '),
     f.estado === 'noexiste' ? f.cant : (f.falta || 0), EST_PED[f.estado][0].replace(/^\S+\s/, ''), f.reemplazo || '']));
   const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet(filas);
-  ws['!cols'] = [{ wch: 16 }, { wch: 42 }, { wch: 24 }, { wch: 8 }, { wch: 14 }, { wch: 10 }, { wch: 26 }, { wch: 7 }, { wch: 12 }, { wch: 16 }];
+  ws['!cols'] = [{ wch: 16 }, { wch: 42 }, { wch: 5 }, { wch: 24 }, { wch: 8 }, { wch: 14 }, { wch: 10 }, { wch: 26 }, { wch: 7 }, { wch: 12 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(wb, ws, 'Pedido');
   XLSX.writeFile(wb, ('Pedido ' + (pedido.cliente.trim() || '') + ' ' + hoyISO()).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.xlsx');
 }
