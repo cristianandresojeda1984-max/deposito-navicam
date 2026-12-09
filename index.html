@@ -255,6 +255,8 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
 
 .lp-lapiz{background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);cursor:pointer;font-size:12px;padding:0 6px;margin-left:4px;vertical-align:middle}.lp-lapiz:hover{color:var(--amber);border-color:var(--amber)}
 
+.ok-txt{color:var(--green)}.rojo-txt{color:var(--red)}
+
 </style>
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
@@ -280,6 +282,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
     <button class="nav" data-v="presupuestos" onclick="ir('presupuestos')"><span class="ic">☰</span>Presupuestos</button>
     <button class="nav" data-v="metricas" onclick="ir('metricas')"><span class="ic">▥</span>Métricas</button>
     <button class="nav" data-v="clientes" onclick="ir('clientes')"><span class="ic">☺</span>Clientes</button>
+    <button class="nav" data-v="pedidoscli" onclick="ir('pedidoscli')"><span class="ic">🛒</span>Pedidos de clientes</button>
     <button class="nav" data-v="sugerencias" onclick="ir('sugerencias')"><span class="ic">✉</span>Sugerencias</button>
     <button class="nav" data-v="agenda" onclick="ir('agenda')"><span class="ic">✿</span>Agenda</button>
     <button class="nav" data-v="anotaciones" onclick="ir('anotaciones')"><span class="ic">✎</span>Anotaciones</button>
@@ -289,7 +292,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-07 17:16</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-08 23:44</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -336,10 +339,10 @@ function dbBorrarTodo() {
 
 // ============ Estado ============
 const CLAVES = ['dolar', 'stock', 'precios', 'sobre', 'cajones', 'notas', 'ubicCambios', 'reposicionado', 'pedidoNegocio', 'promos',
-  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx'];
+  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx', 'portales', 'pedidosCli', 'sugCli'];
 const S = {
   dolar: 1520, stock: [], precios: {}, sobre: [], cajones: [], notas: {}, ubicCambios: {}, reposicionado: {}, pedidoNegocio: {}, promos: {},
-  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}
+  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}, portales: [], pedidosCli: [], sugCli: []
 };
 const MOTIVOS_BASE = ['Precio', 'Plazo de entrega', 'Sin stock', 'Lo compró en otro lado', 'Otro'];
 const CATEGORIAS = [
@@ -428,7 +431,7 @@ function ir(v, opciones) {
   document.getElementById('main').innerHTML = '';
   if (fn) fn(opciones || {});
   window.scrollTo(0, 0);
-  if (typeof pintarAvisoSug === 'function') pintarAvisoSug();
+  if (typeof pintarAvisoSug === 'function') pintarAvisoSug(); if (typeof pintarAvisoPedCli === 'function') pintarAvisoPedCli();
 }
 function pintar() {
   const fn = VISTAS[vista]; if (!fn) return;
@@ -436,7 +439,7 @@ function pintar() {
   fn({ repintar: true });
   document.querySelectorAll('#main .lista-scroll').forEach((e, i) => { if (sc[i]) e.scrollTop = sc[i]; });
   if (typeof pintarNumerito === 'function') pintarNumerito();
-  if (typeof pintarAvisoSug === 'function') pintarAvisoSug();
+  if (typeof pintarAvisoSug === 'function') pintarAvisoSug(); if (typeof pintarAvisoPedCli === 'function') pintarAvisoPedCli();
   pintarUsuario();
 }
 function menuMovil() { document.getElementById('side').classList.toggle('abierto'); }
@@ -3382,6 +3385,8 @@ function fichaCliente(c) {
     <div class="fila" style="justify-content:space-between"><b>Presupuestos</b><span class="muted">${ps.length} · vendido ${plata0(vend)}</span></div>
     ${ps.length ? ps.slice(0, 8).map(p => `<div class="fila" style="justify-content:space-between;padding:5px 0;cursor:pointer" onclick="ir('presupuestos',{sel:'${p.id}'})"><span class="num">${numPresu(p)} · ${fechaAR(p.fecha)}</span><span class="num">${masIva(montoPresu(p))}</span>${chipEstado(p)}</div>`).join('') : '<div class="muted">Todavía no tiene presupuestos.</div>'}
     <div class="sep"></div>
+    ${bloquePortalCliente(c)}
+    <div class="sep"></div>
     <div class="fila"><button class="btn pri" onclick="nuevoPresupuesto('${c.id}')">Cotizar para este cliente</button><button class="btn" onclick="formCliente('${c.id}')">Editar ficha y descuentos</button>
       <button class="btn rojo" onclick="eliminarCliente('${c.id}')">Eliminar</button></div></div>`;
 }
@@ -3457,7 +3462,8 @@ function exportarClientes() {
 VISTAS.datos = function () {
   const a = S.ajustes;
   main(`<div class="cab"><div><h1>Datos y ajustes</h1><p>Importar los Excel de siempre, exportar, respaldos y datos de la empresa para el presupuesto.</p></div></div>
-  <div class="grid g2">
+  ${panelClaves()}
+  <div class="grid g2" style="margin-top:14px">
     <div class="panel"><h3>Importar</h3>
       ${filaImport('Stock del depósito (Excel “Inventario a una fecha” del sistema)', 'stock', 'impStock')}
       ${filaImport('Lista de precios Iveco', 'precios', 'impPrecios')}
@@ -3968,21 +3974,243 @@ async function borrarSug(id) {
   S.sugerencias = S.sugerencias.filter(x => x.id !== id); guardar('sugerencias'); pintar();
 }
 
+// ============ Clave del equipo (acceso a la app) ============
+let _pidiendoClave = false;
+function pedirClave(msg) {
+  if (_pidiendoClave) return;
+  if (MODO_LISTA && window.opener) { aviso('Falta la clave del equipo: cargala en la ventana principal y tocá ↻', 'err'); return; }
+  _pidiendoClave = true;
+  abrirModal(`<h3 style="margin-top:0">🔒 Clave del equipo</h3>
+    <p class="muted" style="margin-top:0">${esc(msg || 'La app pide la clave del equipo. Se carga una sola vez en este equipo y queda recordada.')}</p>
+    <input class="in" id="claveIn" type="password" autocomplete="current-password" placeholder="Clave" onkeydown="if(event.key==='Enter')probarClave()">
+    <div class="fila" style="justify-content:flex-end;margin-top:10px;gap:6px"><button class="btn" onclick="_pidiendoClave=false;cerrarModal()">Ahora no</button><button class="btn pri" onclick="probarClave()">Entrar</button></div>`);
+  setTimeout(() => { const i = document.getElementById('claveIn'); if (i) i.focus(); }, 50);
+}
+async function probarClave() {
+  const k = (document.getElementById('claveIn') || {}).value || '';
+  if (!k) return;
+  try {
+    const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'estadoClave', k }) }, 20000);
+    const d = await r.json();
+    if (d.protegida && !d.valida) { aviso('Clave incorrecta', 'err'); return; }
+  } catch (e) { aviso('No hay conexión para comprobar la clave', 'err'); return; }
+  try { localStorage.setItem('navicam_clave', k); } catch (e) { _claveMem = k; }
+  _pidiendoClave = false; cerrarModal(); aviso('Clave guardada en este equipo', 'ok');
+  sincronizar();
+}
+function olvidarClave() {
+  if (!confirm('¿Borrar la clave guardada en este equipo? Te la va a pedir de nuevo.')) return;
+  try { localStorage.removeItem('navicam_clave'); } catch (e) {} _claveMem = '';
+  aviso('Clave borrada de este equipo'); pintar();
+}
+
+// Panel en Datos y ajustes: quién tiene clave (las claves nunca se muestran: el servidor guarda solo una huella)
+let _claves = null;
+async function cargarClaves() {
+  try {
+    const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'claves', sub: 'listar' }) }, 20000);
+    const d = await r.json(); if (d.error === 'clave') { pedirClave(); return; }
+    _claves = d; const el = document.getElementById('panelClaves'); if (el) el.innerHTML = htmlClaves();
+  } catch (e) { const el = document.getElementById('panelClaves'); if (el) el.innerHTML = '<div class="muted">No se pudo consultar (sin conexión).</div>'; }
+}
+function panelClaves() { setTimeout(cargarClaves, 50); return `<div class="panel"><h3>🔒 Acceso de la app (clave del equipo)</h3><div id="panelClaves"><div class="muted">Consultando…</div></div></div>`; }
+function htmlClaves() {
+  const d = _claves || {};
+  const abierta = !d.protegida;
+  return `${abierta ? `<div style="padding:10px;border:1px solid var(--red);border-radius:8px;margin-bottom:10px"><b style="color:var(--red)">La app está abierta:</b> cualquiera con la dirección puede ver todos los datos. Creá la primera clave (la tuya) para cerrarla. Después cada equipo de ustedes la carga una sola vez.</div>`
+      : `<div class="muted" style="margin-bottom:8px">La app pide clave. Los clientes entran solo con su link y ven solo lo suyo.${d.yo ? ` Este equipo entra como <b style="color:var(--txt)">${esc(d.yo)}</b>.` : ''}</div>`}
+    ${(d.nombres || []).map(n => `<div class="fila" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>👤 ${esc(n)}</span><button class="btn chico rojo" data-n="${esc(n)}" onclick="quitarClave(this.dataset.n)">Quitar acceso</button></div>`).join('')}
+    <div class="grid g3" style="margin-top:10px">
+      <div class="campo"><span class="lbl">Nombre</span><input class="in" id="clNom" placeholder="Ej: ANIBAL" value="${abierta ? esc(usuarioActual() || '') : ''}"></div>
+      <div class="campo"><span class="lbl">Clave (mínimo 6)</span><input class="in" id="clK1" type="password" autocomplete="new-password"></div>
+      <div class="campo"><span class="lbl">Repetir clave</span><input class="in" id="clK2" type="password" autocomplete="new-password"></div>
+    </div>
+    <div class="fila" style="justify-content:space-between;margin-top:8px"><button class="btn chico" onclick="olvidarClave()">Borrar la clave de este equipo</button>
+      <button class="btn pri" onclick="agregarClave(${abierta})">${abierta ? '🔒 Crear mi clave y cerrar la app' : '＋ Dar acceso'}</button></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Cada persona puede tener su clave; para sacarle el acceso a alguien, “Quitar acceso”. Si cambiás una clave, ponela con el mismo nombre.</div>`;
+}
+async function agregarClave(primera) {
+  const nombre = document.getElementById('clNom').value.trim(), k1 = document.getElementById('clK1').value, k2 = document.getElementById('clK2').value;
+  if (!nombre) { aviso('Poné el nombre', 'err'); return; }
+  if (k1.length < 6) { aviso('La clave tiene que tener al menos 6 caracteres', 'err'); return; }
+  if (k1 !== k2) { aviso('Las dos claves no coinciden', 'err'); return; }
+  if (primera && !confirm('Desde ahora la app va a pedir clave en todos los equipos (cada uno la carga una vez). ¿Cerrar la app con esta clave?')) return;
+  try {
+    const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'claves', sub: 'agregar', nombre, clave: k1 }) }, 20000);
+    const d = await r.json(); if (!d.ok) { aviso(d.error === 'clave' ? 'Falta la clave del equipo' : d.error, 'err'); return; }
+    if (primera || !claveEquipo()) { try { localStorage.setItem('navicam_clave', k1); } catch (e) { _claveMem = k1; } }
+    aviso(primera ? 'Listo: la app quedó cerrada con tu clave' : `Acceso dado a ${nombre.toUpperCase()}`, 'ok');
+    cargarClaves();
+  } catch (e) { aviso('Sin conexión', 'err'); }
+}
+async function quitarClave(n) {
+  const ultima = (_claves.nombres || []).length === 1;
+  if (!confirm(ultima ? `Es la última clave: si la sacás, la app queda ABIERTA para cualquiera. ¿Sacar a ${n}?` : `¿Sacarle el acceso a ${n}? Sus equipos van a dejar de ver los datos.`)) return;
+  try {
+    const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'claves', sub: 'quitar', nombre: n, abrir: ultima }) }, 20000);
+    const d = await r.json(); if (!d.ok) { aviso(d.error, 'err'); return; }
+    aviso(`Acceso quitado a ${n}`, 'ok'); cargarClaves();
+  } catch (e) { aviso('Sin conexión', 'err'); }
+}
+
+// ============ Listas de precios para clientes (portal con link propio) y panel "Pedidos de clientes" ============
+const ESTADOS_PC = { nuevo: ['Recibido', 't-amber'], preparacion: ['En preparación', 't-blue'], listo: ['Listo', 't-green'], rechazado: ['Rechazado', 't-red'] };
+function portalDe(cid) { return (S.portales || []).find(p => p.id === cid); }
+function linkPortal(po) { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'cliente.html#' + po.token; }
+function nuevoToken() { const b = new Uint8Array(18); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+
+// Bloque en la ficha del cliente
+function bloquePortalCliente(c) {
+  const po = portalDe(c.id);
+  if (!po) return `<div class="fila" style="justify-content:space-between"><div><b>Lista de precios para el cliente</b><div class="muted" style="font-size:12px">Un link propio para que vea precios con su descuento y haga pedidos.</div></div><button class="btn azul" onclick="activarPortal('${c.id}')">🔗 Crear link</button></div>`;
+  return `<div><div class="fila" style="justify-content:space-between"><b>Lista de precios para el cliente</b><span class="tag ${po.activo ? 't-green' : 't-red'}">${po.activo ? 'Activa' : 'Desactivada'}</span></div>
+    ${po.activo ? `<div class="fila" style="gap:6px;margin-top:6px;flex-wrap:nowrap"><input class="in" readonly value="${esc(linkPortal(po))}" style="font-size:12px" onclick="this.select()"><button class="btn chico pri" onclick="copiarLinkPortal('${c.id}')">Copiar</button></div>` : ''}
+    <div class="fila" style="gap:12px;margin-top:8px;flex-wrap:wrap">
+      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${po.verStock ? 'checked' : ''} onchange="cambiarPortal('${c.id}',{verStock:this.checked})"> Ve cantidades de stock</label>
+      <span class="fila" style="gap:4px">Sin código de desc.: <input class="in" type="number" min="0" max="100" value="${po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : po.sinD}" style="width:64px;padding:3px 6px" onchange="cambiarPortal('${c.id}',{sinD:Number(this.value)||0})"> %</span></div>
+    <div class="muted" style="font-size:12px;margin-top:4px">Los descuentos por código (D5…D9) son los de esta ficha.${po.verStock ? '' : ' Sin cantidades: ve solo “Disponible / No disponible” para lo que pide.'}</div>
+    <div class="fila" style="gap:6px;margin-top:8px">${po.activo ? `<button class="btn chico" onclick="nuevoLinkPortal('${c.id}')">Generar link nuevo</button><button class="btn chico rojo" onclick="cambiarPortal('${c.id}',{activo:false},'Link desactivado: el cliente ya no puede entrar')">Desactivar</button>`
+      : `<button class="btn chico verde" onclick="cambiarPortal('${c.id}',{activo:true},'Link activado de nuevo')">Activar</button>`}</div></div>`;
+}
+async function guardarPortal(po, detalle) {
+  if (!await docGuardar('portales', po, { tipo: 'Lista de cliente', detalle })) return false;
+  const i = S.portales.findIndex(x => x.id === po.id); if (i >= 0) S.portales[i] = po; else S.portales.push(po);
+  guardar('portales'); return true;
+}
+async function activarPortal(cid) {
+  const c = cliente(cid); if (!c) return;
+  const po = { id: cid, nombre: c.nombre, token: nuevoToken(), activo: true, verStock: true, sinD: 10, creado: Date.now() };
+  if (!await guardarPortal(po, `Link creado para ${c.nombre}`)) return;
+  pintar(); copiarLinkPortal(cid);
+}
+async function cambiarPortal(cid, cambios, msg) {
+  const po = portalDe(cid); if (!po) return;
+  const n = Object.assign({}, po, cambios);
+  if (!await guardarPortal(n, `${po.nombre}: ${JSON.stringify(cambios)}`)) return;
+  if (msg) aviso(msg, 'ok'); pintar();
+}
+async function nuevoLinkPortal(cid) {
+  if (!confirm('¿Generar un link nuevo? El link anterior deja de funcionar y hay que mandarle el nuevo al cliente.')) return;
+  await cambiarPortal(cid, { token: nuevoToken() }, 'Link nuevo generado'); copiarLinkPortal(cid);
+}
+async function copiarLinkPortal(cid) {
+  const po = portalDe(cid); if (!po) return;
+  try { await navigator.clipboard.writeText(linkPortal(po)); aviso('Link copiado: mandáselo al cliente', 'ok'); }
+  catch (e) { aviso('Copialo del recuadro (seleccionado)'); }
+}
+
+// ---- panel "Pedidos de clientes"
+let pcTab = 'pedidos', pcFiltro = 'abiertos';
+function pendientesPortal() { return (S.pedidosCli || []).filter(p => p.estado === 'nuevo').length + (S.sugCli || []).filter(s => s.estado === 'nueva').length; }
+function pintarAvisoPedCli() {
+  const b = document.querySelector('.nav[data-v=pedidoscli]'); if (!b) return;
+  const n = pendientesPortal();
+  b.classList.toggle('nav-alerta', n > 0);
+  let s = b.querySelector('.badge-nav');
+  if (!n) { if (s) s.remove(); return; }
+  if (!s) { s = document.createElement('span'); s.className = 'badge-nav'; b.appendChild(s); }
+  s.textContent = n; b.title = n + ' pedido(s) o sugerencia(s) de clientes sin ver';
+}
+VISTAS.pedidoscli = function () {
+  const ps = (S.pedidosCli || []).slice().sort((a, b) => (b.creado || 0) - (a.creado || 0))
+    .filter(p => pcFiltro === 'todos' || (pcFiltro === 'abiertos' ? ['nuevo', 'preparacion'].includes(p.estado) : p.estado === pcFiltro));
+  const sg = (S.sugCli || []).filter(s => s.estado === 'nueva').sort((a, b) => (b.creado || 0) - (a.creado || 0));
+  const cuenta = e => (S.pedidosCli || []).filter(p => p.estado === e).length;
+  main(`<div class="cab"><div><h1>Pedidos de clientes</h1><p>Lo que mandan los clientes desde su lista de precios. Los links se crean en Clientes → ficha del cliente.</p></div></div>
+    <div class="fila" style="gap:6px;margin-bottom:10px">
+      <button class="btn ${pcTab === 'pedidos' ? 'pri' : ''}" onclick="pcTab='pedidos';pintar()">Pedidos${cuenta('nuevo') ? ` (${cuenta('nuevo')} nuevos)` : ''}</button>
+      <button class="btn ${pcTab === 'sug' ? 'pri' : ''}" onclick="pcTab='sug';pintar()">Sugerencias de reemplazo${sg.length ? ` (${sg.length})` : ''}</button>
+      <button class="btn ${pcTab === 'links' ? 'pri' : ''}" onclick="pcTab='links';pintar()">Clientes con link (${(S.portales || []).filter(p => p.activo).length})</button></div>
+    ${pcTab === 'pedidos' ? `<div class="fila" style="gap:6px;margin-bottom:10px">${[['abiertos', `Abiertos (${cuenta('nuevo') + cuenta('preparacion')})`], ['listo', `Listos (${cuenta('listo')})`], ['rechazado', `Rechazados (${cuenta('rechazado')})`], ['todos', 'Todos']].map(f => `<button class="btn chico ${pcFiltro === f[0] ? 'pri' : ''}" onclick="pcFiltro='${f[0]}';pintar()">${f[1]}</button>`).join('')}</div>
+      ${ps.length ? ps.map(tarjetaPedCli).join('') : '<div class="vacio">No hay pedidos acá.</div>'}`
+    : pcTab === 'sug' ? (sg.length ? sg.map(s => `<div class="panel" style="margin-bottom:8px"><div class="muted" style="font-size:12px">${esc(s.fecha)} · <b style="color:var(--txt)">${esc(s.clienteNombre)}</b></div>
+        <div style="margin-top:4px">Para <b class="num">${esc(s.cod)}</b> <span class="muted">${esc(infoArticulo(s.cod).desc || '')}</span> sugiere <b class="num" style="color:var(--amber)">${esc(s.sugerido)}</b> <span class="muted">${esc(infoArticulo(s.sugerido).desc || '(no está en la lista ni en el stock)')}</span></div>
+        ${s.comentario ? `<div style="margin-top:4px;white-space:pre-wrap">“${esc(s.comentario)}”</div>` : ''}
+        <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:6px"><button class="btn chico verde" onclick="resolverSugCli('${s.id}',true)">✔ Cargar como reemplazo</button><button class="btn chico" onclick="resolverSugCli('${s.id}',false)">Descartar</button></div></div>`).join('') : '<div class="vacio">No hay sugerencias pendientes.</div>')
+    : `<div class="panel tabla-scroll"><table class="t"><tr><th>Cliente</th><th>Estado</th><th>Ve stock</th><th class="der">Sin D</th><th></th></tr>${(S.portales || []).map(po => `<tr><td>${esc((cliente(po.id) || {}).nombre || po.nombre)}</td><td><span class="tag ${po.activo ? 't-green' : 't-red'}">${po.activo ? 'Activa' : 'Desactivada'}</span></td><td>${po.verStock ? 'Cantidades' : 'Disponible / No'}</td><td class="der">${po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : po.sinD} %</td><td class="der"><button class="btn chico" onclick="ir('clientes',{sel:'${po.id}'})">Ficha</button>${po.activo ? ` <button class="btn chico pri" onclick="copiarLinkPortal('${po.id}')">Copiar link</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Todavía no hay clientes con link. Se crean en Clientes → ficha del cliente → “Crear link”.</td></tr>'}</table></div>`}`);
+};
+function tarjetaPedCli(p) {
+  const e = ESTADOS_PC[p.estado] || ESTADOS_PC.nuevo;
+  const filas = (p.items || []).map(l => {
+    const a = infoArticulo(l.cod); const st = numStock(a.stock);
+    const caj = (a.sobreDet || []).filter(x => x.cant > 0).map(x => x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Caj. ') + ': ' + x.cant).join(', ');
+    return `<tr><td class="num" style="color:var(--amber)">${esc(l.cod)}</td><td>${esc(l.desc || a.desc || '')}</td><td class="der num"><b>${fmt(l.cant, 0)}</b></td>
+      <td class="der num">${plata(l.lista)}</td><td class="der">${l.D ? 'D' + esc(l.D) + ' · ' : ''}${fmt(l.pct, 0)} %</td><td class="der num">${plata(l.cliente)}</td><td class="der num">${plata(l.cliente * l.cant)}</td>
+      <td class="num">${esc(a.ubic && a.ubic !== '-' ? a.ubic : '—')}${caj ? `<div class="muted" style="font-size:11px">${esc(caj)}</div>` : ''}</td><td class="der num ${st !== null && st < l.cant ? 'rojo-txt' : ''}">${st === null ? '—' : fmt(st, 0)}</td></tr>`;
+  }).join('');
+  return `<div class="panel" style="margin-bottom:10px">
+    <div class="fila" style="justify-content:space-between;align-items:flex-start;gap:8px">
+      <div><b style="font-size:16px">Pedido web ${String(p.num || '').padStart(4, '0')} · ${esc(p.clienteNombre)}</b><div class="muted" style="font-size:12px">${esc(p.fecha)} · ${(p.items || []).length} renglones</div>
+        ${p.obs ? `<div style="margin-top:4px"><span class="muted">Obs. / OC:</span> <b>${esc(p.obs)}</b></div>` : ''}</div>
+      <div class="fila" style="gap:6px"><span class="tag ${e[1]}">${e[0]}</span><select class="in" style="width:auto;padding:3px 6px;font-size:12px" onchange="estadoPedCli('${p.id}',this.value)">${Object.keys(ESTADOS_PC).map(k => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${ESTADOS_PC[k][0]}</option>`).join('')}</select></div></div>
+    <div class="tabla-scroll" style="margin-top:8px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista c/u</th><th class="der">Desc.</th><th class="der">Cliente c/u</th><th class="der">Subtotal</th><th>Ubicación</th><th class="der">Stock hoy</th></tr>${filas}</table></div>
+    <div class="fila" style="justify-content:space-between;margin-top:8px;flex-wrap:wrap;gap:8px">
+      <div class="muted" style="font-size:13px">Lista ${plata(p.totalLista)} · <b style="color:var(--txt)">Cliente ${plata(p.totalCliente)} + IVA</b> (${plata(p.totalCliente * 1.21)} con IVA)</div>
+      <div class="fila" style="gap:6px"><button class="btn chico" onclick="responderPedCli('${p.id}')">✎ Respuesta al cliente</button><button class="btn chico azul" onclick="pedCliAPedido('${p.id}')">☑ Armar pedido</button><button class="btn chico pri" onclick="pedCliAPresupuesto('${p.id}')">＄ Pasar a presupuesto</button></div></div>
+    ${p.respuesta ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--green);background:var(--panel2);font-size:13px"><b>Respuesta:</b> ${esc(p.respuesta)}</div>` : ''}
+  </div>`;
+}
+async function guardarPedCli(p, detalle) {
+  if (!await docGuardar('pedidoscli', p, { tipo: 'Pedido de cliente', detalle })) return false;
+  guardar('pedidosCli'); pintar(); return true;
+}
+function estadoPedCli(id, v) { const p = S.pedidosCli.find(x => x.id === id); if (!p) return; p.estado = v; guardarPedCli(p, `Pedido web ${p.num} (${p.clienteNombre}): ${ESTADOS_PC[v][0]}`); }
+function responderPedCli(id) {
+  const p = S.pedidosCli.find(x => x.id === id); if (!p) return;
+  const r = prompt('Respuesta que ve el cliente en “Mis pedidos”:', p.respuesta || ''); if (r === null) return;
+  p.respuesta = r.trim(); guardarPedCli(p, `Pedido web ${p.num}: respuesta`);
+}
+function pedCliAPedido(id) {
+  const p = S.pedidosCli.find(x => x.id === id); if (!p) return;
+  const ok = cargarEnPedido((p.items || []).map(l => ({ cod: l.cod, cant: l.cant })), p.clienteNombre, `el pedido web ${p.num}`);
+  if (ok) { if (p.obs) { pedido.observaciones = (p.items || []).map(() => p.obs).join('\n'); armarPedido(); } if (p.estado === 'nuevo') { p.estado = 'preparacion'; docGuardar('pedidoscli', p, { tipo: 'Pedido de cliente', detalle: `Pedido web ${p.num}: En preparación` }).then(() => guardar('pedidosCli')); } }
+}
+function pedCliAPresupuesto(id) {
+  const p = S.pedidosCli.find(x => x.id === id); if (!p) return;
+  if (S.borrador && S.borrador.items.length && !confirm(`El cotizador ya tiene ${S.borrador.items.length} artículos. ¿Reemplazarlos por el pedido web ${p.num}?`)) return;
+  if (vista === 'pedido' && typeof salirDelPedido === 'function' && !salirDelPedido()) return;
+  S.borrador = borradorVacio(); if (cliente(p.clienteId)) S.borrador.clienteId = p.clienteId;
+  const po = portalDe(p.clienteId); const sinD = po && po.sinD !== null && po.sinD !== undefined && po.sinD !== '' ? Number(po.sinD) : 10;
+  (p.items || []).forEach(l => agregarSinPintar(l.cod, l.cant));
+  S.borrador.items.forEach(l => { if (!l.D && sinD) { l.descPct = sinD; l.manual = true; calcularLinea(l, S.borrador.dolar); } });
+  guardar('borrador'); ir('cotizador');
+  aviso(`Pedido web ${p.num} pasado al cotizador con los descuentos del cliente. Revisá y guardá el presupuesto.`, 'ok');
+}
+async function resolverSugCli(id, aceptar) {
+  const s = S.sugCli.find(x => x.id === id); if (!s) return;
+  if (aceptar) {
+    if (!confirm(`¿Cargar ${s.sugerido} como reemplazo de ${s.cod}? Se ofrece en el cotizador para todos.`)) return;
+    if (!await sumarReemplazo(s.cod, s.sugerido)) return;
+  }
+  s.estado = aceptar ? 'aceptada' : 'descartada';
+  if (!await docGuardar('sugcli', s, { tipo: 'Sugerencia de cliente', detalle: `${s.clienteNombre}: ${s.cod} → ${s.sugerido} ${s.estado}` })) return;
+  guardar('sugCli'); pintar(); aviso(aceptar ? 'Reemplazo cargado' : 'Sugerencia descartada', 'ok');
+}
+
 // ============ Conexión con la planilla de Google (servidor compartido) ============
 // Todo lo compartido vive en la planilla "Navicam App Datos". Este dispositivo guarda una copia para abrir rápido y sin señal.
 const URL_API_PROD = 'https://script.google.com/macros/s/AKfycbwY3sVIFHj0Nbymj8P66lrOXABlW_Knh6xIFuY-mU539xOPD8VVk-NPNpR87scLpiTJBg/exec';
 const URL_API = (() => { try { const u = new URLSearchParams(location.search).get('api'); if (u && /^http:\/\/localhost(:\d+)?\//.test(u)) return u; } catch (e) {} return URL_API_PROD; })();
-const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias', 'nombres', 'equivnx'];
+const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias', 'nombres', 'equivnx', 'portales', 'pedidoscli', 'sugcli'];
 
+// Clave del equipo: se guarda en este equipo y va en cada pedido al servidor (en el cuerpo, nunca en la dirección)
+function claveEquipo() { try { return localStorage.getItem('navicam_clave') || ''; } catch (e) { return _claveMem; } }
+let _claveMem = '';
 function fetchConLimite(url, opciones, ms) {
+  if (url === URL_API && opciones && opciones.method === 'POST' && typeof opciones.body === 'string') {
+    try { const b = JSON.parse(opciones.body); if (!b.k && b.accion !== 'portal') { b.k = claveEquipo(); opciones = Object.assign({}, opciones, { body: JSON.stringify(b) }); } } catch (e) {}
+  }
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), ms || 15000);
   return fetch(url, Object.assign({}, opciones, { signal: ac.signal })).finally(() => clearTimeout(t));
 }
 async function apiGet(params, ms) {
-  const qs = Object.entries(params).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
-  const r = await fetchConLimite(URL_API + (URL_API.includes('?') ? '&' : '?') + qs + '&_ts=' + Date.now(), { cache: 'no-store' }, ms || 20000);
-  return r.json();
+  // las lecturas van por POST para que la clave viaje en el cuerpo
+  const p = {}; Object.entries(params).forEach(([k, v]) => { p[k] = String(v); });
+  const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'get', p }) }, ms || 20000);
+  const d = await r.json();
+  if (d && d.error === 'clave') { pedirClave(); throw new Error('Falta la clave del equipo'); }
+  return d;
 }
 const esperar = ms => new Promise(res => setTimeout(res, ms));
 function nombreDispositivo() { return /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Celular' : 'PC'; }
@@ -4015,7 +4243,7 @@ async function enviarOp(op, ms) {
   ]);
   terminado = true;
   let resp;
-  if (res.tipo === 'envio') { resp = res.resp; if (!resp.ok) throw new Error(resp.error || 'Error del servidor'); }
+  if (res.tipo === 'envio') { resp = res.resp; if (!resp.ok) { if (resp.error === 'clave') { pedirClave(); throw new Error('Falta la clave del equipo: el cambio NO se guardó'); } throw new Error(resp.error || 'Error del servidor'); } }
   else if (res.tipo === 'consulta') resp = { ok: true, resultado: res.v.entrada.resultado || null, entrada: res.v.entrada, sobre: res.v.sobre };
   else throw new Error('No hay conexión con Google. El cambio NO se guardó.');
   aplicarRespuesta(resp);
@@ -4069,6 +4297,9 @@ function aplicarTabla(t, docs) {
   else if (t === 'pedidos') { S.pedidos = docs.map(d => Object.assign({}, d, { items: Array.isArray(d.items) ? d.items : [] })); marcarPedidos(); }
   else if (t === 'articulos') { S.propios = {}; docs.forEach(d => { S.propios[d.id] = { desc: d.desc || '', tipo: d.tipo || '', ubic: d.ubic || '', stock: d.stock, precio: d.precio, fecha: d.fecha || '' }; }); }
   else if (t === 'sugerencias') S.sugerencias = docs.slice();
+  else if (t === 'portales') S.portales = docs.slice();
+  else if (t === 'pedidoscli') S.pedidosCli = docs.slice();
+  else if (t === 'sugcli') S.sugCli = docs.slice();
   else if (t === 'equivnx') { S.equivNx = {}; docs.forEach(d => { if (d.nexpro) S.equivNx[d.id] = d.nexpro; }); }
   else if (t === 'nombres') { S.nombres = {}; docs.forEach(d => { if (d.desc) S.nombres[d.id] = d; }); }
   else if (t === 'ajustes') { const a = { ...AJUSTES_BASE }; docs.forEach(d => { a[d.id] = d.id === 'validez' ? Number(d.valor) || 7 : d.valor; }); S.ajustes = a; }
@@ -4133,7 +4364,7 @@ function estadoSync(e) {
     + (planillaUrl ? ` · <a href="${esc(planillaUrl)}" target="_blank">planilla</a>` : '');
 }
 // ---- Protección: este dispositivo nunca se vacía por una respuesta rara del servidor ----
-const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias', nombres: 'nombres editados', equivnx: 'equivalencias NEXPRO' };
+const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias', nombres: 'nombres editados', equivnx: 'equivalencias NEXPRO', portales: 'listas de clientes', pedidoscli: 'pedidos de clientes', sugcli: 'sugerencias de clientes' };
 function cantidadLocal(t) {
   const n = o => Array.isArray(o) ? o.length : o ? Object.keys(o).length : 0;
   return { clientes: n(S.clientes), presupuestos: n(S.presupuestos), reemplazos: n(S.reemplazos), notas: n(S.notas), agenda: n(S.agenda), stock: n(S.stock), precios: n(S.precios), repos: n(S.reposicionado), nexpro: n(S.nexpro), sobre: n(S.sobre), articulos: n(S.propios), pedidos: n(S.pedidos) }[t] || 0;
@@ -4229,7 +4460,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-07 17:16';
+const VERSION_APP = '2026-12-08 23:44';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

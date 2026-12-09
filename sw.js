@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
   }
   // la app (index.html): primero la red, y si no hay señal la última copia
   e.respondWith(fetch(req, { cache: 'no-store' }).then(res => {
-    if (res.ok) { const c = res.clone(); caches.open(CACHE).then(k => k.put(req.mode === 'navigate' ? './' : req, c)); }
+    if (res.ok) { const c = res.clone(); const app = req.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname); caches.open(CACHE).then(k => k.put(app ? './' : req, c)); }
     return res;
   }).catch(() => caches.match(req).then(r => r || caches.match('./'))));
 });

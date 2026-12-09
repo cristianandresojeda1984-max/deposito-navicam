@@ -36,10 +36,10 @@ function dbBorrarTodo() {
 
 // ============ Estado ============
 const CLAVES = ['dolar', 'stock', 'precios', 'sobre', 'cajones', 'notas', 'ubicCambios', 'reposicionado', 'pedidoNegocio', 'promos',
-  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx'];
+  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx', 'portales', 'pedidosCli', 'sugCli'];
 const S = {
   dolar: 1520, stock: [], precios: {}, sobre: [], cajones: [], notas: {}, ubicCambios: {}, reposicionado: {}, pedidoNegocio: {}, promos: {},
-  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}
+  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}, portales: [], pedidosCli: [], sugCli: []
 };
 const MOTIVOS_BASE = ['Precio', 'Plazo de entrega', 'Sin stock', 'Lo compró en otro lado', 'Otro'];
 const CATEGORIAS = [
@@ -128,7 +128,7 @@ function ir(v, opciones) {
   document.getElementById('main').innerHTML = '';
   if (fn) fn(opciones || {});
   window.scrollTo(0, 0);
-  if (typeof pintarAvisoSug === 'function') pintarAvisoSug();
+  if (typeof pintarAvisoSug === 'function') pintarAvisoSug(); if (typeof pintarAvisoPedCli === 'function') pintarAvisoPedCli();
 }
 function pintar() {
   const fn = VISTAS[vista]; if (!fn) return;
@@ -136,7 +136,7 @@ function pintar() {
   fn({ repintar: true });
   document.querySelectorAll('#main .lista-scroll').forEach((e, i) => { if (sc[i]) e.scrollTop = sc[i]; });
   if (typeof pintarNumerito === 'function') pintarNumerito();
-  if (typeof pintarAvisoSug === 'function') pintarAvisoSug();
+  if (typeof pintarAvisoSug === 'function') pintarAvisoSug(); if (typeof pintarAvisoPedCli === 'function') pintarAvisoPedCli();
   pintarUsuario();
 }
 function menuMovil() { document.getElementById('side').classList.toggle('abierto'); }

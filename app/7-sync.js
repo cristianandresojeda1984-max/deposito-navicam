@@ -2,17 +2,26 @@
 // Todo lo compartido vive en la planilla "Navicam App Datos". Este dispositivo guarda una copia para abrir rápido y sin señal.
 const URL_API_PROD = 'https://script.google.com/macros/s/AKfycbwY3sVIFHj0Nbymj8P66lrOXABlW_Knh6xIFuY-mU539xOPD8VVk-NPNpR87scLpiTJBg/exec';
 const URL_API = (() => { try { const u = new URLSearchParams(location.search).get('api'); if (u && /^http:\/\/localhost(:\d+)?\//.test(u)) return u; } catch (e) {} return URL_API_PROD; })();
-const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias', 'nombres', 'equivnx'];
+const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias', 'nombres', 'equivnx', 'portales', 'pedidoscli', 'sugcli'];
 
+// Clave del equipo: se guarda en este equipo y va en cada pedido al servidor (en el cuerpo, nunca en la dirección)
+function claveEquipo() { try { return localStorage.getItem('navicam_clave') || ''; } catch (e) { return _claveMem; } }
+let _claveMem = '';
 function fetchConLimite(url, opciones, ms) {
+  if (url === URL_API && opciones && opciones.method === 'POST' && typeof opciones.body === 'string') {
+    try { const b = JSON.parse(opciones.body); if (!b.k && b.accion !== 'portal') { b.k = claveEquipo(); opciones = Object.assign({}, opciones, { body: JSON.stringify(b) }); } } catch (e) {}
+  }
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), ms || 15000);
   return fetch(url, Object.assign({}, opciones, { signal: ac.signal })).finally(() => clearTimeout(t));
 }
 async function apiGet(params, ms) {
-  const qs = Object.entries(params).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
-  const r = await fetchConLimite(URL_API + (URL_API.includes('?') ? '&' : '?') + qs + '&_ts=' + Date.now(), { cache: 'no-store' }, ms || 20000);
-  return r.json();
+  // las lecturas van por POST para que la clave viaje en el cuerpo
+  const p = {}; Object.entries(params).forEach(([k, v]) => { p[k] = String(v); });
+  const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'get', p }) }, ms || 20000);
+  const d = await r.json();
+  if (d && d.error === 'clave') { pedirClave(); throw new Error('Falta la clave del equipo'); }
+  return d;
 }
 const esperar = ms => new Promise(res => setTimeout(res, ms));
 function nombreDispositivo() { return /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Celular' : 'PC'; }
@@ -45,7 +54,7 @@ async function enviarOp(op, ms) {
   ]);
   terminado = true;
   let resp;
-  if (res.tipo === 'envio') { resp = res.resp; if (!resp.ok) throw new Error(resp.error || 'Error del servidor'); }
+  if (res.tipo === 'envio') { resp = res.resp; if (!resp.ok) { if (resp.error === 'clave') { pedirClave(); throw new Error('Falta la clave del equipo: el cambio NO se guardó'); } throw new Error(resp.error || 'Error del servidor'); } }
   else if (res.tipo === 'consulta') resp = { ok: true, resultado: res.v.entrada.resultado || null, entrada: res.v.entrada, sobre: res.v.sobre };
   else throw new Error('No hay conexión con Google. El cambio NO se guardó.');
   aplicarRespuesta(resp);
@@ -99,6 +108,9 @@ function aplicarTabla(t, docs) {
   else if (t === 'pedidos') { S.pedidos = docs.map(d => Object.assign({}, d, { items: Array.isArray(d.items) ? d.items : [] })); marcarPedidos(); }
   else if (t === 'articulos') { S.propios = {}; docs.forEach(d => { S.propios[d.id] = { desc: d.desc || '', tipo: d.tipo || '', ubic: d.ubic || '', stock: d.stock, precio: d.precio, fecha: d.fecha || '' }; }); }
   else if (t === 'sugerencias') S.sugerencias = docs.slice();
+  else if (t === 'portales') S.portales = docs.slice();
+  else if (t === 'pedidoscli') S.pedidosCli = docs.slice();
+  else if (t === 'sugcli') S.sugCli = docs.slice();
   else if (t === 'equivnx') { S.equivNx = {}; docs.forEach(d => { if (d.nexpro) S.equivNx[d.id] = d.nexpro; }); }
   else if (t === 'nombres') { S.nombres = {}; docs.forEach(d => { if (d.desc) S.nombres[d.id] = d; }); }
   else if (t === 'ajustes') { const a = { ...AJUSTES_BASE }; docs.forEach(d => { a[d.id] = d.id === 'validez' ? Number(d.valor) || 7 : d.valor; }); S.ajustes = a; }
@@ -163,7 +175,7 @@ function estadoSync(e) {
     + (planillaUrl ? ` · <a href="${esc(planillaUrl)}" target="_blank">planilla</a>` : '');
 }
 // ---- Protección: este dispositivo nunca se vacía por una respuesta rara del servidor ----
-const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias', nombres: 'nombres editados', equivnx: 'equivalencias NEXPRO' };
+const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias', nombres: 'nombres editados', equivnx: 'equivalencias NEXPRO', portales: 'listas de clientes', pedidoscli: 'pedidos de clientes', sugcli: 'sugerencias de clientes' };
 function cantidadLocal(t) {
   const n = o => Array.isArray(o) ? o.length : o ? Object.keys(o).length : 0;
   return { clientes: n(S.clientes), presupuestos: n(S.presupuestos), reemplazos: n(S.reemplazos), notas: n(S.notas), agenda: n(S.agenda), stock: n(S.stock), precios: n(S.precios), repos: n(S.reposicionado), nexpro: n(S.nexpro), sobre: n(S.sobre), articulos: n(S.propios), pedidos: n(S.pedidos) }[t] || 0;

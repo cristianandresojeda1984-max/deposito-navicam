@@ -8,3 +8,9 @@ h = h.replace('/*CSS*/', (s / 'app.css').read_text()).replace('/*JS*/', js).repl
 (r / 'index.html').write_text(h)
 (r / 'version.txt').write_text(v + '\n')
 print('index.html', len(h), v)
+
+# Lista de precios para clientes (link propio): cliente.html
+hc = (s / 'cliente' / 'cliente.html').read_text()
+hc = hc.replace('/*CSS*/', (s / 'app.css').read_text()).replace('/*JS*/', (s / 'cliente' / 'cliente.js').read_text())
+(r / 'cliente.html').write_text(hc)
+print('cliente.html', len(hc))

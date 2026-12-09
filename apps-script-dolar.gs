@@ -14,7 +14,8 @@ const HOJAS = {
   cajones: 'Cajones', registro: 'Registro', ultimo: '_ultimo_excel_stock',
   repos: 'Reposicionados', nexpro: 'NEXPRO',
   clientes: 'Clientes', presupuestos: 'Presupuestos', agenda: 'Agenda', notas: 'Anotaciones',
-  reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO'
+  reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO',
+  portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -37,6 +38,12 @@ const TABLAS = {
   // Sugerencias y correcciones que deja cualquiera que use la app
   // Descripciones editadas en la app: tienen prioridad sobre la del sistema y no se pisan al cargar el Excel
   // Equivalencias NEXPRO editables en la app (se cargaron una vez desde la hoja NEXPRO de la lista de precios)
+  // Listas de precios para clientes: cada cliente entra con su link (token) y ve solo lo suyo
+  portales: [['id', 'ID cliente'], ['nombre', 'Cliente'], ['token', 'Clave del link'], ['activo', 'Activo', 'b'], ['verStock', 'Ve cantidades', 'b'], ['sinD', '% sin código de descuento', 'n'], ['creado', 'Creado', 'n']],
+  pedidoscli: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['estado', 'Estado'], ['obs', 'Observaciones / OC'], ['items', 'Ítems', 'j'],
+    ['totalLista', 'Total lista sin IVA', 'n'], ['totalCliente', 'Total cliente sin IVA', 'n'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n']],
+  sugcli: [['id', 'ID'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['cod', 'Código'], ['sugerido', 'Sugiere'], ['comentario', 'Comentario'], ['estado', 'Estado'], ['creado', 'Creado', 'n']],
+  notascli: [['id', 'ID'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['texto', 'Nota'], ['fecha', 'Fecha']],
   equivnx: [['id', 'Código Iveco'], ['nexpro', 'Códigos NEXPRO'], ['fecha', 'Fecha']],
   nombres: [['id', 'Código'], ['desc', 'Descripción editada'], ['original', 'Descripción del sistema (al editar)'], ['fecha', 'Fecha']],
   sugerencias: [['id', 'ID'], ['fecha', 'Fecha'], ['nombre', 'Quién'], ['seccion', 'Sección'], ['texto', 'Sugerencia'], ['estado', 'Estado'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['imagenes', 'Capturas (IDs en Drive)', 'j']]
@@ -350,9 +357,9 @@ function guardarDocServidor(t, doc) {
   doc.id = String(doc.id || '').trim();
   if (!doc.id) throw new Error('documento sin ID');
   const h = hoja(t);
-  if ((t === 'presupuestos' || t === 'pedidos') && !doc.num) {
+  if ((t === 'presupuestos' || t === 'pedidos' || t === 'pedidoscli') && !doc.num) {
     // número correlativo, asignado acá para que no se repita entre dispositivos
-    const clave = t === 'presupuestos' ? 'ultimo_presupuesto' : 'ultimo_pedido';
+    const clave = t === 'presupuestos' ? 'ultimo_presupuesto' : t === 'pedidos' ? 'ultimo_pedido' : 'ultimo_pedidocli';
     const ultima = h.getLastRow();
     const nums = ultima >= 2 ? h.getRange(2, 2, ultima - 1, 1).getValues().map(r => Number(r[0]) || 0) : [];
     doc.num = Math.max(0, Number(props().getProperty(clave) || 0), ...nums) + 1;
@@ -388,7 +395,13 @@ function filaGrande(tipo, r) {
 
 // ---------- lecturas (GET) ----------
 function doGet(e) {
-  const accion = (e && e.parameter && e.parameter.accion) || 'dolar';
+  // Con clave del equipo activada, las lecturas van por POST (accion 'get') con la clave; por GET no se entrega nada
+  if (protegida()) return salida({ ok: false, error: 'clave', protegida: true });
+  return manejarGet((e && e.parameter) || {});
+}
+function manejarGet(p) {
+  const e = { parameter: p };
+  const accion = p.accion || 'dolar';
   if (accion === 'sobre' || accion === 'estado') {
     const d = leerDolar();
     return salida({ dolar: d.dolar, fecha: d.fecha, sobre: leerSobre(), ubicaciones: leerUbicaciones(),
@@ -431,10 +444,21 @@ function doGet(e) {
 
 // ---------- escrituras (POST) ----------
 function doPost(e) {
+  // Lecturas y portal de clientes: sin el candado de escritura
+  let pre = null;
+  try { pre = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return salida({ ok: false, error: 'pedido inválido' }); }
+  if (pre.accion === 'portal') { try { return salida(portal(pre)); } catch (err) { return salida({ ok: false, error: String(err) }); } }
+  if (pre.accion === 'estadoClave') return salida({ ok: true, protegida: protegida(), valida: !!usuarioDeClave(pre.k) });
+  if (pre.accion === 'get') {
+    if (!autorizado(pre)) return salida({ ok: false, error: 'clave', protegida: true });
+    return manejarGet(pre.p || {});
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const datos = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (!autorizado(datos)) return salida({ ok: false, error: 'clave', protegida: true });
+    if (datos.accion === 'claves') return salida(gestionarClaves(datos));
     if (datos.accion === 'sobre') return salida(aplicarOperacion(datos.op || {}));
     if (datos.accion === 'subirImagen') return salida(subirImagen(datos));
     if (datos.accion) return salida({ ok: false, error: 'acción desconocida: ' + datos.accion });
@@ -743,4 +767,147 @@ function leerImagen(id) {
     const b = f.getBlob();
     return { ok: true, mime: b.getContentType(), b64: Utilities.base64Encode(b.getBytes()) };
   } catch (e) { return { ok: false, error: 'No se encontró la captura' }; }
+}
+
+
+// ============ Clave del equipo ============
+// Mientras no haya ninguna clave cargada la app queda abierta (como antes). Con al menos una, todo pide clave
+// salvo los links de clientes (accion 'portal'), que solo ven lo suyo.
+function clavesGuardadas() { try { return JSON.parse(props().getProperty('claves_equipo') || '[]'); } catch (e) { return []; } }
+function protegida() { return clavesGuardadas().length > 0; }
+function hashClave(c) {
+  let sal = props().getProperty('sal_claves');
+  if (!sal) { sal = Utilities.getUuid(); props().setProperty('sal_claves', sal); }
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sal + '|' + String(c), Utilities.Charset.UTF_8));
+}
+function usuarioDeClave(k) {
+  if (!k) return null;
+  const h = hashClave(k); const c = clavesGuardadas().find(x => x.h === h);
+  return c ? c.n : null;
+}
+function autorizado(datos) { return !protegida() || !!usuarioDeClave(datos && datos.k); }
+function gestionarClaves(d) {
+  const l = clavesGuardadas();
+  if (d.sub === 'listar') return { ok: true, protegida: l.length > 0, nombres: l.map(x => x.n), yo: usuarioDeClave(d.k) };
+  if (d.sub === 'agregar') {
+    const nombre = String(d.nombre || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    const clave = String(d.clave || '');
+    if (nombre.length < 2) return { ok: false, error: 'Poné el nombre' };
+    if (clave.length < 6) return { ok: false, error: 'La clave tiene que tener al menos 6 caracteres' };
+    const h = hashClave(clave);
+    if (l.some(x => x.h === h && x.n !== nombre)) return { ok: false, error: 'Esa clave ya la usa otra persona: elegí otra' };
+    const nueva = l.filter(x => x.n !== nombre).concat([{ n: nombre, h: h, f: ahoraTexto() }]);
+    props().setProperty('claves_equipo', JSON.stringify(nueva));
+    return { ok: true, nombres: nueva.map(x => x.n) };
+  }
+  if (d.sub === 'quitar') {
+    const nueva = l.filter(x => x.n !== String(d.nombre || ''));
+    if (!nueva.length && !d.abrir) return { ok: false, error: 'Es la última clave: si la sacás, la app queda abierta para cualquiera' };
+    props().setProperty('claves_equipo', JSON.stringify(nueva));
+    return { ok: true, nombres: nueva.map(x => x.n) };
+  }
+  return { ok: false, error: 'acción de claves desconocida' };
+}
+
+// ============ Portal de clientes (lista de precios con link propio) ============
+function portal(d) {
+  const t = String(d.t || '').trim();
+  if (t.length < 16) return { ok: false, error: 'Link inválido' };
+  const po = leerDocs('portales').find(x => x.token === t);
+  if (!po || !po.activo) return { ok: false, error: 'Este link no está activo. Pedile uno nuevo a Navicam.' };
+  const cli = leerDocs('clientes').find(c => c.id === po.id) || { nombre: po.nombre };
+  const escala = {};
+  ['5', '6', '7', '8', '9'].forEach(k => { const v = parseFloat(String(cli['d' + k] === null || cli['d' + k] === undefined ? '' : cli['d' + k]).replace(',', '.')); if (!isNaN(v)) escala[k] = v; });   // "25/27" → 25
+  const sinD = po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : Number(po.sinD);
+  const ctx = { po: po, cli: cli, escala: escala, sinD: sinD, nombre: cli.nombre || po.nombre };
+  const sub = d.sub;
+  if (sub === 'info') {
+    return { ok: true, cliente: ctx.nombre, verStock: !!po.verStock, escala: escala, sinD: sinD, dolar: leerDolar().dolar,
+      metas: { precios: leerMeta('precios'), stock: leerMeta('stock'), nexpro: leerMeta('nexpro') } };
+  }
+  if (sub === 'pagina') {
+    // precios y NEXPRO tal cual (son precios de lista); stock sin ubicaciones y, si no ve cantidades, solo hay / no hay
+    const tipo = ['precios', 'nexpro', 'stock'].indexOf(d.tipo) !== -1 ? d.tipo : 'precios';
+    const desde = Math.max(0, parseInt(d.desde) || 0), cuantos = Math.min(5000, Math.max(1, parseInt(d.cuantos) || 1000));
+    const h = hoja(tipo); const total = Math.max(0, h.getLastRow() - 1);
+    let filas = [];
+    if (desde < total) {
+      const n = Math.min(cuantos, total - desde);
+      filas = h.getRange(2 + desde, 1, n, ENC[tipo].length).getValues().filter(r => r.some(c => c !== '' && c !== null)).map(r => filaGrande(tipo, r));
+      if (tipo === 'stock') filas = filas.map(r => { const st = parseFloat(r[2]) || 0; return [r[0], r[1], po.verStock ? st : null, r[4], st > 0 ? 1 : 0]; });
+    }
+    return { ok: true, meta: leerMeta(tipo), total: total, desde: desde, filas: filas };
+  }
+  if (sub === 'extras') {
+    const m = {}; const mapa = (tabla, campo) => { const o = {}; leerDocs(tabla).forEach(x => { if (x[campo]) o[x.id] = x[campo]; }); return o; };
+    return { ok: true, reemplazos: mapa('reemplazos', 'nuevo'), equivnx: mapa('equivnx', 'nexpro'), nombres: mapa('nombres', 'desc'),
+      notas: mapa('notas', 'texto'), propios: leerDocs('articulos').map(a => [a.id, a.desc || '', Number(a.precio) || 0]),
+      misNotas: (function () { const o = {}; leerDocs('notascli').filter(x => x.clienteId === po.id).forEach(x => { if (x.texto) o[x.cod] = x.texto; }); return o; })(),
+      misPedidos: leerDocs('pedidoscli').filter(x => x.clienteId === po.id).sort((a, b) => (b.creado || 0) - (a.creado || 0)).slice(0, 50)
+        .map(x => ({ num: x.num, fecha: x.fecha, estado: x.estado, obs: x.obs, items: x.items, totalLista: x.totalLista, totalCliente: x.totalCliente, respuesta: x.respuesta })) };
+  }
+  if (sub === 'dispo') {
+    const st = {}; leerTabla('stock').forEach(r => { st[cod(r[0])] = parseFloat(r[3]) || 0; });
+    return { ok: true, items: (d.items || []).slice(0, 200).map(x => { const c = cod(x.cod); const q = Number(x.cant) || 1; return { cod: c, ok: (st[c] || 0) >= q, stock: po.verStock ? (st[c] || 0) : null }; }) };
+  }
+  // escrituras
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    if (sub === 'pedido') {
+      const items = (d.items || []).filter(x => x && x.cod && Number(x.cant) > 0).slice(0, 300);
+      if (!items.length) return { ok: false, error: 'El carrito está vacío' };
+      const dolar = leerDolar().dolar; const datos = datosPrecioCliente(items.map(x => cod(x.cod)));
+      let tl = 0, tc = 0;
+      const out = items.map(x => {
+        const c = cod(x.cod), q = Number(x.cant); const a = precioClienteServidor(c, datos, ctx, dolar);
+        tl += a.lista * q; tc += a.cliente * q;
+        return { cod: c, desc: a.desc, cant: q, D: a.D, pct: a.pct, lista: Math.round(a.lista * 100) / 100, cliente: Math.round(a.cliente * 100) / 100 };
+      });
+      const doc = { id: 'pc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), fecha: ahoraTexto(), clienteId: po.id, clienteNombre: ctx.nombre,
+        estado: 'nuevo', obs: String(d.obs || '').slice(0, 500), items: out, totalLista: Math.round(tl * 100) / 100, totalCliente: Math.round(tc * 100) / 100, respuesta: '', creado: Date.now() };
+      guardarDocServidor('pedidoscli', doc); subirVersion('t_pedidoscli', {});
+      return { ok: true, num: doc.num, total: doc.totalCliente };
+    }
+    if (sub === 'nota') {
+      const c = cod(d.cod); if (!c) return { ok: false, error: 'Falta el código' };
+      const id = po.id + '|' + c; const texto = String(d.texto || '').slice(0, 1000).trim();
+      if (!texto) borrarDocServidor('notascli', id); else guardarDocServidor('notascli', { id: id, clienteId: po.id, cod: c, texto: texto, fecha: ahoraTexto() });
+      subirVersion('t_notascli', {});
+      return { ok: true };
+    }
+    if (sub === 'sugerir') {
+      const c = cod(d.cod), sg = cod(d.sugerido); if (!c || !sg) return { ok: false, error: 'Falta el código' };
+      guardarDocServidor('sugcli', { id: 'sc' + Date.now().toString(36), fecha: ahoraTexto(), clienteId: po.id, clienteNombre: ctx.nombre, cod: c, sugerido: sg,
+        comentario: String(d.comentario || '').slice(0, 300), estado: 'nueva', creado: Date.now() });
+      subirVersion('t_sugcli', {});
+      return { ok: true };
+    }
+  } finally { lock.releaseLock(); }
+  return { ok: false, error: 'acción desconocida' };
+}
+// Busca en las hojas solo los códigos pedidos (para calcular el precio del lado del servidor)
+function datosPrecioCliente(codigos) {
+  const set = {}; codigos.forEach(c => { set[c] = true; });
+  const precios = {}, nexpro = {}, stock = {}, propios = {}, nombres = {};
+  leerTabla('precios').forEach(r => { const c = cod(r[0]); if (set[c]) precios[c] = r; });
+  leerTabla('nexpro').forEach(r => { const c = cod(r[1]); if (set[c] && !nexpro[c]) nexpro[c] = r; });
+  leerTabla('stock').forEach(r => { const c = cod(r[0]); if (set[c]) stock[c] = r; });
+  leerDocs('articulos').forEach(a => { if (set[a.id]) propios[a.id] = a; });
+  leerDocs('nombres').forEach(a => { if (set[a.id] && a.desc) nombres[a.id] = a.desc; });
+  return { precios: precios, nexpro: nexpro, stock: stock, propios: propios, nombres: nombres };
+}
+// Mismo criterio que la app: lista Iveco / NEXPRO; alternativos (terminan en A) y lo que no está en la lista, precio del sistema
+function precioClienteServidor(c, dt, ctx, dolar) {
+  const alt = /\dA$/.test(c);
+  const p = dt.precios[c], nx = dt.nexpro[c], st = dt.stock[c], pr = dt.propios[c];
+  const usdLista = alt ? 0 : (p && Number(p[1])) || (nx && Number(nx[3])) || 0;
+  const usdSist = !usdLista && st && Number(st[4]) > 0 ? Number(st[4]) : 0;
+  let D = '';
+  if (usdLista && p) D = String(p[2] || '').trim(); else if (usdLista && nx) D = String(nx[4] || '').trim();
+  if (D === '-') D = '';
+  const desc = dt.nombres[c] || (st && String(st[1] || '').trim()) || (p && String(p[3] || '').trim()) || (nx && String(nx[2] || '').trim()) || (pr && pr.desc) || '';
+  let lista = (usdLista || usdSist) * dolar;
+  if (!lista && pr && Number(pr.precio)) lista = Number(pr.precio);
+  const pct = D ? (ctx.escala[D] !== undefined ? ctx.escala[D] : 0) : ctx.sinD;
+  return { desc: desc, D: D, pct: pct, lista: lista, cliente: lista * (1 - pct / 100) };
 }

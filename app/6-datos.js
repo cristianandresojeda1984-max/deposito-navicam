@@ -2,7 +2,8 @@
 VISTAS.datos = function () {
   const a = S.ajustes;
   main(`<div class="cab"><div><h1>Datos y ajustes</h1><p>Importar los Excel de siempre, exportar, respaldos y datos de la empresa para el presupuesto.</p></div></div>
-  <div class="grid g2">
+  ${panelClaves()}
+  <div class="grid g2" style="margin-top:14px">
     <div class="panel"><h3>Importar</h3>
       ${filaImport('Stock del depósito (Excel “Inventario a una fecha” del sistema)', 'stock', 'impStock')}
       ${filaImport('Lista de precios Iveco', 'precios', 'impPrecios')}

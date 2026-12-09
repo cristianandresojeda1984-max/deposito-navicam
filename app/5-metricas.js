@@ -177,6 +177,8 @@ function fichaCliente(c) {
     <div class="fila" style="justify-content:space-between"><b>Presupuestos</b><span class="muted">${ps.length} · vendido ${plata0(vend)}</span></div>
     ${ps.length ? ps.slice(0, 8).map(p => `<div class="fila" style="justify-content:space-between;padding:5px 0;cursor:pointer" onclick="ir('presupuestos',{sel:'${p.id}'})"><span class="num">${numPresu(p)} · ${fechaAR(p.fecha)}</span><span class="num">${masIva(montoPresu(p))}</span>${chipEstado(p)}</div>`).join('') : '<div class="muted">Todavía no tiene presupuestos.</div>'}
     <div class="sep"></div>
+    ${bloquePortalCliente(c)}
+    <div class="sep"></div>
     <div class="fila"><button class="btn pri" onclick="nuevoPresupuesto('${c.id}')">Cotizar para este cliente</button><button class="btn" onclick="formCliente('${c.id}')">Editar ficha y descuentos</button>
       <button class="btn rojo" onclick="eliminarCliente('${c.id}')">Eliminar</button></div></div>`;
 }

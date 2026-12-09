@@ -241,3 +241,5 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
 .usuario:hover{border-color:var(--amber)}.usuario.falta{color:var(--amber);border-style:dashed}
 
 .lp-lapiz{background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);cursor:pointer;font-size:12px;padding:0 6px;margin-left:4px;vertical-align:middle}.lp-lapiz:hover{color:var(--amber);border-color:var(--amber)}
+
+.ok-txt{color:var(--green)}.rojo-txt{color:var(--red)}
