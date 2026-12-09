@@ -79,7 +79,7 @@ function tarjetaPedCli(p) {
   const filas = (p.items || []).map(l => {
     const a = infoArticulo(l.cod); const st = numStock(a.stock);
     const caj = (a.sobreDet || []).filter(x => x.cant > 0).map(x => x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Caj. ') + ': ' + x.cant).join(', ');
-    return `<tr><td class="num" style="color:var(--amber)">${esc(l.cod)}</td><td>${esc(l.desc || a.desc || '')}</td><td class="der num"><b>${fmt(l.cant, 0)}</b></td>
+    return `<tr><td class="num" style="color:var(--amber)">${esc(l.cod)}</td><td>${l.desc || a.desc ? esc(l.desc || a.desc) : '<span class="tag t-red">No encontrado</span> <span class="muted" style="font-size:12px">(lo cargó el cliente así)</span>'}</td><td class="der num"><b>${fmt(l.cant, 0)}</b></td>
       <td class="der num">${plata(l.lista)}</td><td class="der">${l.D ? 'D' + esc(l.D) + ' · ' : ''}${fmt(l.pct, 0)} %</td><td class="der num">${plata(l.cliente)}</td><td class="der num">${plata(l.cliente * l.cant)}</td>
       <td class="num">${esc(a.ubic && a.ubic !== '-' ? a.ubic : '—')}${caj ? `<div class="muted" style="font-size:11px">${esc(caj)}</div>` : ''}</td><td class="der num ${st !== null && st < l.cant ? 'rojo-txt' : ''}">${st === null ? '—' : fmt(st, 0)}</td></tr>`;
   }).join('');

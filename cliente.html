@@ -292,7 +292,7 @@ const enVentana = () => window.matchMedia('(display-mode: standalone)').matches 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 const IVA = 1.21;
 const C = { info: null, P: new Map(), NX: new Map(), ST: new Map(), PR: new Map(), ex: null, todos: [] };
-const V = { q: '', sel: 0, res: [], ficha: null, tab: 'lista', sug: false, enviando: false, dispo: {} };
+const V = { q: '', sel: 0, res: [], ficha: null, tab: 'lista', sug: false, enviando: false, dispo: {}, mas: null };
 
 // ---- utilidades
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -506,12 +506,12 @@ function pintarCarrito() {
     return `<div class="lp-item" style="align-items:flex-start"><div style="min-width:0;flex:1"><a href="#" class="lp-link" onclick="verFicha('${esc(x.cod)}');return false">${esc(x.cod)}</a>
         <div class="muted" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.desc)}</div>
         <div style="font-size:12px">Lista ${a.lista ? plata(a.lista) : '—'} · <b class="ok-txt">Tu precio ${a.lista ? plata(a.cliente) : 'a cotizar'}</b></div>
-        <div style="font-size:12px">${txtDispo(a, x.cant)}</div></div>
+        <div style="font-size:12px">${a.existe ? txtDispo(a, x.cant) : '<span class="rojo-txt">No encontrado — va en el pedido y lo revisamos</span>'}</div></div>
       <div style="text-align:right"><span class="lp-cant"><button type="button" onclick="cantCarrito(${i},${x.cant - 1})">−</button><input class="in" type="number" min="1" value="${x.cant}" onchange="cantCarrito(${i},this.value)"><button type="button" onclick="cantCarrito(${i},${x.cant + 1})">+</button></span>
         <div class="num" style="font-size:13px;margin-top:4px">${a.lista ? plata(a.cliente * x.cant) : '—'}</div><button class="btn chico" style="margin-top:4px" title="Sacar" onclick="sacarCarrito(${i})">✕</button></div></div>`;
   }).join('');
-  el.innerHTML = `<div class="panel" style="position:sticky;top:10px"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🛒 Mi carrito</b><span class="muted">${c.length} artículo${c.length === 1 ? '' : 's'}</span></div>
-    <div style="max-height:50vh;overflow:auto;margin:8px 0">${filas || '<div class="muted" style="padding:10px 0">Vacío. En la ficha, poné la cantidad y “＋ Carrito”.</div>'}</div>
+  el.innerHTML = `<div class="panel" style="position:sticky;top:10px"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🛒 Mi carrito</b><span class="fila" style="gap:6px"><span class="muted">${c.length} artículo${c.length === 1 ? '' : 's'}</span><button class="btn chico" onclick="abrirMasiva()" title="Pegar código y cantidad desde Excel">📋 Carga masiva</button></span></div>
+    <div style="max-height:50vh;overflow:auto;margin:8px 0">${filas || '<div class="muted" style="padding:10px 0">Vacío. En la ficha, poné la cantidad y “＋ Carrito”, o usá “📋 Carga masiva” para pegar una lista.</div>'}</div>
     ${c.length ? `<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px">
       <div class="fila" style="justify-content:space-between"><span class="muted">Precio de lista</span><span class="num">${plata(tl)} + IVA</span></div>
       <div class="fila" style="justify-content:space-between"><b>Tu precio</b><b class="num ok-txt">${plata(tc)} + IVA</b></div>
@@ -520,6 +520,68 @@ function pintarCarrito() {
       <button class="btn pri" style="width:100%;margin-top:8px" ${V.enviando ? 'disabled' : ''} onclick="enviarPedido()">${V.enviando ? 'Enviando…' : '📨 Enviar pedido'}</button>
       <div class="muted" style="font-size:11px;margin-top:4px">Precios en pesos al dólar de hoy. Te confirmamos disponibilidad y precio final.</div>` : ''}</div>`;
 }
+// ---- carga masiva: pegar dos columnas (código · cantidad) copiadas del Excel
+function abrirMasiva() { V.mas = { txt: '', filas: null }; pintarMasiva(); setTimeout(() => { const t = document.getElementById('masTxt'); if (t) t.focus(); }, 30); }
+function cerrarMasiva() { V.mas = null; const e = document.getElementById('masiva'); if (e) e.remove(); }
+function leerMasiva(txt) {
+  const m = new Map(), orden = [];
+  String(txt || '').split(/\r?\n/).forEach(l => {
+    if (!l.trim()) return;
+    let p = l.split(/\t|;/).map(x => x.trim()).filter(x => x !== '');
+    if (p.length < 2) p = l.trim().split(/\s+/);
+    let cant = 1, codTxt = p[0];
+    if (p.length >= 2) { const n = parseFloat(String(p[p.length - 1]).replace(',', '.')); if (isFinite(n)) { cant = n; codTxt = p.slice(0, -1).join(''); } else codTxt = p.join(''); }
+    const cod = limpiarCodigo(codTxt);
+    if (cod.length < 2) return;
+    if (/^(COD|CÓD|CODIGO|CÓDIGO|ARTICULO|ARTÍCULO)/.test(cod) && !art(cod).existe) return;   // encabezado
+    cant = Math.round(cant); if (cant < 1) return;
+    if (m.has(cod)) m.get(cod).cant += cant; else { const f = { cod, cant }; m.set(cod, f); orden.push(f); }
+  });
+  return orden;
+}
+function previaMasiva() {
+  const t = document.getElementById('masTxt'); V.mas.txt = t ? t.value : V.mas.txt;
+  V.mas.filas = leerMasiva(V.mas.txt);
+  if (!V.mas.filas.length) { aviso('No encontré códigos para cargar', 'err'); return; }
+  pintarMasiva();
+}
+function corregirMasiva(i, v) { const f = V.mas.filas[i]; const c = limpiarCodigo(v); if (!f || c.length < 2) return; f.cod = c; pintarMasiva(); }
+function cantMasiva(i, v) { const f = V.mas.filas[i]; if (f) { f.cant = Math.max(1, parseInt(v) || 1); pintarMasiva(); } }
+function sacarMasiva(i) { V.mas.filas.splice(i, 1); if (!V.mas.filas.length) V.mas.filas = null; pintarMasiva(); }
+function confirmarMasiva() {
+  const fs = V.mas.filas || []; if (!fs.length) return;
+  const c = carrito();
+  fs.forEach(f => { const ya = c.find(x => x.cod === f.cod); if (ya) ya.cant += f.cant; else c.push({ cod: f.cod, cant: f.cant }); });
+  grabarCarrito(c); const nf = fs.filter(f => !art(f.cod).existe).length;
+  cerrarMasiva(); pintarCarrito(); revisarDispo();
+  aviso(`${fs.length} renglones al carrito` + (nf ? ` · ${nf} no encontrado${nf === 1 ? '' : 's'} (van igual, los revisamos)` : ''), 'ok');
+}
+function pintarMasiva() {
+  let el = document.getElementById('masiva');
+  if (!V.mas) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'masiva'; el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto'; el.onmousedown = e => { if (e.target === el) cerrarMasiva(); }; document.body.appendChild(el); }
+  const fs = V.mas.filas;
+  let cuerpo;
+  if (!fs) cuerpo = `<div class="muted" style="font-size:13px;margin:6px 0">Copiá en tu Excel las dos columnas <b>código</b> y <b>cantidad</b> y pegalas acá (Ctrl+V). También podés escribir una por renglón, por ejemplo <span class="num">5801403243 2</span>.</div>
+      <textarea class="in" id="masTxt" rows="12" style="font-family:monospace" placeholder="5801403243&#9;2&#10;504210136&#9;4">${esc(V.mas.txt)}</textarea>
+      <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn" onclick="cerrarMasiva()">Cancelar</button><button class="btn pri" onclick="previaMasiva()">Revisar ›</button></div>`;
+  else {
+    let tc = 0, ok = 0, nf = 0;
+    const filas = fs.map((f, i) => { const a = art(f.cod); if (a.existe) { ok++; tc += a.cliente * f.cant; } else nf++;
+      return `<tr${a.existe ? '' : ' style="background:rgba(239,68,68,.10)"'}><td>${a.existe ? '✅' : '❌'}</td>
+        <td class="num">${a.existe ? esc(f.cod) : `<input class="in" style="width:130px;padding:3px 6px" value="${esc(f.cod)}" title="Corregí el código y apretá Enter" onkeydown="if(event.key==='Enter')corregirMasiva(${i},this.value)" onchange="corregirMasiva(${i},this.value)">`}</td>
+        <td>${a.existe ? esc(a.desc) : '<span class="rojo-txt">No encontrado</span> <span class="muted" style="font-size:12px">— si lo dejás, va igual en el pedido y lo revisamos</span>'}</td>
+        <td class="der"><input class="in" type="number" min="1" style="width:64px;padding:3px 6px;text-align:right" value="${f.cant}" onchange="cantMasiva(${i},this.value)"></td>
+        <td class="der num">${a.existe && a.lista ? plata(a.cliente) : '—'}</td><td style="font-size:12px">${a.existe ? txtDispo(a, f.cant) : ''}</td>
+        <td><button class="btn chico" title="Sacar" onclick="sacarMasiva(${i})">✕</button></td></tr>`; }).join('');
+    cuerpo = `<div class="fila" style="gap:10px;margin:6px 0;font-size:13px"><span class="ok-txt">✅ ${ok} encontrados</span>${nf ? `<span class="rojo-txt">❌ ${nf} no encontrados</span>` : ''}<span class="muted">Códigos repetidos: se suman.</span></div>
+      <div class="tabla-scroll" style="max-height:55vh;overflow:auto"><table class="t"><tr><th></th><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Tu precio c/u</th><th>Stock</th><th></th></tr>${filas}</table></div>
+      <div class="fila" style="justify-content:space-between;gap:6px;margin-top:8px;flex-wrap:wrap"><span><b>Total encontrados:</b> <b class="num ok-txt">${plata(tc)} + IVA</b></span>
+        <span class="fila" style="gap:6px"><button class="btn" onclick="V.mas.filas=null;pintarMasiva()">‹ Volver a pegar</button><button class="btn pri" onclick="confirmarMasiva()">🛒 Agregar ${fs.length} al carrito</button></span></div>`;
+  }
+  el.innerHTML = `<div class="panel" style="width:min(920px,100%)"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">📋 Carga masiva</b><button class="btn chico" onclick="cerrarMasiva()">✕</button></div>${cuerpo}</div>`;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.mas) cerrarMasiva(); });
 async function enviarPedido() {
   const items = carrito(); if (!items.length) return;
   if (!confirm(`¿Enviar el pedido de ${items.length} artículos a Navicam?`)) return;
@@ -539,7 +601,7 @@ async function pintarPedidos() {
     (ps.length ? ps.map(p => { const e = EST[p.estado] || EST.nuevo; return `<div class="panel" style="margin-bottom:8px">
       <div class="fila" style="justify-content:space-between"><b>Pedido ${String(p.num || '').padStart(4, '0')} · ${esc(p.fecha)}</b><span class="tag ${e[1]}">${e[0]}</span></div>
       ${p.obs ? `<div class="muted" style="font-size:12px">Obs.: ${esc(p.obs)}</div>` : ''}
-      <div class="tabla-scroll" style="margin-top:6px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista</th><th class="der">Tu precio</th></tr>${(p.items || []).map(l => `<tr><td class="num">${esc(l.cod)}</td><td>${esc(l.desc)}</td><td class="der">${fmt(l.cant, 0)}</td><td class="der num">${plata(l.lista)}</td><td class="der num">${plata(l.cliente)}</td></tr>`).join('')}</table></div>
+      <div class="tabla-scroll" style="margin-top:6px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista</th><th class="der">Tu precio</th></tr>${(p.items || []).map(l => `<tr><td class="num">${esc(l.cod)}</td><td>${l.desc || l.lista ? esc(l.desc) : '<span class="rojo-txt">No encontrado</span>'}</td><td class="der">${fmt(l.cant, 0)}</td><td class="der num">${plata(l.lista)}</td><td class="der num">${plata(l.cliente)}</td></tr>`).join('')}</table></div>
       <div class="fila" style="justify-content:flex-end;margin-top:6px;font-size:13px"><span class="muted">Lista ${plata(p.totalLista)} ·</span> <b>Tu precio ${plata(p.totalCliente)} + IVA</b></div>
       ${p.respuesta ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--green);background:var(--panel2);font-size:13px"><b>Navicam:</b> ${esc(p.respuesta)}</div>` : ''}</div>`; }).join('') : '<div class="vacio">Todavía no enviaste pedidos.</div>');
 }
