@@ -3,7 +3,23 @@
 // Ve solo lo suyo: precios de lista y con su descuento, stock (o disponible / no), reemplazos, NEXPRO, notas.
 // Todo pasa por el servidor con la clave del link; el precio final del pedido lo vuelve a calcular el servidor.
 const API = 'https://script.google.com/macros/s/AKfycbwY3sVIFHj0Nbymj8P66lrOXABlW_Knh6xIFuY-mU539xOPD8VVk-NPNpR87scLpiTJBg/exec';
-const TOKEN = decodeURIComponent((location.hash || '').replace(/^#/, '')).trim();
+// El link trae la clave después del #; queda guardada en este equipo para que el acceso directo (sin #) también entre
+const TOKEN = (() => {
+  let t = decodeURIComponent((location.hash || '').replace(/^#/, '')).trim();
+  try { if (t.length >= 16) localStorage.setItem('navicam_cliente_link', t); else t = localStorage.getItem('navicam_cliente_link') || ''; } catch (e) {}
+  if (location.hash) try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  return t;
+})();
+// Instalar como app (ventana propia sin barra de direcciones + acceso directo en la PC)
+let _instalar = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _instalar = e; const b = document.getElementById('btnInstalar'); if (b) b.style.display = ''; });
+window.addEventListener('appinstalled', () => { _instalar = null; const b = document.getElementById('btnInstalar'); if (b) b.style.display = 'none'; aviso('Listo: quedó el acceso directo “Navicam precios”', 'ok'); });
+async function instalar() {
+  if (_instalar) { _instalar.prompt(); await _instalar.userChoice; _instalar = null; pintar(); return; }
+  alert('Para crear el acceso directo: en Chrome, menú ⋮ → “Transmitir, guardar y compartir” → “Instalar página como app” (o “Crear acceso directo…” y tildar “Abrir como ventana”).');
+}
+const enVentana = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 const IVA = 1.21;
 const C = { info: null, P: new Map(), NX: new Map(), ST: new Map(), PR: new Map(), ex: null, todos: [] };
 const V = { q: '', sel: 0, res: [], ficha: null, tab: 'lista', sug: false, enviando: false, dispo: {} };
@@ -137,7 +153,7 @@ function pintar() {
   const n = carrito().length;
   document.getElementById('app').innerHTML = `
     <div class="lp-cab"><div><b style="font-size:17px">Lista de precios</b> <span class="muted">· Navicam</span><div class="muted" style="font-size:12px">${esc(C.info.cliente)}</div></div>
-      <div class="fila" style="gap:6px;flex-wrap:nowrap"><button class="btn chico ${V.tab === 'pedidos' ? 'pri' : ''}" onclick="V.tab=V.tab==='pedidos'?'lista':'pedidos';pintar()">Mis pedidos</button>
+      <div class="fila" style="gap:6px;flex-wrap:nowrap">${enVentana() ? '' : `<button class="btn chico" id="btnInstalar" onclick="instalar()" title="Crear acceso directo en la PC">⬇ Instalar</button>`}<button class="btn chico ${V.tab === 'pedidos' ? 'pri' : ''}" onclick="V.tab=V.tab==='pedidos'?'lista':'pedidos';pintar()">Mis pedidos</button>
         <span class="muted" style="font-size:12px">Dólar <b>$ ${fmt(C.info.dolar, 0)}</b></span></div></div>
     ${V.tab === 'pedidos' ? `<div id="pedidos"></div>` : `<div class="lp-cuerpo"><div>
       <input class="in" id="q" autocomplete="off" placeholder="Código o descripción…" oninput="V.q=this.value;V.sel=0;pintarRes()" onkeydown="tecla(event)">

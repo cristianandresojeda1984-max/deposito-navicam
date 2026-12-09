@@ -1,0 +1,17 @@
+{
+  "id": "cliente.html",
+  "name": "Lista de precios · Navicam",
+  "short_name": "Navicam precios",
+  "description": "Lista de precios y pedidos para clientes de Navicam",
+  "start_url": "cliente.html",
+  "scope": "cliente.html",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "icons/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icono-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
