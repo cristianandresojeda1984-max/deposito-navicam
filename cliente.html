@@ -479,7 +479,7 @@ function pintar() {
   const n = carrito().length;
   document.getElementById('app').innerHTML = `
     <div class="lp-cab"><div><b style="font-size:17px">Lista de precios</b> <span class="muted">· Navicam</span><div class="muted" style="font-size:12px">${esc(C.info.cliente)}</div></div>
-      <div class="fila" style="gap:6px;flex-wrap:nowrap">${enVentana() ? '' : `<button class="btn chico" id="btnInstalar" onclick="instalar()" title="Crear acceso directo en la PC">⬇ Instalar</button>`}<button class="btn chico ${V.tab === 'pedidos' ? 'pri' : ''}" onclick="V.tab=V.tab==='pedidos'?'lista':'pedidos';pintar()">Mis pedidos</button>
+      <div class="fila" style="gap:6px;flex-wrap:nowrap">${C.info && C.info.verIveco ? '<button class="btn chico" onclick="abrirIvMas()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Stock Iveco</button>' : ''}${enVentana() ? '' : `<button class="btn chico" id="btnInstalar" onclick="instalar()" title="Crear acceso directo en la PC">⬇ Instalar</button>`}<button class="btn chico ${V.tab === 'pedidos' ? 'pri' : ''}" onclick="V.tab=V.tab==='pedidos'?'lista':'pedidos';pintar()">Mis pedidos</button>
         <span class="muted" style="font-size:12px">Dólar <b>$ ${fmt(C.info.dolar, 0)}</b></span></div></div>
     ${V.tab === 'pedidos' ? `<div id="pedidos"></div>` : `<div class="lp-cuerpo"><div>
       <div class="lp-buscar"><input class="in" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Código o descripción…" oninput="V.q=this.value;V.sel=0;pintarRes()" onkeydown="tecla(event)"></div>
@@ -546,6 +546,7 @@ function pintarFicha() {
         ${r('Tu descuento', fmt(a.pct, 0) + ' %' + (a.D ? ` <span class="lp-chico">(código ${esc(a.D)})</span>` : ''))}</div>
       <div class="lp-caja">${r('Tu precio', a.lista ? plata(a.cliente) : '—', 'lp-gr ok-txt')}${r('Tu precio c/IVA', a.lista ? plata(a.cliente * IVA) : '—', 'lp-gr')}
         ${r('Stock', C.info.verStock ? fmt(a.cant || 0, 0) : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'))}</div></div>` : '<div class="lp-caja">Este código no está en nuestra lista. Podés pedirlo igual y te lo cotizamos.</div>'}
+    ${C.info.verIveco ? `<div class="lp-caja" id="ivCaja">${ivCaja(c)}</div>` : ''}
     ${ree.length || nxs.length || nxDe.length ? `<div class="lp-caja">
       ${ree.length ? r('Reemplazo', ree.map(f => `${link(f.cod)} <span class="lp-chico">${esc(art(f.cod).desc)}</span>`).join('<br>')) : ''}
       ${nxs.length ? r('NEXPRO', nxs.map(x => `${link(x)} <span class="lp-chico">${esc(art(x).desc)} · ${plata(art(x).cliente)}</span>`).join('<br>')) : ''}
@@ -662,6 +663,57 @@ function pintarMasiva() {
   el.innerHTML = `<div class="panel" style="width:min(920px,100%)"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">📋 Carga masiva</b><button class="btn chico" onclick="cerrarMasiva()">✕</button></div>${cuerpo}</div>`;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.mas) cerrarMasiva(); });
+// ---- stock en Iveco (solo clientes habilitados; ven la cantidad, sin precios)
+const IV = { res: {}, activo: null, mas: null, sig: new Set() };
+async function ivPedir(cods) { const d = await api('iveco', { cods }, 25000); IV.activo = !!d.activo; (d.items || []).forEach(x => { IV.res[x.cod] = x; }); return d; }
+async function ivSeguir(cods, pint) {
+  const k = cods.join(','); if (IV.sig.has(k)) return; IV.sig.add(k);
+  try { const fin = Date.now() + 180000;
+    while (Date.now() < fin) { let d; try { d = await ivPedir(cods); } catch (e) { aviso('Stock Iveco: ' + e.message, 'err'); break; }
+      pint(); if (!d.items.some(x => x.estado === 'pendiente') || !d.activo) break; await new Promise(r => setTimeout(r, 3000)); }
+  } finally { IV.sig.delete(k); pint(); }
+}
+function ivTxt(x) {
+  if (!x) return '<span class="muted">—</span>';
+  if (x.estado === 'pendiente') return IV.activo === false ? '<span class="muted">La consulta a Iveco no está disponible en este momento. Probá más tarde.</span>' : '<span class="muted">⏳ Consultando en Iveco…</span>';
+  if (x.estado === 'error') return `<span class="rojo-txt">${esc(/no existe/i.test(x.obs || '') ? 'No existe en Iveco' : 'No se pudo consultar')}</span>`;
+  return `<b class="${x.stock > 0 ? 'ok-txt' : 'rojo-txt'}">${x.stock > 0 ? fmt(x.stock, 0) + ' unid.' : 'Sin stock en Iveco'}</b>`;
+}
+function ivCaja(c) {
+  const x = IV.res[c];
+  return `<div class="lp-r"><span class="lp-k">Stock Iveco</span><span class="lp-s">:</span><span class="lp-v">${x ? ivTxt(x) : ''} ${x && x.estado === 'pendiente' ? '' : `<button class="btn chico" onclick="ivFicha('${esc(c)}')">🔎 Consultar</button>`}</span></div>`;
+}
+function ivPintarFicha() { const e = document.getElementById('ivCaja'); if (e && V.ficha) e.innerHTML = ivCaja(V.ficha); }
+function ivFicha(c) { IV.res[c] = Object.assign({}, IV.res[c] || {}, { estado: 'pendiente', cod: c }); ivPintarFicha(); ivSeguir([c], ivPintarFicha); }
+function abrirIvMas() { IV.mas = { txt: '', cods: null }; pintarIvMas(); setTimeout(() => { const t = document.getElementById('ivTxt'); if (t) t.focus(); }, 30); }
+function cerrarIvMas() { IV.mas = null; const e = document.getElementById('ivMas'); if (e) e.remove(); }
+function consultarIvMas() {
+  const t = document.getElementById('ivTxt'); IV.mas.txt = t ? t.value : '';
+  const cods = []; IV.mas.txt.split(/[\r\n;,\t]+/).forEach(l => { const c = limpiarCodigo((l.trim().split(/\s+/)[0]) || ''); if (c.length >= 2 && !/^(COD|CÓD)/.test(c) && !cods.includes(c)) cods.push(c); });
+  if (!cods.length) { aviso('Pegá al menos un código', 'err'); return; }
+  if (cods.length > 20) aviso(`Se consultan los primeros 20 (pegaste ${cods.length})`, 'err');
+  IV.mas.cods = cods.slice(0, 20); IV.mas.cods.forEach(c => { IV.res[c] = Object.assign({}, IV.res[c] || {}, { estado: 'pendiente', cod: c }); });
+  pintarIvMas(); ivSeguir(IV.mas.cods, pintarIvMas);
+}
+function pintarIvMas() {
+  if (!IV.mas) return;
+  let el = document.getElementById('ivMas');
+  if (!el) { el = document.createElement('div'); el.id = 'ivMas'; el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto'; el.onmousedown = e => { if (e.target === el) cerrarIvMas(); }; document.body.appendChild(el); }
+  const m = IV.mas; let cuerpo;
+  if (!m.cods) cuerpo = `<div class="muted" style="font-size:13px;margin:6px 0">Pegá hasta <b>20 códigos</b>, uno por renglón.</div>
+    <textarea class="in" id="ivTxt" rows="10" style="font-family:monospace">${esc(m.txt)}</textarea>
+    <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn" onclick="cerrarIvMas()">Cancelar</button><button class="btn pri" onclick="consultarIvMas()">🔎 Consultar</button></div>`;
+  else {
+    const pend = m.cods.filter(c => (IV.res[c] || {}).estado === 'pendiente').length;
+    cuerpo = `<div class="muted" style="font-size:13px;margin:6px 0">${pend ? (IV.activo === false ? 'La consulta a Iveco no está disponible en este momento. Probá más tarde.' : `⏳ Faltan ${pend} de ${m.cods.length}…`) : `✔ ${m.cods.length} consultados`}</div>
+      <div class="tabla-scroll" style="max-height:60vh;overflow:auto"><table class="t"><tr><th>Código</th><th>Descripción</th><th>Stock Iveco</th><th></th></tr>
+      ${m.cods.map(c => { const a = art(c); return `<tr><td class="num">${esc(c)}</td><td>${esc(a.desc || '')}</td><td>${ivTxt(IV.res[c])}</td>
+        <td><button class="btn chico" title="Sumar 1 al carrito" onclick="alCarrito('${esc(c)}',1)">＋ 🛒</button></td></tr>`; }).join('')}</table></div>
+      <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn" onclick="IV.mas.cods=null;pintarIvMas()">‹ Otra consulta</button><button class="btn pri" onclick="cerrarIvMas()">Cerrar</button></div>`;
+  }
+  el.innerHTML = `<div class="panel" style="width:min(820px,100%)"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🔎 Stock Iveco</b><button class="btn chico" onclick="cerrarIvMas()">✕</button></div>${cuerpo}</div>`;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && IV.mas) cerrarIvMas(); });
 async function enviarPedido() {
   const items = carrito(); if (!items.length) return;
   if (!confirm(`¿Enviar el pedido de ${items.length} artículos a Navicam?`)) return;

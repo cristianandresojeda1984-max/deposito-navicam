@@ -1,0 +1,89 @@
+// ============ Stock Iveco (CSPS) ============
+// La app pide códigos al servidor; el Consultor CSPS de la PC de Cristian (con la sesión de Iveco)
+// los consulta y sube la respuesta. Cada respuesta vale 2 horas. Hasta 20 códigos por consulta.
+const IVECO_MAX = 20;
+const ivc = { res: {}, activo: null, masivo: null, siguiendo: new Set() };
+
+async function ivecoPedir(cods, forzar) {
+  const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ accion: 'iveco', cods, forzar: !!forzar, quien: usuarioActual() || '' }) }, 25000);
+  const d = await r.json();
+  if (!d.ok) throw new Error(d.error || 'error del servidor');
+  ivc.activo = !!d.activo; (d.items || []).forEach(x => { ivc.res[x.cod] = x; });
+  return d;
+}
+// pide y sigue preguntando cada 3 s hasta que estén todas las respuestas (máx. 3 minutos)
+async function ivecoSeguir(cods, alPintar, forzar) {
+  const clave = cods.join(','); if (ivc.siguiendo.has(clave)) return; ivc.siguiendo.add(clave);
+  try {
+    const fin = Date.now() + 180000;
+    while (Date.now() < fin) {
+      let d;
+      try { d = await ivecoPedir(cods, forzar); forzar = false; } catch (e) { aviso('Stock Iveco: ' + e.message, 'err'); break; }
+      alPintar();
+      if (!d.items.some(x => x.estado === 'pendiente') || !d.activo) break;
+      await esperar(3000);
+    }
+  } finally { ivc.siguiendo.delete(clave); alPintar(); }
+}
+function horaCorta(ts) { if (!ts) return ''; const d = new Date(ts); return d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) + (d.toDateString() === new Date().toDateString() ? '' : ' del ' + d.toLocaleDateString('es-AR')); }
+function ivecoUsd(v) { return v === null || v === undefined || v === '' ? '—' : `USD ${fmt(v)} <span class="lp-chico">(${plata(v * S.dolar)})</span>`; }
+function ivecoEstadoHtml(x, cod) {
+  if (!x) return '<span class="muted">Sin consultar</span>';
+  if (x.estado === 'pendiente') return ivc.activo === false
+    ? '<span class="rojo-txt">La PC del consultor está apagada o sin sesión de CSPS.</span> <span class="lp-chico">Quedó pedida: se responde cuando esté.</span>'
+    : '<span class="muted">⏳ Consultando en Iveco…</span>';
+  if (x.estado === 'error') return `<span class="rojo-txt">${esc(x.obs || 'No se pudo consultar')}</span>`;
+  return `<b class="${x.stock > 0 ? 'ok-txt' : 'rojo-txt'}">${x.stock > 0 ? fmt(x.stock, 0) + ' unid.' : 'Sin stock'}</b>`;
+}
+// ---- en la ficha de la lista de precios
+function ivecoCaja(cod) {
+  const x = ivc.res[cod];
+  const r = (k, v) => `<div class="lp-r"><span class="lp-k">${k}</span><span class="lp-s">:</span><span class="lp-v">${v}</span></div>`;
+  return `${r('Stock Iveco', ivecoEstadoHtml(x, cod) + ` <button class="btn chico" style="margin-left:6px" onclick="ivecoFicha('${esc(cod)}')">${x && x.estado !== 'pendiente' ? '↻ Volver a consultar' : '🔎 Consultar'}</button>`)}
+    ${x && x.estado === 'ok' ? r('Lista Iveco', ivecoUsd(x.lista)) + r('Neto Iveco', ivecoUsd(x.neto)) + `<div class="lp-chico">Consultado ${horaCorta(x.respondido)}${x.obs ? ' · ' + esc(x.obs) : ''}</div>` : ''}`;
+}
+function ivecoPintarFicha() { const el = document.getElementById('lpIveco'); if (el && lp.ficha) el.innerHTML = ivecoCaja(lp.ficha); }
+function ivecoFicha(cod) {
+  const x = ivc.res[cod];
+  const forzar = !!(x && x.estado !== 'pendiente');   // “Volver a consultar”: pide una respuesta nueva aunque haya una guardada
+  ivc.res[cod] = Object.assign({}, x || {}, { estado: 'pendiente', cod });
+  ivecoPintarFicha(); ivecoSeguir([cod], ivecoPintarFicha, forzar);
+}
+// ---- consulta masiva (hasta 20)
+function abrirIvecoMasivo() { ivc.masivo = { txt: '', cods: null }; pintarIvecoMasivo(); setTimeout(() => { const t = document.getElementById('ivTxt'); if (t) t.focus(); }, 30); }
+function cerrarIvecoMasivo() { ivc.masivo = null; const e = document.getElementById('ivMas'); if (e) e.remove(); }
+function codigosDeTexto(t) {
+  const out = [];
+  String(t || '').split(/[\r\n;,\t]+/).forEach(l => { const p = l.trim().split(/\s+/)[0]; const c = limpiarCodigo(p || ''); if (c.length >= 2 && !/^(COD|CÓD|CODIGO|CÓDIGO)/.test(c) && !out.includes(c)) out.push(c); });
+  return out;
+}
+function consultarIvecoMasivo() {
+  const t = document.getElementById('ivTxt'); ivc.masivo.txt = t ? t.value : '';
+  const cods = codigosDeTexto(ivc.masivo.txt);
+  if (!cods.length) { aviso('Pegá al menos un código', 'err'); return; }
+  if (cods.length > IVECO_MAX) aviso(`Se consultan los primeros ${IVECO_MAX} (pegaste ${cods.length})`, 'err');
+  ivc.masivo.cods = cods.slice(0, IVECO_MAX);
+  ivc.masivo.cods.forEach(c => { ivc.res[c] = Object.assign({}, ivc.res[c] || {}, { estado: 'pendiente', cod: c }); });
+  pintarIvecoMasivo(); ivecoSeguir(ivc.masivo.cods, pintarIvecoMasivo);
+}
+function pintarIvecoMasivo() {
+  if (!ivc.masivo) return;
+  let el = document.getElementById('ivMas');
+  if (!el) { el = document.createElement('div'); el.id = 'ivMas'; el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto'; el.onmousedown = e => { if (e.target === el) cerrarIvecoMasivo(); }; document.body.appendChild(el); }
+  const m = ivc.masivo; let cuerpo;
+  if (!m.cods) cuerpo = `<div class="muted" style="font-size:13px;margin:6px 0">Pegá hasta <b>${IVECO_MAX} códigos</b>, uno por renglón (o copiados de una columna de Excel).</div>
+    <textarea class="in" id="ivTxt" rows="10" style="font-family:monospace">${esc(m.txt)}</textarea>
+    <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn" onclick="cerrarIvecoMasivo()">Cancelar</button><button class="btn pri" onclick="consultarIvecoMasivo()">🔎 Consultar en Iveco</button></div>`;
+  else {
+    const pend = m.cods.filter(c => (ivc.res[c] || {}).estado === 'pendiente').length;
+    cuerpo = `<div class="muted" style="font-size:13px;margin:6px 0">${pend ? (ivc.activo === false ? '<span class="rojo-txt">La PC del consultor está apagada o sin sesión de CSPS: quedan pedidas.</span>' : `⏳ Faltan ${pend} de ${m.cods.length}…`) : `✔ ${m.cods.length} consultados`}</div>
+      <div class="tabla-scroll" style="max-height:60vh;overflow:auto"><table class="t"><tr><th>Código</th><th>Descripción</th><th>Stock Iveco</th><th class="der">Lista Iveco</th><th class="der">Neto Iveco</th><th class="der">Nuestro stock</th></tr>
+      ${m.cods.map(c => { const x = ivc.res[c] || {}; const a = infoArticulo(c);
+        return `<tr><td class="num">${esc(c)}</td><td>${esc(x.desc || a.desc || '')}</td><td>${ivecoEstadoHtml(x, c)}</td>
+          <td class="der num">${x.estado === 'ok' ? ivecoUsd(x.lista) : ''}</td><td class="der num">${x.estado === 'ok' ? ivecoUsd(x.neto) : ''}</td><td class="der num">${fmt(stockPartes(a).total || 0, 0)}</td></tr>`; }).join('')}</table></div>
+      <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn" onclick="ivc.masivo.cods=null;pintarIvecoMasivo()">‹ Otra consulta</button><button class="btn pri" onclick="cerrarIvecoMasivo()">Cerrar</button></div>`;
+  }
+  el.innerHTML = `<div class="panel" style="width:min(980px,100%)"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🔎 Stock Iveco</b><button class="btn chico" onclick="cerrarIvecoMasivo()">✕</button></div>${cuerpo}</div>`;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ivc.masivo) cerrarIvecoMasivo(); });
