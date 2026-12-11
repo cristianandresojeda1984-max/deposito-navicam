@@ -271,8 +271,33 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
 body{background:var(--bg)}
 #app{display:block;max-width:1250px;margin:0 auto;padding:10px 12px}
 #carga{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--muted);z-index:50;font-size:15px}
-.lp-cuerpo{grid-template-columns:minmax(0,1fr) 360px}
-.lp-k{width:120px}.lp-descg{margin-left:126px}
+@media (min-width:761px){.lp-cuerpo{grid-template-columns:minmax(0,1fr) 360px}.lp-k{width:120px}.lp-descg{margin-left:126px}}
+/* ---- celular */
+.lp-hoja{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:0 12px 30px;-webkit-overflow-scrolling:touch}
+.lp-hoja-cab{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lp-hoja-cab b{font-size:17px}
+.lp-barra{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+.lp-barra .t{flex:1;min-width:0;line-height:1.25}
+.lp-card{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.lp-card:active{background:rgba(245,180,40,.12)}
+.lp-card .t{flex:1;min-width:0}
+.lp-card .c{color:var(--amber);font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:15px}
+.lp-card .d{font-size:14px;line-height:1.3;margin:2px 0}
+.lp-card .p{font-size:13px}
+.lp-mas{flex:none;width:46px;height:46px;border-radius:12px;border:0;background:var(--amber);color:#111;font-size:24px;font-weight:700;cursor:pointer}
+.lp-ped-l{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+@media (max-width:760px){
+  #app{padding:6px 10px 90px}
+  .lp-cab{flex-wrap:wrap;gap:6px;padding-bottom:6px}
+  .lp-buscar{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+  #q{font-size:16px;padding:12px 14px}
+  .lp-pie{display:none}
+  .lp-res{border:0;border-radius:0;background:none;max-height:none;margin:0 -10px}
+  .lp-cant button{width:44px;height:44px;font-size:22px}.lp-cant input{width:70px;height:44px;font-size:18px}
+  .lp-hoja .btn.pri{padding:12px 16px;font-size:16px}
+  .lp-r{font-size:14px}.lp-gr{font-size:16px}.lp-cod{font-size:19px}.lp-k{width:96px}.lp-descg{margin-left:102px}
+  #toast{top:8px;bottom:auto;width:92vw}#toast div{padding:7px 12px;font-size:13px;width:100%;text-align:center}#toast div:not(:last-child){display:none}
+}
 </style>
 </head>
 <body>
@@ -304,7 +329,7 @@ const enVentana = () => window.matchMedia('(display-mode: standalone)').matches 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 const IVA = 1.21;
 const C = { info: null, P: new Map(), NX: new Map(), ST: new Map(), PR: new Map(), ex: null, todos: [] };
-const V = { q: '', sel: 0, res: [], ficha: null, tab: 'lista', sug: false, enviando: false, dispo: {}, mas: null };
+const V = { q: '', sel: 0, res: [], ficha: null, tab: 'lista', sug: false, enviando: false, dispo: {}, mas: null, hoja: null };
 
 // ---- utilidades
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -430,6 +455,25 @@ function txtDispo(a, n) {
   return k ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>';
 }
 
+// ---- celular: buscador arriba, resultados en tarjetas, ficha y carrito a pantalla completa, barra del carrito abajo
+const MOVIL = window.matchMedia('(max-width:760px)');
+function esMovil() { return MOVIL.matches; }
+MOVIL.addEventListener && MOVIL.addEventListener('change', () => { V.hoja = null; pintar(); });
+function abrirHoja(h) { if (!V.hoja) history.pushState({ hoja: h }, ''); else history.replaceState({ hoja: h }, ''); V.hoja = h; pintarHojas(); }
+function cerrarHoja() { if (V.hoja && history.state && history.state.hoja) history.back(); else { V.hoja = null; pintarHojas(); } }
+window.addEventListener('popstate', () => { if (V.hoja) { V.hoja = null; pintarHojas(); } });
+function pintarHojas() {
+  document.body.style.overflow = V.hoja ? 'hidden' : '';
+  pintarFicha(); pintarCarrito(); pintarRes();
+}
+function pintarBarra() {
+  let b = document.getElementById('barraCarrito');
+  if (!esMovil() || V.tab !== 'lista' || V.hoja) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'barraCarrito'; b.className = 'lp-barra'; document.body.appendChild(b); }
+  const c = carrito(); let tc = 0; c.forEach(x => { const a = art(x.cod); tc += (a.cliente || 0) * x.cant; });
+  b.innerHTML = `<div class="t"><b>🛒 ${c.length} artículo${c.length === 1 ? '' : 's'}</b><div class="muted" style="font-size:13px">${c.length ? plata(tc) + ' + IVA' : 'Tocá ＋ para sumar'}</div></div>
+    <button class="btn" onclick="abrirMasiva()" title="Pegar lista">📋</button><button class="btn pri" onclick="abrirHoja('carrito')">Ver carrito</button>`;
+}
 // ---- pantalla
 function pintar() {
   const n = carrito().length;
@@ -438,20 +482,29 @@ function pintar() {
       <div class="fila" style="gap:6px;flex-wrap:nowrap">${enVentana() ? '' : `<button class="btn chico" id="btnInstalar" onclick="instalar()" title="Crear acceso directo en la PC">⬇ Instalar</button>`}<button class="btn chico ${V.tab === 'pedidos' ? 'pri' : ''}" onclick="V.tab=V.tab==='pedidos'?'lista':'pedidos';pintar()">Mis pedidos</button>
         <span class="muted" style="font-size:12px">Dólar <b>$ ${fmt(C.info.dolar, 0)}</b></span></div></div>
     ${V.tab === 'pedidos' ? `<div id="pedidos"></div>` : `<div class="lp-cuerpo"><div>
-      <input class="in" id="q" autocomplete="off" placeholder="Código o descripción…" oninput="V.q=this.value;V.sel=0;pintarRes()" onkeydown="tecla(event)">
+      <div class="lp-buscar"><input class="in" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Código o descripción…" oninput="V.q=this.value;V.sel=0;pintarRes()" onkeydown="tecla(event)"></div>
       <div id="res" class="lp-res"></div><div id="ficha"></div>
       <div class="lp-pie">Enter: ver ficha · ↑↓: elegir · +N Enter: agregar N al carrito · Esc: limpiar</div></div>
       <div id="carrito"></div></div>`}`;
   if (V.tab === 'pedidos') pintarPedidos(); else { pintarRes(); pintarFicha(); pintarCarrito(); }
+  pintarBarra();
 }
 function pintarRes() {
   const el = document.getElementById('res'), fi = document.getElementById('ficha'); if (!el) return;
   const ver = !/^\s*\+/.test(V.q) && normalizar(V.q).length >= 2;
   V.res = ver ? buscar(V.q) : [];
-  el.style.display = ver ? 'block' : 'none'; if (fi) fi.style.display = ver ? 'none' : '';
+  el.style.display = ver ? 'block' : 'none'; if (fi && !esMovil()) fi.style.display = ver ? 'none' : '';
+  if (fi && esMovil() && V.hoja !== 'ficha') { if (ver) fi.style.display = 'none'; else pintarFicha(); }
   if (!ver) return;
   if (!V.res.length) { el.innerHTML = '<div class="lp-vacio">Sin resultados.</div>'; return; }
   if (V.sel >= V.res.length) V.sel = V.res.length - 1;
+  if (esMovil()) {
+    el.innerHTML = `<div class="lp-res-tit">${V.res.length}${V.res.length >= 40 ? '+' : ''} resultados</div>` + V.res.map(c => { const a = art(c);
+      return `<div class="lp-card" onclick="verFicha('${esc(c)}')"><div class="t"><div class="c">${esc(c)}</div><div class="d">${esc(a.desc)}</div>
+        <div class="p">${a.lista ? `<b class="ok-txt">${plata(a.cliente)}</b> <span class="muted">+ IVA</span>` : '<span class="muted">Consultar precio</span>'}${a.existe ? ' · ' + txtStock(a) : ''}</div></div>
+        <button class="lp-mas" title="Sumar 1 al carrito" onclick="event.stopPropagation();alCarrito('${esc(c)}',1)">＋</button></div>`; }).join('');
+    return;
+  }
   el.innerHTML = `<div class="lp-res-tit">${V.res.length}${V.res.length >= 40 ? '+' : ''} resultados</div><div class="lp-fila lp-fila-cab" style="grid-template-columns:118px minmax(0,1fr) 96px 96px"><span>Código</span><span>Descripción</span><span class="der">Lista</span><span class="der">Tu precio</span></div>` +
     V.res.map((c, i) => { const a = art(c); return `<div class="lp-fila${i === V.sel ? ' act' : ''}" style="grid-template-columns:118px minmax(0,1fr) 96px 96px" onmousedown="event.preventDefault();verFicha('${esc(c)}')"><span class="lp-c">${esc(c)}</span><span class="lp-desc">${esc(a.desc)}</span><span class="der">${a.lista ? fmt(a.lista) : '—'}</span><span class="der" style="color:var(--green)">${a.lista ? fmt(a.cliente) : '—'}</span></div>`; }).join('');
   const act = el.querySelector('.act'); if (act) act.scrollIntoView({ block: 'nearest' });
@@ -466,17 +519,27 @@ function tecla(ev) {
     if (V.res[V.sel]) verFicha(V.res[V.sel]); else if (normalizar(V.q).length >= 2) { aviso('Sin resultados'); limpiar(); }
   } else if (ev.key === 'Escape') limpiar();
 }
-function limpiar() { V.q = ''; V.sel = 0; const q = document.getElementById('q'); if (q) { q.value = ''; q.focus(); } pintarRes(); }
-function verFicha(c) { V.ficha = c; V.sug = false; if (V.tab !== 'lista') { V.tab = 'lista'; pintar(); } limpiar(); pintarFicha(); }
+function limpiar() { V.q = ''; V.sel = 0; const q = document.getElementById('q'); if (q) { q.value = ''; if (!esMovil()) q.focus(); else q.blur(); } pintarRes(); }
+function txtStock(a) { return C.info.verStock ? (a.cant > 0 ? `<span class="ok-txt">Stock ${fmt(a.cant, 0)}</span>` : '<span class="rojo-txt">Sin stock</span>') : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'); }
+function verFicha(c) {
+  V.ficha = c; V.sug = false; if (V.tab !== 'lista') { V.tab = 'lista'; pintar(); }
+  if (esMovil()) { abrirHoja('ficha'); const h = document.getElementById('ficha'); if (h) h.scrollTop = 0; return; }
+  limpiar(); pintarFicha();
+}
 function pintarFicha() {
   const el = document.getElementById('ficha'); if (!el) return;
+  if (esMovil()) {
+    const ab = V.hoja === 'ficha' && V.ficha;
+    el.className = ab ? 'lp-hoja' : ''; el.style.display = ab ? '' : 'none';
+    if (!ab) { const r = document.getElementById('res'); if (r && r.style.display === 'none') { el.style.display = ''; el.innerHTML = '<div class="lp-caja lp-vacio">Escribí un código o parte de la descripción. Tocá un artículo para ver la ficha, o ＋ para sumarlo al carrito.</div>'; } return; }
+  }
   if (!V.ficha) { el.innerHTML = `<div class="lp-caja lp-vacio">Buscá un código o una descripción y apretá Enter.</div>`; return; }
   const c = V.ficha, a = art(c);
   const r = (k, v, cls) => `<div class="lp-r"><span class="lp-k">${k}</span><span class="lp-s">:</span><span class="lp-v ${cls || ''}">${v}</span></div>`;
   const link = x => `<a href="#" class="lp-link" onclick="verFicha('${esc(x)}');return false">${esc(x)}</a>`;
   const ree = finales(c), nxs = nexproDe(c), nxDe = ivecoDe(c);
   const nota = (C.ex.notas || {})[c], mia = (C.ex.misNotas || {})[c] || '';
-  el.innerHTML = `
+  el.innerHTML = (esMovil() ? `<div class="lp-hoja-cab"><button class="btn" onclick="cerrarHoja()">← Volver</button><b>Ficha</b><button class="btn" onclick="abrirHoja('carrito')">🛒 ${carrito().length}</button></div>` : '') + `
     <div class="lp-caja">${r('Artículo', esc(c), 'lp-cod')}<div class="lp-descg">${esc(a.desc || '(sin descripción)')}</div></div>
     ${a.existe ? `<div class="lp-dos">
       <div class="lp-caja">${r('Lista', a.lista ? plata(a.lista) : 'Consultar', 'lp-gr')}${r('Lista c/IVA', a.lista ? plata(a.lista * IVA) : '—')}
@@ -495,9 +558,10 @@ function pintarFicha() {
         <button class="btn chico pri" onclick="sugerir('${esc(c)}')">Enviar</button><button class="btn chico" onclick="V.sug=false;pintarFicha()">Cancelar</button></div>`
       : `<button class="btn chico" onclick="V.sug=true;pintarFicha();document.getElementById('sgCod').focus()">💡 ¿Conocés otro código para este? Sugerilo</button>`}</div>
     <div class="lp-caja fila" style="gap:8px"><span class="lp-k">Cantidad</span>
-      <span class="lp-cant"><button type="button" onclick="paso(-1)">−</button><input class="in" id="cant" type="number" min="1" value="1" onkeydown="if(event.key==='Enter'){alCarrito('${esc(c)}',Math.max(1,parseInt(this.value)||1));limpiar()}"><button type="button" onclick="paso(1)">+</button></span>
-      <button class="btn pri" onclick="alCarrito('${esc(c)}',Math.max(1,parseInt(document.getElementById('cant').value)||1));limpiar()">＋ Carrito</button></div>`;
+      <span class="lp-cant"><button type="button" onclick="paso(-1)">−</button><input class="in" id="cant" type="number" min="1" value="1" onkeydown="if(event.key==='Enter'){agregarFicha('${esc(c)}')}"><button type="button" onclick="paso(1)">+</button></span>
+      <button class="btn pri" onclick="agregarFicha('${esc(c)}')">＋ Carrito</button></div>`;
 }
+function agregarFicha(c) { alCarrito(c, Math.max(1, parseInt(document.getElementById('cant').value) || 1)); if (esMovil()) cerrarHoja(); else limpiar(); }
 function paso(d) { const e = document.getElementById('cant'); e.value = Math.max(1, (parseInt(e.value) || 1) + d); }
 async function guardarNota(c) {
   const t = document.getElementById('miNota').value;
@@ -511,7 +575,11 @@ async function sugerir(c) {
   catch (e) { aviso(e.message, 'err'); }
 }
 function pintarCarrito() {
+  pintarBarra();
   const el = document.getElementById('carrito'); if (!el) return;
+  const mov = esMovil(), ab = mov && V.hoja === 'carrito';
+  el.className = ab ? 'lp-hoja' : ''; el.style.display = mov && !ab ? 'none' : '';
+  if (mov && !ab) return;
   const c = carrito(); let tl = 0, tc = 0;
   const filas = c.map((x, i) => {
     const a = art(x.cod); tl += a.lista * x.cant; tc += a.cliente * x.cant;
@@ -522,8 +590,8 @@ function pintarCarrito() {
       <div style="text-align:right"><span class="lp-cant"><button type="button" onclick="cantCarrito(${i},${x.cant - 1})">−</button><input class="in" type="number" min="1" value="${x.cant}" onchange="cantCarrito(${i},this.value)"><button type="button" onclick="cantCarrito(${i},${x.cant + 1})">+</button></span>
         <div class="num" style="font-size:13px;margin-top:4px">${a.lista ? plata(a.cliente * x.cant) : '—'}</div><button class="btn chico" style="margin-top:4px" title="Sacar" onclick="sacarCarrito(${i})">✕</button></div></div>`;
   }).join('');
-  el.innerHTML = `<div class="panel" style="position:sticky;top:10px"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🛒 Mi carrito</b><span class="fila" style="gap:6px"><span class="muted">${c.length} artículo${c.length === 1 ? '' : 's'}</span><button class="btn chico" onclick="abrirMasiva()" title="Pegar código y cantidad desde Excel">📋 Carga masiva</button></span></div>
-    <div style="max-height:50vh;overflow:auto;margin:8px 0">${filas || '<div class="muted" style="padding:10px 0">Vacío. En la ficha, poné la cantidad y “＋ Carrito”, o usá “📋 Carga masiva” para pegar una lista.</div>'}</div>
+  el.innerHTML = (ab ? `<div class="lp-hoja-cab"><button class="btn" onclick="cerrarHoja()">← Seguir comprando</button></div>` : '') + `<div class="panel" style="${ab ? 'margin-top:8px' : 'position:sticky;top:10px'}"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🛒 Mi carrito</b><span class="fila" style="gap:6px"><span class="muted">${c.length} artículo${c.length === 1 ? '' : 's'}</span><button class="btn chico" onclick="abrirMasiva()" title="Pegar código y cantidad desde Excel">📋 Carga masiva</button></span></div>
+    <div style="${ab ? '' : 'max-height:50vh;overflow:auto;'}margin:8px 0">${filas || '<div class="muted" style="padding:10px 0">Vacío. En la ficha, poné la cantidad y “＋ Carrito”, o usá “📋 Carga masiva” para pegar una lista.</div>'}</div>
     ${c.length ? `<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px">
       <div class="fila" style="justify-content:space-between"><span class="muted">Precio de lista</span><span class="num">${plata(tl)} + IVA</span></div>
       <div class="fila" style="justify-content:space-between"><b>Tu precio</b><b class="num ok-txt">${plata(tc)} + IVA</b></div>
@@ -602,7 +670,7 @@ async function enviarPedido() {
     const d = await api('pedido', { items, obs: leerLocal('obs', '') }, 60000);
     grabarCarrito([]); guardarLocal('obs', ''); V.enviando = false;
     try { aplicarExtras(await api('extras', {}, 60000)); } catch (e) {}
-    V.tab = 'pedidos'; pintar(); aviso(`Pedido ${String(d.num).padStart(4, '0')} enviado. ¡Gracias!`, 'ok');
+    V.hoja = null; document.body.style.overflow = ''; V.tab = 'pedidos'; pintar(); aviso(`Pedido ${String(d.num).padStart(4, '0')} enviado. ¡Gracias!`, 'ok');
   } catch (e) { V.enviando = false; pintarCarrito(); aviso('No se pudo enviar: ' + e.message, 'err'); }
 }
 const EST = { nuevo: ['Recibido', 't-amber'], preparacion: ['En preparación', 't-blue'], listo: ['Listo', 't-green'], rechazado: ['Rechazado', 't-red'] };
@@ -613,7 +681,8 @@ async function pintarPedidos() {
     (ps.length ? ps.map(p => { const e = EST[p.estado] || EST.nuevo; return `<div class="panel" style="margin-bottom:8px">
       <div class="fila" style="justify-content:space-between"><b>Pedido ${String(p.num || '').padStart(4, '0')} · ${esc(p.fecha)}</b><span class="tag ${e[1]}">${e[0]}</span></div>
       ${p.obs ? `<div class="muted" style="font-size:12px">Obs.: ${esc(p.obs)}</div>` : ''}
-      <div class="tabla-scroll" style="margin-top:6px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista</th><th class="der">Tu precio</th></tr>${(p.items || []).map(l => `<tr><td class="num">${esc(l.cod)}</td><td>${l.desc || l.lista ? esc(l.desc) : '<span class="rojo-txt">No encontrado</span>'}</td><td class="der">${fmt(l.cant, 0)}</td><td class="der num">${plata(l.lista)}</td><td class="der num">${plata(l.cliente)}</td></tr>`).join('')}</table></div>
+      ${esMovil() ? `<div style="margin-top:6px">${(p.items || []).map(l => `<div class="lp-ped-l"><div class="fila" style="justify-content:space-between;gap:8px"><b class="num" style="color:var(--amber)">${esc(l.cod)}</b><span class="num">${fmt(l.cant, 0)} × ${plata(l.cliente)}</span></div>
+        <div>${l.desc || l.lista ? esc(l.desc) : '<span class="rojo-txt">No encontrado</span>'}</div></div>`).join('')}</div>` : `<div class="tabla-scroll" style="margin-top:6px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista</th><th class="der">Tu precio</th></tr>${(p.items || []).map(l => `<tr><td class="num">${esc(l.cod)}</td><td>${l.desc || l.lista ? esc(l.desc) : '<span class="rojo-txt">No encontrado</span>'}</td><td class="der">${fmt(l.cant, 0)}</td><td class="der num">${plata(l.lista)}</td><td class="der num">${plata(l.cliente)}</td></tr>`).join('')}</table></div>`}
       <div class="fila" style="justify-content:flex-end;margin-top:6px;font-size:13px"><span class="muted">Lista ${plata(p.totalLista)} ·</span> <b>Tu precio ${plata(p.totalCliente)} + IVA</b></div>
       ${p.respuesta ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--green);background:var(--panel2);font-size:13px"><b>Navicam:</b> ${esc(p.respuesta)}</div>` : ''}</div>`; }).join('') : '<div class="vacio">Todavía no enviaste pedidos.</div>');
 }
