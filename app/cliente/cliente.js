@@ -215,8 +215,8 @@ function tecla(ev) {
 function limpiar() { V.q = ''; V.sel = 0; const q = document.getElementById('q'); if (q) { q.value = ''; if (!esMovil()) q.focus(); else q.blur(); } pintarRes(); }
 function txtStock(a) { return C.info.verStock ? (a.cant > 0 ? `<span class="ok-txt">Stock ${fmt(a.cant, 0)}</span>` : '<span class="rojo-txt">Sin stock</span>') : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'); }
 function verFicha(c) {
+  if (c !== V.ficha) IV.pedidos.clear();
   V.ficha = c; V.sug = false; if (V.tab !== 'lista') { V.tab = 'lista'; pintar(); }
-  ivAuto(c);
   if (esMovil()) { abrirHoja('ficha'); const h = document.getElementById('ficha'); if (h) h.scrollTop = 0; return; }
   limpiar(); pintarFicha();
 }
@@ -234,13 +234,13 @@ function pintarFicha() {
   const ree = finales(c), nxs = nexproDe(c), nxDe = ivecoDe(c);
   const nota = (C.ex.notas || {})[c], mia = (C.ex.misNotas || {})[c] || '';
   el.innerHTML = (esMovil() ? `<div class="lp-hoja-cab"><button class="btn" onclick="cerrarHoja()">← Volver</button><b>Ficha</b><button class="btn" onclick="abrirHoja('carrito')">🛒 ${carrito().length}</button></div>` : '') + `
-    <div class="lp-caja">${r('Artículo', esc(c), 'lp-cod')}<div class="lp-descg">${esc(a.desc || '(sin descripción)')}</div></div>
+    <div class="lp-caja" style="position:relative">${C.info.verIveco && !esMovil() ? `<div id="ivCaja" style="position:absolute;top:10px;right:12px;text-align:right">${ivCaja(c)}</div>` : ''}${r('Artículo', esc(c), 'lp-cod')}<div class="lp-descg">${esc(a.desc || '(sin descripción)')}</div>${C.info.verIveco && esMovil() ? `<div id="ivCaja">${ivCaja(c)}</div>` : ''}</div>
     ${a.existe ? `<div class="lp-dos">
       <div class="lp-caja">${r('Lista', a.lista ? plata(a.lista) : 'Consultar', 'lp-gr')}${r('Lista c/IVA', a.lista ? plata(a.lista * IVA) : '—')}
         ${r('Tu descuento', fmt(a.pct, 0) + ' %' + (a.D ? ` <span class="lp-chico">(código ${esc(a.D)})</span>` : ''))}</div>
       <div class="lp-caja">${r('Tu precio', a.lista ? plata(a.cliente) : '—', 'lp-gr ok-txt')}${r('Tu precio c/IVA', a.lista ? plata(a.cliente * IVA) : '—', 'lp-gr')}
         ${r('Stock', C.info.verStock ? fmt(a.cant || 0, 0) : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'))}</div></div>` : '<div class="lp-caja">Este código no está en nuestra lista. Podés pedirlo igual y te lo cotizamos.</div>'}
-    ${C.info.verIveco ? `<div class="lp-caja" id="ivCaja">${ivCaja(c)}</div>` : ''}
+
     ${ree.length || nxs.length || nxDe.length ? `<div class="lp-caja">
       ${ree.length ? r('Reemplazo', ree.map(f => `${link(f.cod)} <span class="lp-chico">${esc(art(f.cod).desc)}</span>`).join('<br>')) : ''}
       ${nxs.length ? r('NEXPRO', nxs.map(x => `${link(x)} <span class="lp-chico">${esc(art(x).desc)} · ${plata(art(x).cliente)}</span>`).join('<br>')) : ''}
@@ -358,7 +358,7 @@ function pintarMasiva() {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.mas) cerrarMasiva(); });
 // ---- stock en Iveco (solo clientes habilitados; ven la cantidad, sin precios)
-const IV = { res: {}, activo: null, mas: null, sig: new Set() };
+const IV = { res: {}, activo: null, mas: null, sig: new Set(), pedidos: new Set() };
 async function ivPedir(cods) { const d = await api('iveco', { cods }, 25000); IV.activo = !!d.activo; (d.items || []).forEach(x => { IV.res[x.cod] = x; }); return d; }
 async function ivSeguir(cods, pint) {
   const k = cods.join(','); if (IV.sig.has(k)) return; IV.sig.add(k);
@@ -374,12 +374,18 @@ function ivTxt(x) {
   return `<b class="${x.stock > 0 ? 'ok-txt' : 'rojo-txt'}">${x.stock > 0 ? fmt(x.stock, 0) + ' unid.' : 'Sin stock en Iveco'}</b>`;
 }
 function ivCaja(c) {
-  const x = IV.res[c];
-  return `<div class="lp-r"><span class="lp-k">Stock Iveco</span><span class="lp-s">:</span><span class="lp-v">${ivTxt(x || { estado: 'pendiente' })}${x && x.estado === 'ok' && x.respondido ? ` <span class="lp-chico">(consultado ${new Date(x.respondido).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })})</span>` : ''}</span></div>`;
+  // solo cuando el cliente lo pide: el botón se reemplaza por el stock
+  if (!IV.pedidos.has(c)) return `<button class="btn chico" style="border-color:var(--amber);color:var(--amber)" onclick="ivFicha('${esc(c)}')">🔎 Ver stock en Iveco</button>`;
+  const x = IV.res[c] || { estado: 'pendiente' };
+  return `<div style="font-size:13px"><span class="muted">Stock Iveco:</span> ${ivTxt(x)}</div>${x.estado === 'ok' && x.respondido ? `<div class="lp-chico">consultado ${new Date(x.respondido).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</div>` : ''}`;
 }
 function ivPintarFicha() { const e = document.getElementById('ivCaja'); if (e && V.ficha) e.innerHTML = ivCaja(V.ficha); }
-function ivAuto(c) { if (!C.info || !C.info.verIveco) return; const x = IV.res[c]; if (x && x.estado !== 'pendiente' && x.respondido && Date.now() - x.respondido < 7200000) return; ivSeguir([c], ivPintarFicha); }
-function ivFicha(c) { IV.res[c] = Object.assign({}, IV.res[c] || {}, { estado: 'pendiente', cod: c }); ivPintarFicha(); ivSeguir([c], ivPintarFicha); }
+function ivFicha(c) {
+  IV.pedidos.add(c);
+  const x = IV.res[c];
+  if (x && x.estado !== 'pendiente' && x.respondido && Date.now() - x.respondido < 7200000) { ivPintarFicha(); return; }
+  IV.res[c] = Object.assign({}, x || {}, { estado: 'pendiente', cod: c }); ivPintarFicha(); ivSeguir([c], ivPintarFicha);
+}
 function abrirIvMas() { IV.mas = { txt: '', cods: null }; pintarIvMas(); setTimeout(() => { const t = document.getElementById('ivTxt'); if (t) t.focus(); }, 30); }
 function cerrarIvMas() { IV.mas = null; const e = document.getElementById('ivMas'); if (e) e.remove(); }
 function consultarIvMas() {
