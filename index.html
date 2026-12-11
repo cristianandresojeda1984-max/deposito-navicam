@@ -305,7 +305,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 09:29</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 09:45</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -3691,10 +3691,21 @@ function nexproDeCodigo(cod) { precioListaIveco('0'); return _nxCod ? _nxCod.get
 function impStock(ev) {
   leerExcel(ev, async (wb, nombre) => {
     const campos = { codigo: ['codigo repuesto'], descripcion: ['descripcion repuesto'], stock: ['stock'], ubicacion: ['ubicacion'], precio: ['precio de lista ($)'], deposito: ['deposito'] };
-    const por = new Map(); let renglones = 0;
+    const por = new Map(); let renglones = 0, ignorados = 0;
+    // El Excel puede traer todas las sucursales: se carga solo el depósito de acá (Rosario)
+    const deps = new Map();
+    wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e || e.col.deposito === undefined) return;
+      for (let i = e.fila + 1; i < r.length; i++) { const d = String(r[i][e.col.deposito] ?? '').trim(); if (d && limpiarCodigo(r[i][e.col.codigo]).length >= 2) deps.set(d, (deps.get(d) || 0) + 1); } });
+    let elegido = '';
+    if (deps.size > 1) {
+      const lista = [...deps.entries()].sort((a, b) => b[1] - a[1]);
+      elegido = (lista.find(([d]) => /rosario/i.test(d)) || lista[0])[0];
+      if (!confirm(`El Excel trae ${deps.size} depósitos:\n\n${lista.map(([d, n]) => (d === elegido ? '✔ ' : '✘ ') + d + ' (' + fmt(n, 0) + ' renglones)').join('\n')}\n\nSe carga solo “${elegido}” y se ignoran los demás. ¿Seguir?`)) return;
+    }
     wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e || e.col.stock === undefined) return; const c = e.col;
       for (let i = e.fila + 1; i < r.length; i++) {
         const cod = limpiarCodigo(r[i][c.codigo]); if (cod.length < 2) continue;   // salta el renglón TOTAL
+        if (elegido && c.deposito !== undefined && String(r[i][c.deposito] ?? '').trim() !== elegido) { ignorados++; continue; }
         renglones++;
         const cant = parseFloat(String(r[i][c.stock]).replace(',', '.')) || 0;
         const [ub, dudosa] = c.ubicacion !== undefined ? convertirUbic(r[i][c.ubicacion]) : ['', false];
@@ -3725,6 +3736,7 @@ function impStock(ev) {
     guardar('stock', 'ubicCambios', 'metas', 'archivos'); indexarStock();
     abrirModal(`<h3 style="margin-top:0">Stock cargado y compartido</h3>
       <p>${fmt(out.length, 0)} artículos (${fmt(renglones, 0)} renglones) de ${esc(nombre)}.</p>
+      ${elegido ? `<p>Solo el depósito <b>${esc(elegido)}</b>. Se ignoraron ${fmt(ignorados, 0)} renglones de otras sucursales.</p>` : ''}
       <ul><li>${fmt(repetidos, 0)} códigos venían repetidos: se sumó el stock.</li>
         <li>${fmt(conPrecioSist, 0)} artículos sin precio de lista Iveco toman el <b>precio del sistema</b>, pasado a dólares a $ ${fmt(dolar, 2)}.</li>
         ${sinPrecio ? `<li>${fmt(sinPrecio, 0)} artículos no tienen precio ni en la lista ni en el Excel.</li>` : ''}
@@ -4554,7 +4566,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-11 09:29';
+const VERSION_APP = '2026-12-11 09:45';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
