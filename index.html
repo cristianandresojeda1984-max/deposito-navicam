@@ -305,7 +305,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 12:33</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 12:36</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -4312,7 +4312,7 @@ VISTAS.pedidoscli = function () {
         <div style="margin-top:4px">Para <b class="num">${esc(s.cod)}</b> <span class="muted">${esc(infoArticulo(s.cod).desc || '')}</span> sugiere <b class="num" style="color:var(--amber)">${esc(s.sugerido)}</b> <span class="muted">${esc(infoArticulo(s.sugerido).desc || '(no está en la lista ni en el stock)')}</span></div>
         ${s.comentario ? `<div style="margin-top:4px;white-space:pre-wrap">“${esc(s.comentario)}”</div>` : ''}
         <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:6px"><button class="btn chico verde" onclick="resolverSugCli('${s.id}',true)">✔ Cargar como reemplazo</button><button class="btn chico" onclick="resolverSugCli('${s.id}',false)">Descartar</button></div></div>`).join('') : '<div class="vacio">No hay sugerencias pendientes.</div>')
-    : `<div class="panel tabla-scroll"><table class="t"><tr><th>Cliente</th><th>Estado</th><th>Ve stock</th><th class="der">Sin D</th><th></th></tr>${(S.portales || []).map(po => `<tr><td>${esc((cliente(po.id) || {}).nombre || po.nombre)}</td><td><span class="tag ${po.activo ? 't-green' : 't-red'}">${po.activo ? 'Activa' : 'Desactivada'}</span></td><td>${po.verStock ? 'Cantidades' : 'Disponible / No'}</td><td class="der">${po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : po.sinD} %</td><td class="der"><button class="btn chico" onclick="ir('clientes',{sel:'${po.id}'})">Ficha</button>${po.activo ? ` <button class="btn chico pri" onclick="copiarLinkPortal('${po.id}')">Copiar link</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Todavía no hay clientes con link. Se crean en Clientes → ficha del cliente → “Crear link”.</td></tr>'}</table></div>`}`);
+    : `<div class="panel tabla-scroll"><table class="t"><tr><th>Cliente</th><th>Estado</th><th>Ve stock</th><th class="der">Sin D</th><th></th></tr>${(S.portales || []).map(po => `<tr><td>${esc((cliente(po.id) || {}).nombre || po.nombre)}</td><td><span class="tag ${po.activo ? 't-green' : 't-red'}">${po.activo ? 'Activa' : 'Desactivada'}</span></td><td>${po.verStock ? 'Cantidades' : 'Disponible / No'}</td><td class="der">${po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : po.sinD} %</td><td class="der" style="white-space:nowrap"><button class="btn chico ${po.verIveco ? 'verde' : ''}" title="${po.verIveco ? 'Puede consultar stock Iveco. Tocá para desactivar' : 'No consulta stock Iveco. Tocá para activar'}" onclick="cambiarPortal('${po.id}',{verIveco:${!po.verIveco}},'${po.verIveco ? 'Consulta Iveco desactivada' : 'Consulta Iveco activada'}')">${po.verIveco ? '🔎 Iveco: Sí' : '🔎 Iveco: No'}</button> <button class="btn chico" onclick="ir('clientes',{sel:'${po.id}'})">Ficha</button>${po.activo ? ` <button class="btn chico pri" onclick="copiarLinkPortal('${po.id}')">Copiar link</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Todavía no hay clientes con link. Se crean en Clientes → ficha del cliente → “Crear link”.</td></tr>'}</table></div>`}`);
 };
 function tarjetaPedCli(p) {
   const e = ESTADOS_PC[p.estado] || ESTADOS_PC.nuevo;
@@ -4666,7 +4666,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-11 12:33';
+const VERSION_APP = '2026-12-11 12:36';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
