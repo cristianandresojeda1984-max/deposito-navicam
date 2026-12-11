@@ -40,10 +40,17 @@ function ivecoEstadoHtml(x, cod) {
 function ivecoCaja(cod) {
   const x = ivc.res[cod];
   const r = (k, v) => `<div class="lp-r"><span class="lp-k">${k}</span><span class="lp-s">:</span><span class="lp-v">${v}</span></div>`;
-  return `${r('Stock Iveco', ivecoEstadoHtml(x, cod) + ` <button class="btn chico" style="margin-left:6px" onclick="ivecoFicha('${esc(cod)}')">${x && x.estado !== 'pendiente' ? '↻ Volver a consultar' : '🔎 Consultar'}</button>`)}
+  return `${r('Stock Iveco', ivecoEstadoHtml(x, cod) + (x && x.estado !== 'pendiente' ? ` <button class="btn chico" style="margin-left:6px" onclick="ivecoFicha('${esc(cod)}')">↻ Volver a consultar</button>` : ''))}
     ${x && x.estado === 'ok' ? r('Lista Iveco', ivecoUsd(x.lista)) + r('Neto Iveco', ivecoUsd(x.neto)) + `<div class="lp-chico">Consultado ${horaCorta(x.respondido)}${x.obs ? ' · ' + esc(x.obs) : ''}</div>` : ''}`;
 }
 function ivecoPintarFicha() { const el = document.getElementById('lpIveco'); if (el && lp.ficha) el.innerHTML = ivecoCaja(lp.ficha); }
+// al abrir la ficha consulta sola (si hay una respuesta de menos de 2 horas, la muestra sin ir a Iveco)
+function ivecoAuto(cod) {
+  const x = ivc.res[cod];
+  if (x && x.estado !== 'pendiente' && x.respondido && Date.now() - x.respondido < 2 * 3600 * 1000) return;
+  if (!x) ivc.res[cod] = { cod, estado: 'pendiente' };
+  ivecoSeguir([cod], ivecoPintarFicha);
+}
 function ivecoFicha(cod) {
   const x = ivc.res[cod];
   const forzar = !!(x && x.estado !== 'pendiente');   // “Volver a consultar”: pide una respuesta nueva aunque haya una guardada

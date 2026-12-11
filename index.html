@@ -305,7 +305,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 12:24</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 12:33</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -1978,7 +1978,7 @@ function lpCabecera() {
   el.innerHTML = `<div class="lp-titulo"><b>Lista de precios</b></div>
     <div class="fila" style="gap:10px;flex-wrap:nowrap">
       <span class="lp-sw"><button class="${lpEstilo === 'oscuro' ? 'on' : ''}" onclick="cambiarEstiloLista('oscuro')" title="Fondo oscuro">Oscuro</button><button class="${lpEstilo === 'claro' ? 'on' : ''}" onclick="cambiarEstiloLista('claro')" title="Fondo claro, letras oscuras">Claro</button></span>
-      <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Stock Iveco</button>
+      <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Consulta masiva Iveco</button>
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
 function escribiendoCant() { return /^\s*\+/.test(lp.q); }
@@ -2017,7 +2017,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha();
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod);
 }
 function lpFicha() {
   const el = document.getElementById('lpFicha'); if (!el) return;
@@ -2322,10 +2322,17 @@ function ivecoEstadoHtml(x, cod) {
 function ivecoCaja(cod) {
   const x = ivc.res[cod];
   const r = (k, v) => `<div class="lp-r"><span class="lp-k">${k}</span><span class="lp-s">:</span><span class="lp-v">${v}</span></div>`;
-  return `${r('Stock Iveco', ivecoEstadoHtml(x, cod) + ` <button class="btn chico" style="margin-left:6px" onclick="ivecoFicha('${esc(cod)}')">${x && x.estado !== 'pendiente' ? '↻ Volver a consultar' : '🔎 Consultar'}</button>`)}
+  return `${r('Stock Iveco', ivecoEstadoHtml(x, cod) + (x && x.estado !== 'pendiente' ? ` <button class="btn chico" style="margin-left:6px" onclick="ivecoFicha('${esc(cod)}')">↻ Volver a consultar</button>` : ''))}
     ${x && x.estado === 'ok' ? r('Lista Iveco', ivecoUsd(x.lista)) + r('Neto Iveco', ivecoUsd(x.neto)) + `<div class="lp-chico">Consultado ${horaCorta(x.respondido)}${x.obs ? ' · ' + esc(x.obs) : ''}</div>` : ''}`;
 }
 function ivecoPintarFicha() { const el = document.getElementById('lpIveco'); if (el && lp.ficha) el.innerHTML = ivecoCaja(lp.ficha); }
+// al abrir la ficha consulta sola (si hay una respuesta de menos de 2 horas, la muestra sin ir a Iveco)
+function ivecoAuto(cod) {
+  const x = ivc.res[cod];
+  if (x && x.estado !== 'pendiente' && x.respondido && Date.now() - x.respondido < 2 * 3600 * 1000) return;
+  if (!x) ivc.res[cod] = { cod, estado: 'pendiente' };
+  ivecoSeguir([cod], ivecoPintarFicha);
+}
 function ivecoFicha(cod) {
   const x = ivc.res[cod];
   const forzar = !!(x && x.estado !== 'pendiente');   // “Volver a consultar”: pide una respuesta nueva aunque haya una guardada
@@ -4659,7 +4666,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-11 12:24';
+const VERSION_APP = '2026-12-11 12:33';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

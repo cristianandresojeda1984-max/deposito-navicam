@@ -73,7 +73,7 @@ function lpCabecera() {
   el.innerHTML = `<div class="lp-titulo"><b>Lista de precios</b></div>
     <div class="fila" style="gap:10px;flex-wrap:nowrap">
       <span class="lp-sw"><button class="${lpEstilo === 'oscuro' ? 'on' : ''}" onclick="cambiarEstiloLista('oscuro')" title="Fondo oscuro">Oscuro</button><button class="${lpEstilo === 'claro' ? 'on' : ''}" onclick="cambiarEstiloLista('claro')" title="Fondo claro, letras oscuras">Claro</button></span>
-      <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Stock Iveco</button>
+      <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Consulta masiva Iveco</button>
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
 function escribiendoCant() { return /^\s*\+/.test(lp.q); }
@@ -112,7 +112,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha();
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod);
 }
 function lpFicha() {
   const el = document.getElementById('lpFicha'); if (!el) return;
