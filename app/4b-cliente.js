@@ -1,5 +1,8 @@
 // ============ Lo que recibe el cliente: vista, PDF, WhatsApp y Excel ============
 // Nunca muestra el dólar. Todos los precios son sin IVA, aclarando "+ IVA".
+function conIva(p) { return !!(p.opciones && p.opciones.conIva); }
+const LEYENDA_IVA = 'El total final incluye IVA. El importe no contempla posibles percepciones de Ingresos Brutos, que se aplicarán en la factura según corresponda.';
+const TASA_IVA = 0.21;
 function verDispo(p) { return !!(p.opciones && p.opciones.mostrarDispo); }
 function pctTxt(n) { n = Number(n) || 0; return n ? '-' + fmt(n, n % 1 ? 1 : 0) + '%' : '0%'; }
 function hojaCliente(p) {
@@ -21,7 +24,10 @@ function hojaCliente(p) {
       <div class="tot">
         <div><span class="gris">Total a precio de lista</span><span>${fmt(t.lista)}</span></div>
         <div style="color:#0f6b3d;font-weight:600"><span>Su ahorro</span><span>-${fmt(t.ahorro)}</span></div>
-        <div style="border-top:2px solid #141a26;padding-top:9px;font-size:18px;font-weight:700"><span>Total</span><span>$ ${fmt(t.sub)} + IVA</span></div></div></div>
+        <div style="border-top:2px solid #141a26;padding-top:9px;font-size:18px;font-weight:700"><span>${conIva(p) ? 'Subtotal' : 'Total'}</span><span>$ ${fmt(t.sub)} + IVA</span></div>
+        ${conIva(p) ? `<div><span class="gris">IVA 21 %</span><span>$ ${fmt(t.sub * TASA_IVA)}</span></div>
+        <div style="border-top:2px solid #141a26;padding-top:9px;font-size:20px;font-weight:700"><span>Total final</span><span>$ ${fmt(t.sub * (1 + TASA_IVA))}</span></div>` : ''}</div></div>
+    ${conIva(p) ? `<div style="font-size:12px;color:#4a5468;margin-top:8px;text-align:right">${LEYENDA_IVA}</div>` : ''}
     <div class="pie">${esc(S.ajustes.pie)}</div></div>`;
 }
 let presuVista = null;
@@ -81,16 +87,24 @@ function pdfPresupuesto(p) {
     alternateRowStyles: { fillColor: [255, 255, 255] }
   });
   let y = doc.lastAutoTable.finalY + 22;
-  if (y > H - 150) { doc.addPage(); y = 60; }
+  if (y > H - (conIva(p) ? 235 : 150)) { doc.addPage(); y = 60; }
   // totales
   const xT = W - M - 220;
   doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...gris);
   doc.text('Total a precio de lista', xT, y); doc.setTextColor(...tinta); doc.text(fmt(t.lista), W - M, y, { align: 'right' });
   y += 18; doc.setTextColor(...verde); doc.setFont('helvetica', 'bold'); doc.text('Su ahorro', xT, y); doc.text('-' + fmt(t.ahorro), W - M, y, { align: 'right' });
   y += 12; doc.setDrawColor(...tinta); doc.setLineWidth(1.5); doc.line(xT, y, W - M, y);
-  y += 20; doc.setTextColor(...tinta); doc.setFontSize(14); doc.text('Total', xT, y); doc.text('$ ' + fmt(t.sub) + ' + IVA', W - M, y, { align: 'right' });
+  y += 20; doc.setTextColor(...tinta); doc.setFontSize(14); doc.text(conIva(p) ? 'Subtotal' : 'Total', xT, y); doc.text('$ ' + fmt(t.sub) + ' + IVA', W - M, y, { align: 'right' });
+  const yTot = y;
+  if (conIva(p)) {
+    y += 18; doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...gris); doc.text('IVA 21 %', xT, y); doc.setTextColor(...tinta); doc.text('$ ' + fmt(t.sub * TASA_IVA), W - M, y, { align: 'right' });
+    y += 12; doc.setDrawColor(...tinta); doc.setLineWidth(1.5); doc.line(xT, y, W - M, y);
+    y += 20; doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('Total final', xT, y); doc.text('$ ' + fmt(t.sub * (1 + TASA_IVA)), W - M, y, { align: 'right' });
+    y += 16; doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...gris);
+    const ly = doc.splitTextToSize(LEYENDA_IVA, W - M - xT); doc.text(ly, xT, y); y += ly.length * 10;
+  }
   // nota y observaciones (a la izquierda)
-  let yN = y - 50; doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gris);
+  let yN = yTot - 50; doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gris);
   doc.text('Todos los precios son en pesos + IVA.', M, yN);
   if (p.notas) { yN += 18; doc.setFont('helvetica', 'bold'); doc.setTextColor(...tinta); doc.text('Observaciones:', M, yN); const wo = doc.getTextWidth('Observaciones: '); doc.setFont('helvetica', 'normal');
     doc.text(doc.splitTextToSize(p.notas, xT - M - wo - 16), M + wo, yN); }
@@ -145,7 +159,8 @@ function exportarPresupuesto(p) {
   const filas = [['Presupuesto', p.borrador ? '(sin guardar)' : numPresu(p)], ['Cliente', p.clienteNombre], ['Fecha', fechaAR(p.fecha)], ['Válido hasta', fechaAR(p.hasta)], ['Precios en pesos + IVA'], [],
     ['N.º', 'Código', 'Descripción', 'Marca', 'Reemplaza a', 'Cant', 'Precio lista', 'D', 'Desc %', 'Unitario + IVA', 'Subtotal + IVA'].concat(verDispo(p) ? ['Disponibilidad'] : [])];
   p.items.forEach((l, i) => filas.push([i + 1, valorCelda(l.cod), l.desc, marcaDe(l), l.reemplazaA ? valorCelda(l.reemplazaA) : '', l.cant, l.listaArs, (l.marca || 'IVECO') === 'IVECO' && l.D ? l.D : '—', l.descPct, l.unit, l.sub].concat(verDispo(p) ? [textoDispo(l)] : [])));
-  filas.push([], ['', '', '', '', '', '', '', '', '', 'Total a precio de lista', t.lista], ['', '', '', '', '', '', '', '', '', 'Su ahorro', -t.ahorro], ['', '', '', '', '', '', '', '', '', 'Total + IVA', t.sub]);
+  filas.push([], ['', '', '', '', '', '', '', '', '', 'Total a precio de lista', t.lista], ['', '', '', '', '', '', '', '', '', 'Su ahorro', -t.ahorro], ['', '', '', '', '', '', '', '', '', conIva(p) ? 'Subtotal + IVA' : 'Total + IVA', t.sub]);
+  if (conIva(p)) filas.push(['', '', '', '', '', '', '', '', '', 'IVA 21 %', Math.round(t.sub * TASA_IVA * 100) / 100], ['', '', '', '', '', '', '', '', '', 'Total final', Math.round(t.sub * (1 + TASA_IVA) * 100) / 100], [], [LEYENDA_IVA]);
   if (p.notas) filas.push([], ['Observaciones', p.notas]);
   const ws = XLSX.utils.aoa_to_sheet(filas); ws['!cols'] = [{ wch: 5 }, { wch: 14 }, { wch: 42 }, { wch: 10 }, { wch: 14 }, { wch: 6 }, { wch: 14 }, { wch: 4 }, { wch: 8 }, { wch: 22 }, { wch: 16 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Presupuesto');

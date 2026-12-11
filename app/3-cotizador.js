@@ -33,6 +33,7 @@ VISTAS.cotizador = function () {
       <span>días · hasta <b>${fechaAR(sumarDias(b.fecha, b.validezDias))}</b></span></div>
       <div class="muted" style="margin-top:6px;font-size:12px">Dentro de la validez se respeta el precio.</div>
       <label class="fila" style="margin-top:10px;cursor:pointer;gap:6px"><input type="checkbox" ${b.mostrarDispo ? 'checked' : ''} onchange="B().mostrarDispo=this.checked;guardar('borrador');pintar()"> <b>Mostrar disponibilidad al cliente</b></label>
+      <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Los precios siguen sin IVA; abajo se suma el IVA y el total final"><input type="checkbox" ${b.conIva ? 'checked' : ''} onchange="B().conIva=this.checked;guardar('borrador');pintar()"> <b>Mostrar IVA y total final</b></label>
       <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Pone todos los descuentos en 0 (precio de lista). Se puede volver atrás destildando."><input type="checkbox" ${b.sinDesc ? 'checked' : ''} onchange="cambiarSinDesc(this.checked)"> <b>Sin descuentos</b> <span class="muted" style="font-size:12px">(todo a precio de lista)</span></label></div>
     <div class="panel"><span class="lbl">Escala de descuentos del cliente (se aplica sola según la D del código)</span>
       <div class="fila">${cli ? chipsEscala(cli) : '<span class="muted">Elegí un cliente</span>'}</div>
@@ -266,7 +267,7 @@ function armarDesdeBorrador() {
     id: ed ? ed.id : null, num: ed ? ed.num : null, vendedor: (ed && ed.vendedor) || usuarioActual(), clienteId: b.clienteId, clienteNombre: cli ? cli.nombre : '', categoria: cli ? cli.categoria : '',
     escala: cli ? { ...cli.desc } : {}, fecha: b.fecha, validezDias: b.validezDias, hasta: sumarDias(b.fecha, b.validezDias), dolar: b.dolar,
     items: b.items.map(l => { const c = { ...l }; c.dispo = dispoDe(l); return c; }), notas: b.notas, sub: t.sub, borrador: !ed,
-    opciones: { mostrarDispo: !!b.mostrarDispo, sinDesc: !!b.sinDesc }
+    opciones: { mostrarDispo: !!b.mostrarDispo, sinDesc: !!b.sinDesc, conIva: !!b.conIva }
   };
 }
 // ---- disponibilidad (stock del depósito + sobre stock)

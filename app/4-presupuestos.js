@@ -201,7 +201,7 @@ function abrirEnCotizador(id) {
   if (p.estado === 'cerrado') { aviso('Este presupuesto ya está cerrado (vendido o no vendido): no se puede modificar. Podés copiarlo a uno nuevo.', 'err'); return; }
   if (!puedePisarBorrador()) return;
   const venc = estadoPresu(p) === 'vencido';
-  S.borrador = { editandoId: p.id, clienteId: p.clienteId, validezDias: p.validezDias, fecha: venc ? hoyISO() : p.fecha, dolar: venc ? S.dolar : p.dolar, items: p.items.map(l => ({ ...l })), notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc) };
+  S.borrador = { editandoId: p.id, clienteId: p.clienteId, validezDias: p.validezDias, fecha: venc ? hoyISO() : p.fecha, dolar: venc ? S.dolar : p.dolar, items: p.items.map(l => ({ ...l })), notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc), conIva: !!(p.opciones && p.opciones.conIva) };
   if (venc) recalcularBorrador(true);
   guardar('borrador'); ir('cotizador');
   if (venc) aviso('Estaba vencido: precios recalculados con la lista y el dólar de hoy. La validez corre desde hoy.', '');
@@ -235,7 +235,7 @@ function armarCopia(p, clienteId, precios) {
   const original = precios === 'original';
   S.borrador = { editandoId: null, clienteId, validezDias: p.validezDias, fecha: hoyISO(), dolar: original ? (Number(p.dolar) || S.dolar) : S.dolar,
     items: p.items.map(l => { const c = { ...l }; delete c.vendido; delete c.motivo; if (c.dispo && !c.dispo.manual) delete c.dispo; if (otro && c.manual) c.manual = false; return c; }),
-    notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc) };
+    notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc), conIva: !!(p.opciones && p.opciones.conIva) };
   // original: mismo dólar, mismos USD y descuentos; solo se recalcula el descuento si cambia el cliente
   if (!original) recalcularBorrador(true);
   else { const cli = cliente(clienteId); S.borrador.items.forEach(l => { if (otro) recalcDesc(l, cli); calcularLinea(l, S.borrador.dolar); }); }

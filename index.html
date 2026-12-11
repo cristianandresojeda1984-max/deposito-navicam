@@ -305,7 +305,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 08:57</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 09:29</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2313,6 +2313,7 @@ VISTAS.cotizador = function () {
       <span>días · hasta <b>${fechaAR(sumarDias(b.fecha, b.validezDias))}</b></span></div>
       <div class="muted" style="margin-top:6px;font-size:12px">Dentro de la validez se respeta el precio.</div>
       <label class="fila" style="margin-top:10px;cursor:pointer;gap:6px"><input type="checkbox" ${b.mostrarDispo ? 'checked' : ''} onchange="B().mostrarDispo=this.checked;guardar('borrador');pintar()"> <b>Mostrar disponibilidad al cliente</b></label>
+      <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Los precios siguen sin IVA; abajo se suma el IVA y el total final"><input type="checkbox" ${b.conIva ? 'checked' : ''} onchange="B().conIva=this.checked;guardar('borrador');pintar()"> <b>Mostrar IVA y total final</b></label>
       <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Pone todos los descuentos en 0 (precio de lista). Se puede volver atrás destildando."><input type="checkbox" ${b.sinDesc ? 'checked' : ''} onchange="cambiarSinDesc(this.checked)"> <b>Sin descuentos</b> <span class="muted" style="font-size:12px">(todo a precio de lista)</span></label></div>
     <div class="panel"><span class="lbl">Escala de descuentos del cliente (se aplica sola según la D del código)</span>
       <div class="fila">${cli ? chipsEscala(cli) : '<span class="muted">Elegí un cliente</span>'}</div>
@@ -2546,7 +2547,7 @@ function armarDesdeBorrador() {
     id: ed ? ed.id : null, num: ed ? ed.num : null, vendedor: (ed && ed.vendedor) || usuarioActual(), clienteId: b.clienteId, clienteNombre: cli ? cli.nombre : '', categoria: cli ? cli.categoria : '',
     escala: cli ? { ...cli.desc } : {}, fecha: b.fecha, validezDias: b.validezDias, hasta: sumarDias(b.fecha, b.validezDias), dolar: b.dolar,
     items: b.items.map(l => { const c = { ...l }; c.dispo = dispoDe(l); return c; }), notas: b.notas, sub: t.sub, borrador: !ed,
-    opciones: { mostrarDispo: !!b.mostrarDispo, sinDesc: !!b.sinDesc }
+    opciones: { mostrarDispo: !!b.mostrarDispo, sinDesc: !!b.sinDesc, conIva: !!b.conIva }
   };
 }
 // ---- disponibilidad (stock del depósito + sobre stock)
@@ -3030,7 +3031,7 @@ function abrirEnCotizador(id) {
   if (p.estado === 'cerrado') { aviso('Este presupuesto ya está cerrado (vendido o no vendido): no se puede modificar. Podés copiarlo a uno nuevo.', 'err'); return; }
   if (!puedePisarBorrador()) return;
   const venc = estadoPresu(p) === 'vencido';
-  S.borrador = { editandoId: p.id, clienteId: p.clienteId, validezDias: p.validezDias, fecha: venc ? hoyISO() : p.fecha, dolar: venc ? S.dolar : p.dolar, items: p.items.map(l => ({ ...l })), notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc) };
+  S.borrador = { editandoId: p.id, clienteId: p.clienteId, validezDias: p.validezDias, fecha: venc ? hoyISO() : p.fecha, dolar: venc ? S.dolar : p.dolar, items: p.items.map(l => ({ ...l })), notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc), conIva: !!(p.opciones && p.opciones.conIva) };
   if (venc) recalcularBorrador(true);
   guardar('borrador'); ir('cotizador');
   if (venc) aviso('Estaba vencido: precios recalculados con la lista y el dólar de hoy. La validez corre desde hoy.', '');
@@ -3064,7 +3065,7 @@ function armarCopia(p, clienteId, precios) {
   const original = precios === 'original';
   S.borrador = { editandoId: null, clienteId, validezDias: p.validezDias, fecha: hoyISO(), dolar: original ? (Number(p.dolar) || S.dolar) : S.dolar,
     items: p.items.map(l => { const c = { ...l }; delete c.vendido; delete c.motivo; if (c.dispo && !c.dispo.manual) delete c.dispo; if (otro && c.manual) c.manual = false; return c; }),
-    notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc) };
+    notas: p.notas || '', mostrarDispo: !!(p.opciones && p.opciones.mostrarDispo), sinDesc: !!(p.opciones && p.opciones.sinDesc), conIva: !!(p.opciones && p.opciones.conIva) };
   // original: mismo dólar, mismos USD y descuentos; solo se recalcula el descuento si cambia el cliente
   if (!original) recalcularBorrador(true);
   else { const cli = cliente(clienteId); S.borrador.items.forEach(l => { if (otro) recalcDesc(l, cli); calcularLinea(l, S.borrador.dolar); }); }
@@ -3110,6 +3111,9 @@ function recalcularBorrador(conLista) {
 
 // ============ Lo que recibe el cliente: vista, PDF, WhatsApp y Excel ============
 // Nunca muestra el dólar. Todos los precios son sin IVA, aclarando "+ IVA".
+function conIva(p) { return !!(p.opciones && p.opciones.conIva); }
+const LEYENDA_IVA = 'El total final incluye IVA. El importe no contempla posibles percepciones de Ingresos Brutos, que se aplicarán en la factura según corresponda.';
+const TASA_IVA = 0.21;
 function verDispo(p) { return !!(p.opciones && p.opciones.mostrarDispo); }
 function pctTxt(n) { n = Number(n) || 0; return n ? '-' + fmt(n, n % 1 ? 1 : 0) + '%' : '0%'; }
 function hojaCliente(p) {
@@ -3131,7 +3135,10 @@ function hojaCliente(p) {
       <div class="tot">
         <div><span class="gris">Total a precio de lista</span><span>${fmt(t.lista)}</span></div>
         <div style="color:#0f6b3d;font-weight:600"><span>Su ahorro</span><span>-${fmt(t.ahorro)}</span></div>
-        <div style="border-top:2px solid #141a26;padding-top:9px;font-size:18px;font-weight:700"><span>Total</span><span>$ ${fmt(t.sub)} + IVA</span></div></div></div>
+        <div style="border-top:2px solid #141a26;padding-top:9px;font-size:18px;font-weight:700"><span>${conIva(p) ? 'Subtotal' : 'Total'}</span><span>$ ${fmt(t.sub)} + IVA</span></div>
+        ${conIva(p) ? `<div><span class="gris">IVA 21 %</span><span>$ ${fmt(t.sub * TASA_IVA)}</span></div>
+        <div style="border-top:2px solid #141a26;padding-top:9px;font-size:20px;font-weight:700"><span>Total final</span><span>$ ${fmt(t.sub * (1 + TASA_IVA))}</span></div>` : ''}</div></div>
+    ${conIva(p) ? `<div style="font-size:12px;color:#4a5468;margin-top:8px;text-align:right">${LEYENDA_IVA}</div>` : ''}
     <div class="pie">${esc(S.ajustes.pie)}</div></div>`;
 }
 let presuVista = null;
@@ -3191,16 +3198,24 @@ function pdfPresupuesto(p) {
     alternateRowStyles: { fillColor: [255, 255, 255] }
   });
   let y = doc.lastAutoTable.finalY + 22;
-  if (y > H - 150) { doc.addPage(); y = 60; }
+  if (y > H - (conIva(p) ? 235 : 150)) { doc.addPage(); y = 60; }
   // totales
   const xT = W - M - 220;
   doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...gris);
   doc.text('Total a precio de lista', xT, y); doc.setTextColor(...tinta); doc.text(fmt(t.lista), W - M, y, { align: 'right' });
   y += 18; doc.setTextColor(...verde); doc.setFont('helvetica', 'bold'); doc.text('Su ahorro', xT, y); doc.text('-' + fmt(t.ahorro), W - M, y, { align: 'right' });
   y += 12; doc.setDrawColor(...tinta); doc.setLineWidth(1.5); doc.line(xT, y, W - M, y);
-  y += 20; doc.setTextColor(...tinta); doc.setFontSize(14); doc.text('Total', xT, y); doc.text('$ ' + fmt(t.sub) + ' + IVA', W - M, y, { align: 'right' });
+  y += 20; doc.setTextColor(...tinta); doc.setFontSize(14); doc.text(conIva(p) ? 'Subtotal' : 'Total', xT, y); doc.text('$ ' + fmt(t.sub) + ' + IVA', W - M, y, { align: 'right' });
+  const yTot = y;
+  if (conIva(p)) {
+    y += 18; doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...gris); doc.text('IVA 21 %', xT, y); doc.setTextColor(...tinta); doc.text('$ ' + fmt(t.sub * TASA_IVA), W - M, y, { align: 'right' });
+    y += 12; doc.setDrawColor(...tinta); doc.setLineWidth(1.5); doc.line(xT, y, W - M, y);
+    y += 20; doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('Total final', xT, y); doc.text('$ ' + fmt(t.sub * (1 + TASA_IVA)), W - M, y, { align: 'right' });
+    y += 16; doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...gris);
+    const ly = doc.splitTextToSize(LEYENDA_IVA, W - M - xT); doc.text(ly, xT, y); y += ly.length * 10;
+  }
   // nota y observaciones (a la izquierda)
-  let yN = y - 50; doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gris);
+  let yN = yTot - 50; doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gris);
   doc.text('Todos los precios son en pesos + IVA.', M, yN);
   if (p.notas) { yN += 18; doc.setFont('helvetica', 'bold'); doc.setTextColor(...tinta); doc.text('Observaciones:', M, yN); const wo = doc.getTextWidth('Observaciones: '); doc.setFont('helvetica', 'normal');
     doc.text(doc.splitTextToSize(p.notas, xT - M - wo - 16), M + wo, yN); }
@@ -3255,7 +3270,8 @@ function exportarPresupuesto(p) {
   const filas = [['Presupuesto', p.borrador ? '(sin guardar)' : numPresu(p)], ['Cliente', p.clienteNombre], ['Fecha', fechaAR(p.fecha)], ['Válido hasta', fechaAR(p.hasta)], ['Precios en pesos + IVA'], [],
     ['N.º', 'Código', 'Descripción', 'Marca', 'Reemplaza a', 'Cant', 'Precio lista', 'D', 'Desc %', 'Unitario + IVA', 'Subtotal + IVA'].concat(verDispo(p) ? ['Disponibilidad'] : [])];
   p.items.forEach((l, i) => filas.push([i + 1, valorCelda(l.cod), l.desc, marcaDe(l), l.reemplazaA ? valorCelda(l.reemplazaA) : '', l.cant, l.listaArs, (l.marca || 'IVECO') === 'IVECO' && l.D ? l.D : '—', l.descPct, l.unit, l.sub].concat(verDispo(p) ? [textoDispo(l)] : [])));
-  filas.push([], ['', '', '', '', '', '', '', '', '', 'Total a precio de lista', t.lista], ['', '', '', '', '', '', '', '', '', 'Su ahorro', -t.ahorro], ['', '', '', '', '', '', '', '', '', 'Total + IVA', t.sub]);
+  filas.push([], ['', '', '', '', '', '', '', '', '', 'Total a precio de lista', t.lista], ['', '', '', '', '', '', '', '', '', 'Su ahorro', -t.ahorro], ['', '', '', '', '', '', '', '', '', conIva(p) ? 'Subtotal + IVA' : 'Total + IVA', t.sub]);
+  if (conIva(p)) filas.push(['', '', '', '', '', '', '', '', '', 'IVA 21 %', Math.round(t.sub * TASA_IVA * 100) / 100], ['', '', '', '', '', '', '', '', '', 'Total final', Math.round(t.sub * (1 + TASA_IVA) * 100) / 100], [], [LEYENDA_IVA]);
   if (p.notas) filas.push([], ['Observaciones', p.notas]);
   const ws = XLSX.utils.aoa_to_sheet(filas); ws['!cols'] = [{ wch: 5 }, { wch: 14 }, { wch: 42 }, { wch: 10 }, { wch: 14 }, { wch: 6 }, { wch: 14 }, { wch: 4 }, { wch: 8 }, { wch: 22 }, { wch: 16 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Presupuesto');
@@ -4538,7 +4554,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-11 08:57';
+const VERSION_APP = '2026-12-11 09:29';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
