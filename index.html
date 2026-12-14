@@ -269,6 +269,16 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
 .pc-cuerpo{padding:12px 14px 14px;border-bottom:1px solid var(--line);background:var(--bg)}
 @media (max-width:820px){.pc-fila{grid-template-columns:14px 80px minmax(0,1fr) 18px}.pc-fila .pc-fecha,.pc-fila .pc-ren,.pc-fila .pc-tot,.pc-fila .tag{display:none}}
 
+/* selección tipo Excel */
+table.tsel{user-select:none}
+table.tsel td.sel{background:rgba(90,150,255,.22)!important;box-shadow:inset 0 0 0 1px rgba(110,165,255,.75)}
+table.tsel td.sel-nro{width:34px;text-align:center;color:var(--muted);font-size:11px;cursor:e-resize;background:var(--panel2)}
+table.tsel th[data-c]{cursor:s-resize}
+.sel-orden{display:inline-block;padding:0 4px;border-radius:4px;opacity:.55;cursor:pointer}
+.sel-orden:hover{opacity:1;background:var(--panel2)}
+.sel-barra{position:sticky;bottom:0;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:0;font-size:13px}
+.sel-barra:not(:empty){padding:8px 12px;margin-top:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 -4px 14px rgba(0,0,0,.25)}
+
 </style>
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
@@ -305,7 +315,7 @@ td .lp-cant button{width:24px;font-size:15px}td .lp-cant .in{width:40px;padding:
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-11 12:44</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-14 11:13</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -1476,17 +1486,36 @@ function informePedido() {
       <div class="panel kpi" ${n('sin') + n('noexiste') ? 'style="border-color:var(--red)"' : ''}><small>Sin stock / no existen</small><b>${n('sin') + n('noexiste')}</b><span>${n('noexiste') ? n('noexiste') + ' código' + (n('noexiste') > 1 ? 's' : '') + ' no existe' + (n('noexiste') > 1 ? 'n' : '') : 'no hay nada'}</span></div></div>
     <div class="fila" style="margin-bottom:10px">
       <span class="muted">Ordenar:</span><button class="chip ${pedido.orden === 'ubic' ? 'on' : ''}" onclick="pedido.orden='ubic';pedido.dir='asc';pintar()">Por ubicación (para recorrer)</button><button class="chip ${pedido.orden === 'sobre' ? 'on' : ''}" onclick="pedido.orden='sobre';pedido.dir='asc';pintar()">Por cajón</button><button class="chip ${pedido.orden === 'orig' ? 'on' : ''}" onclick="pedido.orden='orig';pedido.dir='asc';pintar()">Como lo pegué</button>
-      <span class="muted" style="font-size:12px">o tocá el título de una columna</span>
+      <span class="muted" style="font-size:12px">o tocá la flechita ↕ de una columna</span>
       <span style="margin-left:auto" class="fila"><button class="btn" onclick="pdfPedido()">🖨 PDF para armar</button><button class="btn" onclick="excelPedido()">⬇ Excel</button><button class="btn" onclick="excelFaltantes()" ${n('parcial') + n('sin') + n('noexiste') ? '' : 'disabled'}>⬇ Excel de faltantes</button><button class="btn azul" onclick="pedidoACotizador()">Pasar al cotizador</button><button class="btn pri" onclick="guardarPedido()">💾 ${pedido.editandoId ? 'Guardar cambios del pedido' : 'Guardar pedido'}</button></span></div>
-    <div class="panel tabla-scroll"><table class="t"><tr>${[['cod', 'Código'], ['desc', 'Descripción'], ['cant', 'Pedido', 'der'], ['total', 'Stock total', 'der'], ['sobre', 'En sobre stock'], ['ubic', 'En estantería'], ['estado', 'Estado']]
-      .map(([k, t, c]) => `<th class="${c || ''}" style="cursor:pointer;user-select:none;white-space:nowrap${pedido.orden === k ? ';color:var(--amber)' : ''}" title="Ordenar por ${t.toLowerCase()} (tocá de nuevo para invertir)" onclick="ordenarPedido('${k}')">${t} ${pedido.orden === k ? (pedido.dir === 'desc' ? '▼' : '▲') : '<span style="opacity:.35">↕</span>'}</th>`).join('')}</tr>
-    ${l.map(f => `<tr><td class="num" style="color:var(--amber)">${esc(f.cod)}${f.veces > 1 ? `<div class="muted" style="font-size:11px">sumado de ${f.veces} renglones</div>` : ''}</td>
-      <td>${esc(f.desc || '')}${f.obs ? `<div style="font-size:12px;color:var(--blue,#7cb4ff)">Obs.: ${esc(f.obs)}</div>` : ''}${f.reemplazo ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(f.reemplazo)}</span></div>` : ''}</td>
-      <td class="der num"><b>${num(f.cant)}</b></td>
-      <td class="der num">${num(f.total)}</td>
-      <td style="font-size:13px">${f.cajones.length ? f.cajones.map(x => `<a href="#" class="link-cajon" style="display:inline;padding:0" data-c="${esc(x.cajon)}" data-cod="${esc(f.cod)}" onclick="abrirCajon(this.dataset.c,this.dataset.cod);return false">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))} · <b>${x.cant} u.</b></a>`).join('<br>') : '<span class="muted">—</span>'}</td>
-      <td style="font-size:13px">${f.estanteria === null ? '<span class="muted">—</span>' : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
-      <td><span class="tag ${EST_PED[f.estado][1]}">${EST_PED[f.estado][0]}</span>${f.estado === 'parcial' ? `<div class="muted" style="font-size:12px">falta${f.falta > 1 ? 'n' : ''} ${num(f.falta)}</div>` : ''}</td></tr>`).join('')}</table></div>`;
+    <div class="fila" style="margin-bottom:6px;gap:8px;flex-wrap:wrap">
+      <span class="muted" style="font-size:12px">Seleccioná como en Excel: clic, arrastrar, Shift o Ctrl · título = columna · número = fila · Ctrl+A todo · <b>Ctrl+C copia</b></span>
+      <span style="margin-left:auto" class="fila"><button class="btn chico" onclick="faltantesIveco()" ${n('parcial') + n('sin') + n('noexiste') ? '' : 'disabled'} title="Consulta en Iveco los renglones sin stock, parciales o que no existen">🔎 Faltantes en Iveco</button></span></div>
+    <div class="panel tabla-scroll"><table class="t tsel" id="tPed"><tr><th style="width:34px"></th>${[['cod', 'Código'], ['desc', 'Descripción'], ['cant', 'Pedido', 'der'], ['total', 'Stock total', 'der'], ['sobre', 'En sobre stock'], ['ubic', 'En estantería'], ['estado', 'Estado']]
+      .map(([k, t, c], i) => `<th data-c="${i}" class="${c || ''}" style="cursor:cell;user-select:none;white-space:nowrap${pedido.orden === k ? ';color:var(--amber)' : ''}" title="Clic: seleccionar la columna">${t} <span class="sel-orden" title="Ordenar por ${t.toLowerCase()} (tocá de nuevo para invertir)" onclick="ordenarPedido('${k}')">${pedido.orden === k ? (pedido.dir === 'desc' ? '▼' : '▲') : '↕'}</span></th>`).join('')}</tr>
+    ${l.map((f, i) => `<tr data-fila="${i}"><td data-c="-1" class="sel-nro" title="Seleccionar la fila">${i + 1}</td><td data-c="0" data-t="txt" data-v="${esc(f.cod)}" class="num" style="color:var(--amber)">${esc(f.cod)}${f.veces > 1 ? `<div class="muted" style="font-size:11px">sumado de ${f.veces} renglones</div>` : ''}</td>
+      <td data-c="1" data-v="${esc(f.desc || '')}">${esc(f.desc || '')}${f.obs ? `<div style="font-size:12px;color:var(--blue,#7cb4ff)">Obs.: ${esc(f.obs)}</div>` : ''}${f.reemplazo ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(f.reemplazo)}</span></div>` : ''}</td>
+      <td data-c="2" data-v="${f.cant}" class="der num"><b>${num(f.cant)}</b></td>
+      <td data-c="3" data-v="${f.total === null ? '' : f.total}" class="der num">${num(f.total)}</td>
+      <td data-c="4" style="font-size:13px">${f.cajones.length ? f.cajones.map(x => `<a href="#" class="link-cajon" style="display:inline;padding:0" data-c="${esc(x.cajon)}" data-cod="${esc(f.cod)}" onclick="abrirCajon(this.dataset.c,this.dataset.cod);return false">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))} · <b>${x.cant} u.</b></a>`).join('<br>') : '<span class="muted">—</span>'}</td>
+      <td data-c="5" style="font-size:13px">${f.estanteria === null ? '<span class="muted">—</span>' : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
+      <td data-c="6" data-v="${esc(EST_PED[f.estado][0].replace(/^[^\wÁ-ú]+/, ''))}"><span class="tag ${EST_PED[f.estado][1]}">${EST_PED[f.estado][0]}</span>${f.estado === 'parcial' ? `<div class="muted" style="font-size:12px">falta${f.falta > 1 ? 'n' : ''} ${num(f.falta)}</div>` : ''}</td></tr>`).join('')}</table></div>
+    <div id="selPedBar" class="sel-barra"></div>${(queueMicrotask(() => selPrep('tPed', barraSelPedido)), '')}`;
+}
+// barra de abajo (como la de Excel): recuento, suma y consultar en Iveco lo seleccionado
+function barraSelPedido(i) {
+  const b = document.getElementById('selPedBar'); if (!b) return;
+  if (!i.celdas) { b.innerHTML = ''; return; }
+  const l = filasPedidoOrdenadas(), cods = [...new Set(i.filas.map(r => l[r] && l[r].cod).filter(Boolean))];
+  b.innerHTML = `<span>Recuento: <b>${i.celdas}</b></span>${i.numeros ? `<span>Suma: <b>${fmt(i.suma, Number.isInteger(i.suma) ? 0 : 2)}</b></span>` : ''}
+    <button class="btn chico" onclick="selCopiar('tPed')">📋 Copiar</button>
+    <button class="btn chico pri" onclick="ivecoMasivoCon(${esc(JSON.stringify(cods))})">🔎 Consultar en Iveco (${cods.length > IVECO_MAX ? 'primeros ' + IVECO_MAX + ' de ' + cods.length : cods.length} código${cods.length === 1 ? '' : 's'})</button>
+    <button class="btn chico" onclick="selLimpiar('tPed')">✕</button>`;
+}
+function faltantesIveco() {
+  const cods = filasPedidoOrdenadas().filter(f => f.estado !== 'ok').map(f => f.cod);
+  if (!cods.length) return;
+  ivecoMasivoCon(cods);
 }
 function dPed(cod) { const d = String((infoArticulo(cod) || {}).D || '').trim(); return d && d !== '-' ? d : ''; }
 function pdfPedido() {
@@ -2340,6 +2369,13 @@ function ivecoFicha(cod) {
   ivecoPintarFicha(); ivecoSeguir([cod], ivecoPintarFicha, forzar);
 }
 // ---- consulta masiva (hasta 20)
+// abre la consulta masiva ya cargada con estos códigos y la lanza
+function ivecoMasivoCon(cods) {
+  cods = [...new Set((cods || []).map(c => limpiarCodigo(c)).filter(c => c.length >= 2))];
+  if (!cods.length) return;
+  if (cods.length > IVECO_MAX) aviso(`Se consultan los primeros ${IVECO_MAX} de ${cods.length} códigos`, 'err');
+  ivc.masivo = { txt: cods.slice(0, IVECO_MAX).join('\n'), cods: null }; pintarIvecoMasivo(); consultarIvecoMasivo();
+}
 function abrirIvecoMasivo() { ivc.masivo = { txt: '', cods: null }; pintarIvecoMasivo(); setTimeout(() => { const t = document.getElementById('ivTxt'); if (t) t.focus(); }, 30); }
 function cerrarIvecoMasivo() { ivc.masivo = null; const e = document.getElementById('ivMas'); if (e) e.remove(); }
 function codigosDeTexto(t) {
@@ -2376,6 +2412,105 @@ function pintarIvecoMasivo() {
   el.innerHTML = `<div class="panel" style="width:min(980px,100%)"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🔎 Stock Iveco</b><button class="btn chico" onclick="cerrarIvecoMasivo()">✕</button></div>${cuerpo}</div>`;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ivc.masivo) cerrarIvecoMasivo(); });
+
+// ============ Selección tipo Excel en tablas ============
+// Clic en una celda, arrastrar o Shift+clic = rango · Ctrl+clic = sumar · clic en el título = columna ·
+// clic en el número de fila = fila · Ctrl+A = todo · Ctrl+C = copiar (se pega en Excel con filas y columnas).
+// La tabla necesita: id, <tr data-fila> en las filas de datos, celdas con data-c="n" y (opcional) data-v con el valor a copiar
+// y data-t="txt" en las que no se suman (códigos).
+const SEL = {};   // id de tabla -> { rangos: [[r1,c1,r2,c2]], ancla: [r,c], arrastrando, alCambiar }
+
+function selPrep(id, alCambiar) {
+  const t = document.getElementById(id); if (!t) return;
+  const s = SEL[id] || (SEL[id] = { rangos: [], ancla: null });
+  s.alCambiar = alCambiar;
+  if (!t.dataset.sel) {
+    t.dataset.sel = '1';
+    t.addEventListener('mousedown', e => selMouse(id, e));
+    t.addEventListener('mouseover', e => { if (s.arrastrando) selArrastre(id, e); });
+  }
+  selPintar(id);
+}
+function selCelda(e) { const td = e.target.closest('td[data-c],th[data-c]'); if (!td) return null; const tr = td.closest('tr'); return { td, r: tr.dataset.fila === undefined ? -1 : +tr.dataset.fila, c: +td.dataset.c, th: td.tagName === 'TH' }; }
+function selFilas(id) { const t = document.getElementById(id); return t ? t.querySelectorAll('tr[data-fila]').length : 0; }
+function selCols(id) { const t = document.getElementById(id); return t ? t.querySelectorAll('th[data-c]').length : 0; }
+function selMouse(id, e) {
+  if (e.button !== 0) return;
+  if (e.target.closest('a,button,input,select,.sel-orden')) return;   // links, botones y la flechita de ordenar siguen andando
+  const x = selCelda(e); if (!x) return;
+  const s = SEL[id], nf = selFilas(id), nc = selCols(id);
+  let rango;
+  if (x.th) rango = [0, x.c, nf - 1, x.c];                        // título = columna entera
+  else if (x.c === -1) rango = [x.r, 0, x.r, nc - 1];             // número de fila = fila entera
+  else rango = [x.r, x.c, x.r, x.c];
+  if (e.shiftKey && s.ancla && !x.th && x.c !== -1) rango = [s.ancla[0], s.ancla[1], x.r, x.c];
+  else s.ancla = x.th ? [0, x.c] : [x.r, Math.max(0, x.c)];
+  if (e.ctrlKey || e.metaKey) s.rangos.push(rango);
+  else if (e.shiftKey && s.rangos.length) s.rangos[s.rangos.length - 1] = rango;
+  else s.rangos = [rango];
+  s.arrastrando = !x.th && x.c !== -1; s.modoFila = x.c === -1;
+  if (x.c === -1 && !x.th) { s.arrastrando = true; }
+  e.preventDefault(); selPintar(id);
+}
+function selArrastre(id, e) {
+  const x = selCelda(e); if (!x || x.th) return;
+  const s = SEL[id], r = s.rangos[s.rangos.length - 1]; if (!r) return;
+  if (s.modoFila) { r[2] = x.r; } else { r[2] = x.r; r[3] = Math.max(0, x.c); }
+  selPintar(id);
+}
+document.addEventListener('mouseup', () => { Object.values(SEL).forEach(s => { s.arrastrando = false; }); });
+function selTiene(s, r, c) { return s.rangos.some(([r1, c1, r2, c2]) => r >= Math.min(r1, r2) && r <= Math.max(r1, r2) && c >= Math.min(c1, c2) && c <= Math.max(c1, c2)); }
+function selPintar(id) {
+  const t = document.getElementById(id), s = SEL[id]; if (!t || !s) return;
+  t.querySelectorAll('tr[data-fila]').forEach(tr => {
+    const r = +tr.dataset.fila;
+    tr.querySelectorAll('td[data-c]').forEach(td => { const c = +td.dataset.c; if (c >= 0) td.classList.toggle('sel', selTiene(s, r, c)); });
+  });
+  if (s.alCambiar) s.alCambiar(selInfo(id));
+}
+function selLimpiar(id) { if (SEL[id]) { SEL[id].rangos = []; selPintar(id); } }
+function selValor(td) { return td.dataset.v !== undefined ? td.dataset.v : td.innerText.replace(/\s+/g, ' ').trim(); }
+// devuelve { celdas, filas: [nro de fila], matriz: [[texto]] , suma, numeros }
+function selInfo(id) {
+  const t = document.getElementById(id), s = SEL[id];
+  const out = { celdas: 0, filas: [], matriz: [], suma: 0, numeros: 0 };
+  if (!t || !s || !s.rangos.length) return out;
+  const cols = new Set();
+  const trs = [...t.querySelectorAll('tr[data-fila]')];
+  trs.forEach(tr => { const r = +tr.dataset.fila; tr.querySelectorAll('td[data-c]').forEach(td => { const c = +td.dataset.c; if (c >= 0 && selTiene(s, r, c)) cols.add(c); }); });
+  const lc = [...cols].sort((a, b) => a - b);
+  trs.forEach(tr => {
+    const r = +tr.dataset.fila; const fila = []; let alguna = false;
+    lc.forEach(c => {
+      const td = tr.querySelector(`td[data-c="${c}"]`);
+      if (td && selTiene(s, r, c)) {
+        alguna = true; out.celdas++; const v = selValor(td); fila.push(v);
+        const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.'));
+        if (td.dataset.t !== 'txt' && v !== '' && /^-?[\d.,]+$/.test(String(v).trim()) && isFinite(n)) { out.suma += n; out.numeros++; }
+      } else fila.push('');
+    });
+    if (alguna) { out.filas.push(r); out.matriz.push(fila); }
+  });
+  return out;
+}
+function selCopiar(id) {
+  const i = selInfo(id); if (!i.celdas) return false;
+  const txt = i.matriz.map(f => f.join('\t')).join('\r\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+    () => aviso(`Copiado: ${i.celdas} celda${i.celdas === 1 ? '' : 's'}`, 'ok'),
+    () => { const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); aviso('Copiado', 'ok'); });
+  return true;
+}
+// Ctrl+A / Ctrl+C / Esc sobre la tabla que tenga selección (si no estás escribiendo en un cuadro)
+document.addEventListener('keydown', e => {
+  const enCuadro = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+  if (enCuadro) return;
+  const ids = Object.keys(SEL).filter(k => document.getElementById(k)); if (!ids.length) return;
+  const id = ids[ids.length - 1], s = SEL[id];
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); s.rangos = [[0, 0, selFilas(id) - 1, selCols(id) - 1]]; selPintar(id); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && s.rangos.length && !String(window.getSelection())) { e.preventDefault(); selCopiar(id); }
+  else if (e.key === 'Escape' && s.rangos.length) selLimpiar(id);
+});
 
 // ============ Cotizador ============
 function borradorVacio(clienteId) {
@@ -4666,7 +4801,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-11 12:44';
+const VERSION_APP = '2026-12-14 11:13';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

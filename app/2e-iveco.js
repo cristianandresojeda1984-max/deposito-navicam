@@ -58,6 +58,13 @@ function ivecoFicha(cod) {
   ivecoPintarFicha(); ivecoSeguir([cod], ivecoPintarFicha, forzar);
 }
 // ---- consulta masiva (hasta 20)
+// abre la consulta masiva ya cargada con estos códigos y la lanza
+function ivecoMasivoCon(cods) {
+  cods = [...new Set((cods || []).map(c => limpiarCodigo(c)).filter(c => c.length >= 2))];
+  if (!cods.length) return;
+  if (cods.length > IVECO_MAX) aviso(`Se consultan los primeros ${IVECO_MAX} de ${cods.length} códigos`, 'err');
+  ivc.masivo = { txt: cods.slice(0, IVECO_MAX).join('\n'), cods: null }; pintarIvecoMasivo(); consultarIvecoMasivo();
+}
 function abrirIvecoMasivo() { ivc.masivo = { txt: '', cods: null }; pintarIvecoMasivo(); setTimeout(() => { const t = document.getElementById('ivTxt'); if (t) t.focus(); }, 30); }
 function cerrarIvecoMasivo() { ivc.masivo = null; const e = document.getElementById('ivMas'); if (e) e.remove(); }
 function codigosDeTexto(t) {

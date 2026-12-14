@@ -96,17 +96,36 @@ function informePedido() {
       <div class="panel kpi" ${n('sin') + n('noexiste') ? 'style="border-color:var(--red)"' : ''}><small>Sin stock / no existen</small><b>${n('sin') + n('noexiste')}</b><span>${n('noexiste') ? n('noexiste') + ' código' + (n('noexiste') > 1 ? 's' : '') + ' no existe' + (n('noexiste') > 1 ? 'n' : '') : 'no hay nada'}</span></div></div>
     <div class="fila" style="margin-bottom:10px">
       <span class="muted">Ordenar:</span><button class="chip ${pedido.orden === 'ubic' ? 'on' : ''}" onclick="pedido.orden='ubic';pedido.dir='asc';pintar()">Por ubicación (para recorrer)</button><button class="chip ${pedido.orden === 'sobre' ? 'on' : ''}" onclick="pedido.orden='sobre';pedido.dir='asc';pintar()">Por cajón</button><button class="chip ${pedido.orden === 'orig' ? 'on' : ''}" onclick="pedido.orden='orig';pedido.dir='asc';pintar()">Como lo pegué</button>
-      <span class="muted" style="font-size:12px">o tocá el título de una columna</span>
+      <span class="muted" style="font-size:12px">o tocá la flechita ↕ de una columna</span>
       <span style="margin-left:auto" class="fila"><button class="btn" onclick="pdfPedido()">🖨 PDF para armar</button><button class="btn" onclick="excelPedido()">⬇ Excel</button><button class="btn" onclick="excelFaltantes()" ${n('parcial') + n('sin') + n('noexiste') ? '' : 'disabled'}>⬇ Excel de faltantes</button><button class="btn azul" onclick="pedidoACotizador()">Pasar al cotizador</button><button class="btn pri" onclick="guardarPedido()">💾 ${pedido.editandoId ? 'Guardar cambios del pedido' : 'Guardar pedido'}</button></span></div>
-    <div class="panel tabla-scroll"><table class="t"><tr>${[['cod', 'Código'], ['desc', 'Descripción'], ['cant', 'Pedido', 'der'], ['total', 'Stock total', 'der'], ['sobre', 'En sobre stock'], ['ubic', 'En estantería'], ['estado', 'Estado']]
-      .map(([k, t, c]) => `<th class="${c || ''}" style="cursor:pointer;user-select:none;white-space:nowrap${pedido.orden === k ? ';color:var(--amber)' : ''}" title="Ordenar por ${t.toLowerCase()} (tocá de nuevo para invertir)" onclick="ordenarPedido('${k}')">${t} ${pedido.orden === k ? (pedido.dir === 'desc' ? '▼' : '▲') : '<span style="opacity:.35">↕</span>'}</th>`).join('')}</tr>
-    ${l.map(f => `<tr><td class="num" style="color:var(--amber)">${esc(f.cod)}${f.veces > 1 ? `<div class="muted" style="font-size:11px">sumado de ${f.veces} renglones</div>` : ''}</td>
-      <td>${esc(f.desc || '')}${f.obs ? `<div style="font-size:12px;color:var(--blue,#7cb4ff)">Obs.: ${esc(f.obs)}</div>` : ''}${f.reemplazo ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(f.reemplazo)}</span></div>` : ''}</td>
-      <td class="der num"><b>${num(f.cant)}</b></td>
-      <td class="der num">${num(f.total)}</td>
-      <td style="font-size:13px">${f.cajones.length ? f.cajones.map(x => `<a href="#" class="link-cajon" style="display:inline;padding:0" data-c="${esc(x.cajon)}" data-cod="${esc(f.cod)}" onclick="abrirCajon(this.dataset.c,this.dataset.cod);return false">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))} · <b>${x.cant} u.</b></a>`).join('<br>') : '<span class="muted">—</span>'}</td>
-      <td style="font-size:13px">${f.estanteria === null ? '<span class="muted">—</span>' : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
-      <td><span class="tag ${EST_PED[f.estado][1]}">${EST_PED[f.estado][0]}</span>${f.estado === 'parcial' ? `<div class="muted" style="font-size:12px">falta${f.falta > 1 ? 'n' : ''} ${num(f.falta)}</div>` : ''}</td></tr>`).join('')}</table></div>`;
+    <div class="fila" style="margin-bottom:6px;gap:8px;flex-wrap:wrap">
+      <span class="muted" style="font-size:12px">Seleccioná como en Excel: clic, arrastrar, Shift o Ctrl · título = columna · número = fila · Ctrl+A todo · <b>Ctrl+C copia</b></span>
+      <span style="margin-left:auto" class="fila"><button class="btn chico" onclick="faltantesIveco()" ${n('parcial') + n('sin') + n('noexiste') ? '' : 'disabled'} title="Consulta en Iveco los renglones sin stock, parciales o que no existen">🔎 Faltantes en Iveco</button></span></div>
+    <div class="panel tabla-scroll"><table class="t tsel" id="tPed"><tr><th style="width:34px"></th>${[['cod', 'Código'], ['desc', 'Descripción'], ['cant', 'Pedido', 'der'], ['total', 'Stock total', 'der'], ['sobre', 'En sobre stock'], ['ubic', 'En estantería'], ['estado', 'Estado']]
+      .map(([k, t, c], i) => `<th data-c="${i}" class="${c || ''}" style="cursor:cell;user-select:none;white-space:nowrap${pedido.orden === k ? ';color:var(--amber)' : ''}" title="Clic: seleccionar la columna">${t} <span class="sel-orden" title="Ordenar por ${t.toLowerCase()} (tocá de nuevo para invertir)" onclick="ordenarPedido('${k}')">${pedido.orden === k ? (pedido.dir === 'desc' ? '▼' : '▲') : '↕'}</span></th>`).join('')}</tr>
+    ${l.map((f, i) => `<tr data-fila="${i}"><td data-c="-1" class="sel-nro" title="Seleccionar la fila">${i + 1}</td><td data-c="0" data-t="txt" data-v="${esc(f.cod)}" class="num" style="color:var(--amber)">${esc(f.cod)}${f.veces > 1 ? `<div class="muted" style="font-size:11px">sumado de ${f.veces} renglones</div>` : ''}</td>
+      <td data-c="1" data-v="${esc(f.desc || '')}">${esc(f.desc || '')}${f.obs ? `<div style="font-size:12px;color:var(--blue,#7cb4ff)">Obs.: ${esc(f.obs)}</div>` : ''}${f.reemplazo ? `<div><span class="tag t-amber">Tiene reemplazo: ${esc(f.reemplazo)}</span></div>` : ''}</td>
+      <td data-c="2" data-v="${f.cant}" class="der num"><b>${num(f.cant)}</b></td>
+      <td data-c="3" data-v="${f.total === null ? '' : f.total}" class="der num">${num(f.total)}</td>
+      <td data-c="4" style="font-size:13px">${f.cajones.length ? f.cajones.map(x => `<a href="#" class="link-cajon" style="display:inline;padding:0" data-c="${esc(x.cajon)}" data-cod="${esc(f.cod)}" onclick="abrirCajon(this.dataset.c,this.dataset.cod);return false">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))} · <b>${x.cant} u.</b></a>`).join('<br>') : '<span class="muted">—</span>'}</td>
+      <td data-c="5" style="font-size:13px">${f.estanteria === null ? '<span class="muted">—</span>' : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
+      <td data-c="6" data-v="${esc(EST_PED[f.estado][0].replace(/^[^\wÁ-ú]+/, ''))}"><span class="tag ${EST_PED[f.estado][1]}">${EST_PED[f.estado][0]}</span>${f.estado === 'parcial' ? `<div class="muted" style="font-size:12px">falta${f.falta > 1 ? 'n' : ''} ${num(f.falta)}</div>` : ''}</td></tr>`).join('')}</table></div>
+    <div id="selPedBar" class="sel-barra"></div>${(queueMicrotask(() => selPrep('tPed', barraSelPedido)), '')}`;
+}
+// barra de abajo (como la de Excel): recuento, suma y consultar en Iveco lo seleccionado
+function barraSelPedido(i) {
+  const b = document.getElementById('selPedBar'); if (!b) return;
+  if (!i.celdas) { b.innerHTML = ''; return; }
+  const l = filasPedidoOrdenadas(), cods = [...new Set(i.filas.map(r => l[r] && l[r].cod).filter(Boolean))];
+  b.innerHTML = `<span>Recuento: <b>${i.celdas}</b></span>${i.numeros ? `<span>Suma: <b>${fmt(i.suma, Number.isInteger(i.suma) ? 0 : 2)}</b></span>` : ''}
+    <button class="btn chico" onclick="selCopiar('tPed')">📋 Copiar</button>
+    <button class="btn chico pri" onclick="ivecoMasivoCon(${esc(JSON.stringify(cods))})">🔎 Consultar en Iveco (${cods.length > IVECO_MAX ? 'primeros ' + IVECO_MAX + ' de ' + cods.length : cods.length} código${cods.length === 1 ? '' : 's'})</button>
+    <button class="btn chico" onclick="selLimpiar('tPed')">✕</button>`;
+}
+function faltantesIveco() {
+  const cods = filasPedidoOrdenadas().filter(f => f.estado !== 'ok').map(f => f.cod);
+  if (!cods.length) return;
+  ivecoMasivoCon(cods);
 }
 function dPed(cod) { const d = String((infoArticulo(cod) || {}).D || '').trim(); return d && d !== '-' ? d : ''; }
 function pdfPedido() {
