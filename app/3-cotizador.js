@@ -14,6 +14,7 @@ VISTAS.cotizador = function () {
   const ed = b.editandoId ? S.presupuestos.find(p => p.id === b.editandoId) : null;
   const raros = cli ? ['5', '6', '7', '8', '9'].filter(d => descCliente(cli, d).raro) : [];
   const dobles = cli ? ['5', '6', '7', '8', '9'].filter(d => descCliente(cli, d).alternativas.length > 1) : [];
+  if (b.buscarIveco) setTimeout(ivecoCotizador, 0);
   main(`
   <div class="cab"><div><h1>${ed ? 'Editando presupuesto ' + numPresu(ed) : 'Presupuesto nuevo'}</h1>
     <p>${fechaAR(b.fecha)} · dólar del presupuesto <b>$ ${fmt(b.dolar)}</b>${b.dolar !== S.dolar ? ` <span class="tag t-amber">hoy $ ${fmt(S.dolar)}</span> <button class="btn chico" onclick="actualizarPreciosBorrador()">Actualizar precios a hoy</button>` : ''}</p></div>
@@ -33,6 +34,8 @@ VISTAS.cotizador = function () {
       <span>días · hasta <b>${fechaAR(sumarDias(b.fecha, b.validezDias))}</b></span></div>
       <div class="muted" style="margin-top:6px;font-size:12px">Dentro de la validez se respeta el precio.</div>
       <label class="fila" style="margin-top:10px;cursor:pointer;gap:6px"><input type="checkbox" ${b.mostrarDispo ? 'checked' : ''} onchange="B().mostrarDispo=this.checked;guardar('borrador');pintar()"> <b>Mostrar disponibilidad al cliente</b></label>
+      <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Lo que no tenemos (o no alcanza) se consulta solo en Iveco; si hay, pone 3 días"><input type="checkbox" ${b.buscarIveco ? 'checked' : ''} onchange="B().buscarIveco=this.checked;guardar('borrador');pintar()"> <b>Consultar en Iveco lo que no tenemos</b></label>
+      ${b.buscarIveco ? `<label class="fila" style="margin:4px 0 0 22px;cursor:pointer;gap:6px;font-size:13px"><input type="checkbox" ${b.ivecoCliente ? 'checked' : ''} onchange="B().ivecoCliente=this.checked;if(this.checked&&!B().mostrarDispo){B().mostrarDispo=true;aviso('Activé también “Mostrar disponibilidad al cliente”','ok')}guardar('borrador');pintar()"> que el cliente vea “disponible en Iveco”</label>` : ''}
       <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Los precios siguen sin IVA; abajo se suma el IVA y el total final"><input type="checkbox" ${b.conIva ? 'checked' : ''} onchange="B().conIva=this.checked;guardar('borrador');pintar()"> <b>Mostrar IVA y total final</b></label>
       <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Pone todos los descuentos en 0 (precio de lista). Se puede volver atrás destildando."><input type="checkbox" ${b.sinDesc ? 'checked' : ''} onchange="cambiarSinDesc(this.checked)"> <b>Sin descuentos</b> <span class="muted" style="font-size:12px">(todo a precio de lista)</span></label></div>
     <div class="panel"><span class="lbl">Escala de descuentos del cliente (se aplica sola según la D del código)</span>
@@ -267,7 +270,7 @@ function armarDesdeBorrador() {
     id: ed ? ed.id : null, num: ed ? ed.num : null, vendedor: (ed && ed.vendedor) || usuarioActual(), clienteId: b.clienteId, clienteNombre: cli ? cli.nombre : '', categoria: cli ? cli.categoria : '',
     escala: cli ? { ...cli.desc } : {}, fecha: b.fecha, validezDias: b.validezDias, hasta: sumarDias(b.fecha, b.validezDias), dolar: b.dolar,
     items: b.items.map(l => { const c = { ...l }; c.dispo = dispoDe(l); return c; }), notas: b.notas, sub: t.sub, borrador: !ed,
-    opciones: { mostrarDispo: !!b.mostrarDispo, sinDesc: !!b.sinDesc, conIva: !!b.conIva }
+    opciones: { mostrarDispo: !!b.mostrarDispo, sinDesc: !!b.sinDesc, conIva: !!b.conIva, buscarIveco: !!b.buscarIveco, ivecoCliente: !!b.ivecoCliente }
   };
 }
 // ---- disponibilidad (stock del depósito + sobre stock)
@@ -277,13 +280,52 @@ function dispoDe(l) {
   const inm = d.manual ? Math.min(l.cant, Math.max(0, Number(d.inmediata) || 0)) : Math.min(l.cant, Math.floor(stockTotal(l.cod)));
   return { manual: !!d.manual, inmediata: inm, dias: d.dias === undefined || d.dias === null ? '' : d.dias, sinAbast: !!d.sinAbast };
 }
-function textoDispo(l) {
+function textoDispo(l, verIveco) {
   const d = l.dispo || dispoDe(l); const resto = l.cant - d.inmediata; const dias = d.dias !== '' && d.dias !== undefined ? Number(d.dias) : null;
   const plazo = dias ? dias + (dias === 1 ? ' día' : ' días') : 'a confirmar';
   if (resto <= 0) return 'Inmediata';
+  const iv = l.iveco;
+  if (iv && !d.sinAbast) {   // consultado en Iveco: se aclaran las cantidades
+    const enIv = Math.min(resto, Math.max(0, Number(iv.stock) || 0)), falta = resto - enIv;
+    const p = [];
+    if (d.inmediata) p.push(`${d.inmediata} inmediata${d.inmediata > 1 ? 's' : ''}`);
+    if (enIv) p.push(`${enIv} en ${plazo}` + (verIveco ? ` (${enIv < resto || iv.stock < resto ? iv.stock + ' disp. en Iveco' : 'disponible en Iveco'})` : ''));
+    if (falta) p.push(`${falta} a confirmar` + (verIveco && !enIv ? ' (sin stock en Iveco)' : ''));
+    return p.join(', ');
+  }
   if (d.sinAbast) return d.inmediata ? `${d.inmediata} inmediata${d.inmediata > 1 ? 's' : ''}, resto sin abastecimiento` : 'Sin abastecimiento';
   if (!d.inmediata) return plazo;
   return `${d.inmediata} inmediata${d.inmediata > 1 ? 's' : ''}, resto ${dias ? 'en ' : ''}${plazo}`;
+}
+function lineaIveco(l, resto) {
+  if (!B().buscarIveco || resto <= 0) return '';
+  const iv = l.iveco;
+  if (!iv) return `<div style="font-size:12px;margin-top:3px" class="muted">⏳ consultando Iveco…</div>`;
+  const n = Math.max(0, Number(iv.stock) || 0);
+  return `<div style="font-size:12px;margin-top:3px">${n >= resto ? `<span class="ok-txt">✔ Disponible en Iveco</span> <span class="muted">(${fmt(n, 0)} unid.)</span>`
+    : n > 0 ? `<span style="color:var(--amber)">⚠ ${fmt(n, 0)} disp. en Iveco</span> <span class="muted">de ${resto} que faltan</span>` : '<span class="rojo-txt">✖ Sin stock en Iveco</span>'}${B().ivecoCliente ? '' : ' <span class="muted">· el cliente no lo ve</span>'}</div>`;
+}
+// consulta sola en Iveco los renglones que no alcanzan (con el tilde puesto); si hay, pone 3 días
+const ivCot = new Set();
+function ivecoCotizador() {
+  const b = B(); if (!b || !b.buscarIveco) return;
+  const cods = [...new Set(b.items.filter(l => !l.iveco && (l.cant - dispoDe(l).inmediata) > 0 && !ivCot.has(l.cod)).map(l => l.cod))];
+  if (!cods.length) return;
+  for (let k = 0; k < cods.length; k += IVECO_MAX) {
+    const lote = cods.slice(k, k + IVECO_MAX); lote.forEach(c => ivCot.add(c));
+    ivecoSeguir(lote, () => {
+      const bb = B(); if (!bb) return; let cambio = false;
+      bb.items.forEach(l => {
+        const x = ivc.res[l.cod]; if (!x || x.estado === 'pendiente' || l.iveco) return;
+        l.iveco = { stock: x.estado === 'ok' ? Math.max(0, Number(x.stock) || 0) : 0, ts: x.respondido || Date.now() }; cambio = true;
+        const d = dispoDe(l);
+        if (l.iveco.stock > 0 && (d.dias === '' || d.dias === undefined) && !d.sinAbast) l.dispo = { ...d, dias: 3 };
+      });
+      lote.forEach(c => { const x = ivc.res[c]; if (x && x.estado !== 'pendiente') ivCot.delete(c); });
+      if (cambio) { guardar('borrador'); if (vista === 'cotizador') pintar(); }
+      else if (ivc.activo === false) { lote.forEach(c => ivCot.delete(c)); }
+    });
+  }
 }
 function bloqueDispo(l, i) {
   const d = dispoDe(l); const resto = l.cant - d.inmediata;
@@ -292,7 +334,7 @@ function bloqueDispo(l, i) {
     <span class="muted">inmed.</span> <input class="in" type="number" min="0" max="${l.cant}" value="${d.inmediata}" title="Unidades disponibles ya (stock + sobre stock: ${fmt(stockTotal(l.cod), 0)})" style="width:52px;padding:2px 4px" onchange="ponerDispo(${i},'inmediata',this.value)">
     ${resto > 0 ? (d.sinAbast ? '' : `<span class="muted">resto en</span> <input class="in" type="number" min="0" value="${d.dias}" placeholder="días" style="width:56px;padding:2px 4px" onchange="ponerDispo(${i},'dias',this.value)"> <span class="muted">días</span>`)
       + `<label style="display:block;margin-top:3px;cursor:pointer;font-size:12px"><input type="checkbox" ${d.sinAbast ? 'checked' : ''} onchange="ponerDispo(${i},'sinAbast',this.checked)"> sin abastecimiento</label>` : ''}
-    ${d.manual ? ` <a href="#" style="font-size:11px" onclick="ponerDispo(${i},'auto');return false" title="Volver a calcular con el stock">↺</a>` : ''}</div>`;
+    ${d.manual ? ` <a href="#" style="font-size:11px" onclick="ponerDispo(${i},'auto');return false" title="Volver a calcular con el stock">↺</a>` : ''}${lineaIveco(l, resto)}</div>`;
 }
 function ponerDispo(i, campo, v) {
   const l = B().items[i]; const d = dispoDe(l);
