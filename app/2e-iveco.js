@@ -22,7 +22,7 @@ async function ivecoSeguir(cods, alPintar, forzar) {
       try { d = await ivecoPedir(cods, forzar); forzar = false; } catch (e) { aviso('Stock Iveco: ' + e.message, 'err'); break; }
       alPintar();
       if (!d.items.some(x => x.estado === 'pendiente') || !d.activo) break;
-      await esperar(3000);
+      await esperar(5000);
     }
   } finally { ivc.siguiendo.delete(clave); alPintar(); }
 }

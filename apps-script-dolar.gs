@@ -956,22 +956,29 @@ const IVECO_VALIDEZ = 2 * 3600 * 1000, IVECO_MAX = 20, IVECO_LATIDO_OK = 90 * 10
 function ivecoLatido() { return Number(props().getProperty('IVECO_LATIDO') || 0); }
 function ivecoConsulta(cods, por, completo, forzar) {
   const lista = [...new Set((Array.isArray(cods) ? cods : [cods]).map(c => cod(c)).filter(c => c && c.length >= 2))].slice(0, IVECO_MAX);
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
-  let filas;
-  try {
-    const todos = {}; leerDocs('iveco').forEach(x => { todos[x.id] = x; });
-    const ahora = Date.now();
-    lista.forEach(c => {
-      const x = todos[c];
-      const vigente = !forzar && x && x.estado !== 'pendiente' && (ahora - (x.respondido || 0)) < IVECO_VALIDEZ;
-      const esperando = x && x.estado === 'pendiente' && (ahora - (x.pedido || 0)) < 15 * 60 * 1000;
-      if (!vigente && !esperando) {
-        const d = { id: c, estado: 'pendiente', stock: x ? x.stock : null, desc: x ? x.desc : '', lista: x ? x.lista : null, neto: x ? x.neto : null, obs: '', pedido: ahora, respondido: x ? x.respondido : null, por: String(por || '').slice(0, 60) };
-        guardarDocServidor('iveco', d); todos[c] = d;
-      }
-    });
-    filas = lista.map(c => todos[c]);
-  } finally { lock.releaseLock(); }
+  // Se lee sin candado (la mayoría de las veces es solo leer); el candado se toma solo si hay que anotar pedidos
+  // nuevos, y por poco tiempo, para no trabar al resto de la app.
+  const todos = {}; leerDocs('iveco').forEach(x => { todos[x.id] = x; });
+  const ahora = Date.now();
+  const nuevos = lista.filter(c => {
+    const x = todos[c];
+    const vigente = !forzar && x && x.estado !== 'pendiente' && (ahora - (x.respondido || 0)) < IVECO_VALIDEZ;
+    const esperando = x && x.estado === 'pendiente' && (ahora - (x.pedido || 0)) < 15 * 60 * 1000;
+    return !vigente && !esperando;
+  });
+  if (nuevos.length) {
+    const lock = LockService.getScriptLock();
+    if (lock.tryLock(6000)) {
+      try {
+        nuevos.forEach(c => {
+          const x = todos[c];
+          const d = { id: c, estado: 'pendiente', stock: x ? x.stock : null, desc: x ? x.desc : '', lista: x ? x.lista : null, neto: x ? x.neto : null, obs: '', pedido: ahora, respondido: x ? x.respondido : null, por: String(por || '').slice(0, 60) };
+          guardarDocServidor('iveco', d); todos[c] = d;
+        });
+      } finally { lock.releaseLock(); }
+    } else nuevos.forEach(c => { todos[c] = Object.assign({}, todos[c] || { id: c }, { estado: 'pendiente' }); });   // se anota en la próxima vuelta
+  }
+  const filas = lista.map(c => todos[c] || { id: c, estado: 'pendiente' });
   const lat = ivecoLatido();
   return { ok: true, activo: (Date.now() - lat) < IVECO_LATIDO_OK, latido: lat,
     items: filas.map(x => {
@@ -986,10 +993,10 @@ function ivecoPuente(d) {
   if (tk.length < 24) return { ok: false, error: 'clave del puente inválida' };
   if (!guardado) P.setProperty('IVECO_TOKEN', tk);
   else if (guardado !== tk) return { ok: false, error: 'clave del puente incorrecta' };
-  if (d.sesion !== false) P.setProperty('IVECO_LATIDO', String(Date.now()));
-  else P.deleteProperty('IVECO_LATIDO');
+  if (d.sesion !== false) { if (Date.now() - ivecoLatido() > 20000) P.setProperty('IVECO_LATIDO', String(Date.now())); }
+  else if (ivecoLatido()) P.deleteProperty('IVECO_LATIDO');
   if (d.sub === 'respuestas') {
-    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    const lock = LockService.getScriptLock(); lock.waitLock(15000);
     try {
       (d.items || []).slice(0, 50).forEach(it => {
         const c = cod(it.cod); if (!c) return;

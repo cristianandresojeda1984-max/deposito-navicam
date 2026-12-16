@@ -682,7 +682,7 @@ async function ivSeguir(cods, pint) {
   const k = cods.join(','); if (IV.sig.has(k)) return; IV.sig.add(k);
   try { const fin = Date.now() + 180000;
     while (Date.now() < fin) { let d; try { d = await ivPedir(cods); } catch (e) { aviso('Stock Iveco: ' + e.message, 'err'); break; }
-      pint(); if (!d.items.some(x => x.estado === 'pendiente') || !d.activo) break; await new Promise(r => setTimeout(r, 3000)); }
+      pint(); if (!d.items.some(x => x.estado === 'pendiente') || !d.activo) break; await new Promise(r => setTimeout(r, 5000)); }
   } finally { IV.sig.delete(k); pint(); }
 }
 function ivTxt(x) {

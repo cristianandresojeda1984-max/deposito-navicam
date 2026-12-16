@@ -315,7 +315,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-15 11:09</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-16 09:41</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2333,7 +2333,7 @@ async function ivecoSeguir(cods, alPintar, forzar) {
       try { d = await ivecoPedir(cods, forzar); forzar = false; } catch (e) { aviso('Stock Iveco: ' + e.message, 'err'); break; }
       alPintar();
       if (!d.items.some(x => x.estado === 'pendiente') || !d.activo) break;
-      await esperar(3000);
+      await esperar(5000);
     }
   } finally { ivc.siguiendo.delete(clave); alPintar(); }
 }
@@ -4843,7 +4843,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-15 11:09';
+const VERSION_APP = '2026-12-16 09:41';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
