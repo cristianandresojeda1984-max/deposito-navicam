@@ -10,6 +10,8 @@ function B() { if (!S.borrador) { S.borrador = borradorVacio(); guardar('borrado
 
 VISTAS.cotizador = function () {
   const b = B();
+  // un presupuesto nuevo siempre lleva la fecha del día en que se hace (aunque el borrador se haya empezado otro día)
+  if (!b.editandoId && b.fecha !== hoyISO()) { b.fecha = hoyISO(); guardar('borrador'); }
   const cli = cliente(b.clienteId);
   const ed = b.editandoId ? S.presupuestos.find(p => p.id === b.editandoId) : null;
   const raros = cli ? ['5', '6', '7', '8', '9'].filter(d => descCliente(cli, d).raro) : [];
@@ -268,7 +270,7 @@ function armarDesdeBorrador() {
   const ed = b.editandoId ? S.presupuestos.find(p => p.id === b.editandoId) : null;
   return {
     id: ed ? ed.id : null, num: ed ? ed.num : null, vendedor: (ed && ed.vendedor) || usuarioActual(), clienteId: b.clienteId, clienteNombre: cli ? cli.nombre : '', categoria: cli ? cli.categoria : '',
-    escala: cli ? { ...cli.desc } : {}, fecha: b.fecha, validezDias: b.validezDias, hasta: sumarDias(b.fecha, b.validezDias), dolar: b.dolar,
+    escala: cli ? { ...cli.desc } : {}, fecha: b.editandoId ? b.fecha : hoyISO(), validezDias: b.validezDias, hasta: sumarDias(b.editandoId ? b.fecha : hoyISO(), b.validezDias), dolar: b.dolar,
     items: b.items.map(l => { const c = { ...l }; c.dispo = dispoDe(l); return c; }), notas: b.notas, sub: t.sub, borrador: !ed,
     opciones: { mostrarDispo: !!b.mostrarDispo, sinDesc: !!b.sinDesc, conIva: !!b.conIva, buscarIveco: !!b.buscarIveco, ivecoCliente: !!b.ivecoCliente }
   };
