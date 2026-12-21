@@ -278,6 +278,9 @@ table.tsel th[data-c]{cursor:s-resize}
 .sel-barra{position:sticky;bottom:0;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:0;font-size:13px}
 .sel-barra:not(:empty){padding:8px 12px;margin-top:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 -4px 14px rgba(0,0,0,.25)}
 
+/* arrastrar y soltar archivos */
+.soltar-activo{outline:2px dashed var(--amber)!important;outline-offset:3px;background:rgba(245,180,40,.08)!important;border-radius:8px}
+
 body{background:var(--bg)}
 #app{display:block;max-width:1250px;margin:0 auto;padding:10px 12px}
 #carga{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--muted);z-index:50;font-size:15px}

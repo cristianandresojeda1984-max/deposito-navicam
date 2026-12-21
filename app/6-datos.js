@@ -53,8 +53,8 @@ function resumenDatos(clave) {
   return ult ? ult.slice(3) : 'Sin datos todavía';
 }
 function filaImport(txt, clave, fn) {
-  return `<div class="fila" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid #1c2740"><div><div>${txt}</div><div class="muted" style="font-size:12px">${esc(resumenDatos(clave))}</div></div>
-    <label class="btn">Elegir Excel<input type="file" accept=".xlsx,.xls,.xlsm" style="display:none" onchange="${fn}(event)"></label></div>`;
+  return `<div class="fila" data-soltar title="Podés arrastrar el Excel y soltarlo acá" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid #1c2740"><div><div>${txt}</div><div class="muted" style="font-size:12px">${esc(resumenDatos(clave))}</div></div>
+    <span class="fila" style="gap:8px"><span class="muted soltar-ayuda" style="font-size:12px">o arrastralo acá</span><label class="btn">Elegir Excel<input type="file" accept=".xlsx,.xls,.xlsm" style="display:none" onchange="${fn}(event)"></label></span></div>`;
 }
 async function guardarAjustes() {
   const a = { empresa: document.getElementById('aEmp').value.trim(), datosEmpresa: document.getElementById('aDat').value.trim(),

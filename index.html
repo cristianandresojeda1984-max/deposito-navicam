@@ -279,6 +279,9 @@ table.tsel th[data-c]{cursor:s-resize}
 .sel-barra{position:sticky;bottom:0;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:0;font-size:13px}
 .sel-barra:not(:empty){padding:8px 12px;margin-top:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 -4px 14px rgba(0,0,0,.25)}
 
+/* arrastrar y soltar archivos */
+.soltar-activo{outline:2px dashed var(--amber)!important;outline-offset:3px;background:rgba(245,180,40,.08)!important;border-radius:8px}
+
 </style>
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
@@ -315,7 +318,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-21 13:18</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-21 13:50</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2512,6 +2515,44 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape' && s.rangos.length) selLimpiar(id);
 });
 
+// ============ Arrastrar y soltar archivos ============
+// Cualquier zona con data-soltar (o el renglón que tiene un botón de "Elegir…") acepta que le suelten
+// un archivo encima: hace lo mismo que elegirlo con el botón.
+function zonaSoltar(el) {
+  if (!el || !el.closest) return null;
+  const z = el.closest('[data-soltar]'); if (z && z.querySelector('input[type=file]')) return z;
+  let n = el, k = 0;
+  while (n && n !== document.body && k++ < 5) { const ins = n.querySelectorAll ? n.querySelectorAll('input[type=file]') : []; if (ins.length === 1) return n; if (ins.length > 1) return null; n = n.parentElement; }
+  return null;
+}
+function aceptaArchivo(input, f) {
+  const acc = (input.getAttribute('accept') || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  if (!acc.length) return true;
+  const nom = f.name.toLowerCase(), tipo = (f.type || '').toLowerCase();
+  return acc.some(a => a.startsWith('.') ? nom.endsWith(a) : a.endsWith('/*') ? tipo.startsWith(a.slice(0, -1)) : tipo === a);
+}
+let _zonaActiva = null;
+function marcarZona(z) { if (_zonaActiva && _zonaActiva !== z) _zonaActiva.classList.remove('soltar-activo'); _zonaActiva = z; if (z) z.classList.add('soltar-activo'); }
+document.addEventListener('dragover', e => {
+  if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return;
+  const z = zonaSoltar(e.target); marcarZona(z);
+  e.preventDefault(); e.dataTransfer.dropEffect = z ? 'copy' : 'none';
+});
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) marcarZona(null); });
+document.addEventListener('drop', e => {
+  if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  const z = zonaSoltar(e.target); marcarZona(null);
+  if (!z) { aviso('Soltalo encima del renglón donde va el archivo', 'err'); return; }
+  const input = z.querySelector('input[type=file]');
+  let fs = [...e.dataTransfer.files].filter(f => aceptaArchivo(input, f));
+  if (!fs.length) { aviso('Ese tipo de archivo no va acá', 'err'); return; }
+  if (!input.multiple) fs = fs.slice(0, 1);
+  const dt = new DataTransfer(); fs.forEach(f => dt.items.add(f));
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
 // ============ Cotizador ============
 function borradorVacio(clienteId) {
   return { editandoId: null, clienteId: clienteId || '', validezDias: Number(S.ajustes.validez) || 7, fecha: hoyISO(), dolar: S.dolar, items: [], notas: '' };
@@ -3864,8 +3905,8 @@ function resumenDatos(clave) {
   return ult ? ult.slice(3) : 'Sin datos todavía';
 }
 function filaImport(txt, clave, fn) {
-  return `<div class="fila" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid #1c2740"><div><div>${txt}</div><div class="muted" style="font-size:12px">${esc(resumenDatos(clave))}</div></div>
-    <label class="btn">Elegir Excel<input type="file" accept=".xlsx,.xls,.xlsm" style="display:none" onchange="${fn}(event)"></label></div>`;
+  return `<div class="fila" data-soltar title="Podés arrastrar el Excel y soltarlo acá" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid #1c2740"><div><div>${txt}</div><div class="muted" style="font-size:12px">${esc(resumenDatos(clave))}</div></div>
+    <span class="fila" style="gap:8px"><span class="muted soltar-ayuda" style="font-size:12px">o arrastralo acá</span><label class="btn">Elegir Excel<input type="file" accept=".xlsx,.xls,.xlsm" style="display:none" onchange="${fn}(event)"></label></span></div>`;
 }
 async function guardarAjustes() {
   const a = { empresa: document.getElementById('aEmp').value.trim(), datosEmpresa: document.getElementById('aDat').value.trim(),
@@ -4221,7 +4262,7 @@ VISTAS.sugerencias = function () {
     <div class="campo" style="margin-top:8px"><span class="lbl">Qué pasa o qué te gustaría</span><textarea class="in" id="sgTxt" rows="4" onpaste="pegarCapturaSug(event)" placeholder="Contalo con tus palabras. Si es un error: qué hiciste, qué esperabas y qué pasó (con el código del artículo o el N.º de presupuesto, si aplica)."></textarea></div>
     <div class="fila" style="justify-content:space-between;margin-top:8px;gap:8px;flex-wrap:wrap">
       <div class="fila" style="gap:8px"><label class="btn">📷 Adjuntar captura<input type="file" accept="image/*" multiple style="display:none" onchange="elegirCapturasSug(this.files);this.value=''"></label>
-        <span class="muted" style="font-size:12px">o pegala con Ctrl+V en el texto · hasta ${MAX_CAPT} imágenes</span></div>
+        <span class="muted" style="font-size:12px">o pegala con Ctrl+V en el texto, o arrastrala acá · hasta ${MAX_CAPT} imágenes</span></div>
       <button class="btn pri" onclick="enviarSug()">✉ Enviar sugerencia</button></div>
     <div id="sgCapt" class="sg-capt"></div>
   </div>
@@ -4845,7 +4886,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-21 13:18';
+const VERSION_APP = '2026-12-21 13:50';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

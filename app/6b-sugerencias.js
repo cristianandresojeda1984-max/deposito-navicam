@@ -20,7 +20,7 @@ VISTAS.sugerencias = function () {
     <div class="campo" style="margin-top:8px"><span class="lbl">Qué pasa o qué te gustaría</span><textarea class="in" id="sgTxt" rows="4" onpaste="pegarCapturaSug(event)" placeholder="Contalo con tus palabras. Si es un error: qué hiciste, qué esperabas y qué pasó (con el código del artículo o el N.º de presupuesto, si aplica)."></textarea></div>
     <div class="fila" style="justify-content:space-between;margin-top:8px;gap:8px;flex-wrap:wrap">
       <div class="fila" style="gap:8px"><label class="btn">📷 Adjuntar captura<input type="file" accept="image/*" multiple style="display:none" onchange="elegirCapturasSug(this.files);this.value=''"></label>
-        <span class="muted" style="font-size:12px">o pegala con Ctrl+V en el texto · hasta ${MAX_CAPT} imágenes</span></div>
+        <span class="muted" style="font-size:12px">o pegala con Ctrl+V en el texto, o arrastrala acá · hasta ${MAX_CAPT} imágenes</span></div>
       <button class="btn pri" onclick="enviarSug()">✉ Enviar sugerencia</button></div>
     <div id="sgCapt" class="sg-capt"></div>
   </div>
