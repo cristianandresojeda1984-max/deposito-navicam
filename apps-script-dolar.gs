@@ -615,11 +615,11 @@ function aplicarOperacion(op) {
     const codigos = ultima >= 2 ? h.getRange(2, 1, ultima - 1, 1).getValues() : [];
     let fila = -1;
     for (let i = 0; i < codigos.length; i++) { if (cod(codigos[i][0]) === codigo) { fila = i + 2; break; } }
-    if (fila === -1) return { ok: false, error: 'El código ' + codigo + ' no está en la pestaña Stock' };
-    const anterior = String(h.getRange(fila, 3).getValue() || 'SIN ASIGNAR');
-    if (anterior === nueva) return { ok: true, sinCambios: true };
-    h.getRange(fila, 3).setValue(txt(nueva));
     const ubic = leerUbicaciones();
+    // Sin existencia (no está en la pestaña Stock): la ubicación queda guardada igual y se usa en la lista y al armar pedidos
+    const anterior = fila === -1 ? String(ubic[codigo] || 'SIN ASIGNAR') : String(h.getRange(fila, 3).getValue() || 'SIN ASIGNAR');
+    if (anterior === nueva) return { ok: true, sinCambios: true };
+    if (fila !== -1) h.getRange(fila, 3).setValue(txt(nueva));
     ubic[codigo] = nueva;
     guardarGrande('ubic', ubic);
     tipo = 'UBICACION'; detalle = codigo + ': ubicación ' + anterior + ' → ' + nueva;
@@ -670,7 +670,10 @@ function aplicarOperacion(op) {
       }));
       hoja('stock').getRange(1, 1, 1, ENC.stock.length).setValues([ENC.stock]);   // encabezado con la columna del precio del sistema
       escribirTabla('ultimo', datos.map(r => [txt(cod(r[0])), txt(delExcel[cod(r[0])])]));
-      guardarGrande('ubic', conservadas);
+      // Se conservan también las ubicaciones puestas en la app a códigos que siguen sin existencia (no vienen en el Excel)
+      const guardadas = Object.assign({}, conservadas);
+      Object.keys(manual).forEach(c => { if (delExcel[c] === undefined && manual[c] && manual[c] !== '-') guardadas[c] = manual[c]; });
+      guardarGrande('ubic', guardadas);
     } else {
       escribirTabla('precios', Object.keys(datos).map(c => {
         const v = datos[c];

@@ -315,7 +315,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-21 10:16</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-21 13:18</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -532,7 +532,7 @@ function infoArticulo(cod) {
     precioSistema: !!usdSist,
     enLista: !!p && !alt,
     stock: st ? (desc ? Math.round(((parseFloat(String(st[2]).replace(',', '.')) || 0) - desc) * 100) / 100 : st[2]) : null, stockDesc: desc,
-    ubic: st ? (S.ubicCambios[cod] || st[3]) : null,
+    ubic: st ? (S.ubicCambios[cod] || st[3]) : (S.ubicCambios[cod] || null),   // sin stock: la que se puso en la app
     sobre: sob.reduce((a, x) => a + (x.cant || 0), 0),
     sobreDet: sob,
     repos: S.reposicionado[cod] !== undefined,
@@ -1498,7 +1498,7 @@ function informePedido() {
       <td data-c="2" data-v="${f.cant}" class="der num"><b>${num(f.cant)}</b></td>
       <td data-c="3" data-v="${f.total === null ? '' : f.total}" class="der num">${num(f.total)}</td>
       <td data-c="4" style="font-size:13px">${f.cajones.length ? f.cajones.map(x => `<a href="#" class="link-cajon" style="display:inline;padding:0" data-c="${esc(x.cajon)}" data-cod="${esc(f.cod)}" onclick="abrirCajon(this.dataset.c,this.dataset.cod);return false">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))} · <b>${x.cant} u.</b></a>`).join('<br>') : '<span class="muted">—</span>'}</td>
-      <td data-c="5" style="font-size:13px">${f.estanteria === null ? '<span class="muted">—</span>' : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
+      <td data-c="5" style="font-size:13px">${f.estanteria === null ? (f.ubic ? `<span class="muted">—</span> · ${esc(f.ubic)}` : '<span class="muted">—</span>') : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
       <td data-c="6" data-v="${esc(EST_PED[f.estado][0].replace(/^[^\wÁ-ú]+/, ''))}"><span class="tag ${EST_PED[f.estado][1]}">${EST_PED[f.estado][0]}</span>${f.estado === 'parcial' ? `<div class="muted" style="font-size:12px">falta${f.falta > 1 ? 'n' : ''} ${num(f.falta)}</div>` : ''}</td></tr>`).join('')}</table></div>
     <div id="selPedBar" class="sel-barra"></div>${(queueMicrotask(() => selPrep('tPed', barraSelPedido)), '')}`;
 }
@@ -2080,7 +2080,7 @@ function lpFicha() {
       </div>
       <div class="lp-caja">
         ${lp.editUbic ? r('Ubicación', `<span class="fila" style="gap:4px"><input class="in" id="lpUbIn" style="width:110px;padding:4px 6px" value="${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}" onkeydown="if(event.key==='Enter')guardarUbicLista('${esc(cod)}');if(event.key==='Escape'){lp.editUbic=false;lpFicha()}"><button class="btn pri chico" onclick="guardarUbicLista('${esc(cod)}')">✓</button><button class="btn chico" onclick="lp.editUbic=false;lpFicha()">✕</button></span>`)
-          : r('Ubicación', esc(a.ubic && a.ubic !== '-' ? a.ubic : '—') + (stockIdx.has(cod) ? ` <button class="lp-lapiz" title="Cambiar la ubicación" onclick="lp.editUbic=true;lpFicha();const i=document.getElementById('lpUbIn');i.focus();i.select()">✎</button>` : ''), 'lp-gr')}
+          : r('Ubicación', esc(a.ubic && a.ubic !== '-' ? a.ubic : '—') + (true ? ` <button class="lp-lapiz" title="Cambiar la ubicación" onclick="lp.editUbic=true;lpFicha();const i=document.getElementById('lpUbIn');i.focus();i.select()">✎</button>` : ''), 'lp-gr')}
         ${r('Existencia', fmt(st.total || 0, 0), 'lp-gr')}
         ${r('Estantería', fmt(st.estante || 0, 0))}
         ${r('Sobre stock', fmt(st.sobre || 0, 0) + (cajones ? ` <span class="lp-chico">(${cajones})</span>` : '') + ` <button class="lp-lapiz" title="Editar el sobre stock" onclick="lp.editSobre=!lp.editSobre;lpFicha()">✎</button>`)}
@@ -2265,9 +2265,9 @@ async function volverNombreSistema(cod, sinPreguntar) {
 }
 async function guardarUbicLista(cod) {
   const v = String((document.getElementById('lpUbIn') || {}).value || '').trim().toUpperCase();
-  const st = stockIdx.get(cod); if (!st) return;
+  const st = stockIdx.get(cod);   // puede no estar en el stock (sin existencia): igual se guarda la ubicación
   if (!v) { aviso('Escribí la ubicación', 'err'); return; }
-  const ant = S.ubicCambios[cod] || st[3];
+  const ant = S.ubicCambios[cod] || (st ? st[3] : '');
   if (v === ant) { lp.editUbic = false; lpFicha(); return; }
   const r = await remoto({ tipo: 'cambiarUbicacion', codigo: cod, anterior: ant, nueva: v, nota: 'desde la lista de precios' }, 'Guardando ubicación…');
   if (!r) return;
@@ -4845,7 +4845,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-21 10:16';
+const VERSION_APP = '2026-12-21 13:18';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

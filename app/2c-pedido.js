@@ -108,7 +108,7 @@ function informePedido() {
       <td data-c="2" data-v="${f.cant}" class="der num"><b>${num(f.cant)}</b></td>
       <td data-c="3" data-v="${f.total === null ? '' : f.total}" class="der num">${num(f.total)}</td>
       <td data-c="4" style="font-size:13px">${f.cajones.length ? f.cajones.map(x => `<a href="#" class="link-cajon" style="display:inline;padding:0" data-c="${esc(x.cajon)}" data-cod="${esc(f.cod)}" onclick="abrirCajon(this.dataset.c,this.dataset.cod);return false">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))} · <b>${x.cant} u.</b></a>`).join('<br>') : '<span class="muted">—</span>'}</td>
-      <td data-c="5" style="font-size:13px">${f.estanteria === null ? '<span class="muted">—</span>' : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
+      <td data-c="5" style="font-size:13px">${f.estanteria === null ? (f.ubic ? `<span class="muted">—</span> · ${esc(f.ubic)}` : '<span class="muted">—</span>') : `<b>${num(Math.max(0, f.estanteria))} u.</b>${f.ubic ? ' · ' + esc(f.ubic) : ''}`}</td>
       <td data-c="6" data-v="${esc(EST_PED[f.estado][0].replace(/^[^\wÁ-ú]+/, ''))}"><span class="tag ${EST_PED[f.estado][1]}">${EST_PED[f.estado][0]}</span>${f.estado === 'parcial' ? `<div class="muted" style="font-size:12px">falta${f.falta > 1 ? 'n' : ''} ${num(f.falta)}</div>` : ''}</td></tr>`).join('')}</table></div>
     <div id="selPedBar" class="sel-barra"></div>${(queueMicrotask(() => selPrep('tPed', barraSelPedido)), '')}`;
 }

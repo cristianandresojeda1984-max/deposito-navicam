@@ -146,7 +146,7 @@ function lpFicha() {
       </div>
       <div class="lp-caja">
         ${lp.editUbic ? r('Ubicación', `<span class="fila" style="gap:4px"><input class="in" id="lpUbIn" style="width:110px;padding:4px 6px" value="${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}" onkeydown="if(event.key==='Enter')guardarUbicLista('${esc(cod)}');if(event.key==='Escape'){lp.editUbic=false;lpFicha()}"><button class="btn pri chico" onclick="guardarUbicLista('${esc(cod)}')">✓</button><button class="btn chico" onclick="lp.editUbic=false;lpFicha()">✕</button></span>`)
-          : r('Ubicación', esc(a.ubic && a.ubic !== '-' ? a.ubic : '—') + (stockIdx.has(cod) ? ` <button class="lp-lapiz" title="Cambiar la ubicación" onclick="lp.editUbic=true;lpFicha();const i=document.getElementById('lpUbIn');i.focus();i.select()">✎</button>` : ''), 'lp-gr')}
+          : r('Ubicación', esc(a.ubic && a.ubic !== '-' ? a.ubic : '—') + (true ? ` <button class="lp-lapiz" title="Cambiar la ubicación" onclick="lp.editUbic=true;lpFicha();const i=document.getElementById('lpUbIn');i.focus();i.select()">✎</button>` : ''), 'lp-gr')}
         ${r('Existencia', fmt(st.total || 0, 0), 'lp-gr')}
         ${r('Estantería', fmt(st.estante || 0, 0))}
         ${r('Sobre stock', fmt(st.sobre || 0, 0) + (cajones ? ` <span class="lp-chico">(${cajones})</span>` : '') + ` <button class="lp-lapiz" title="Editar el sobre stock" onclick="lp.editSobre=!lp.editSobre;lpFicha()">✎</button>`)}
@@ -331,9 +331,9 @@ async function volverNombreSistema(cod, sinPreguntar) {
 }
 async function guardarUbicLista(cod) {
   const v = String((document.getElementById('lpUbIn') || {}).value || '').trim().toUpperCase();
-  const st = stockIdx.get(cod); if (!st) return;
+  const st = stockIdx.get(cod);   // puede no estar en el stock (sin existencia): igual se guarda la ubicación
   if (!v) { aviso('Escribí la ubicación', 'err'); return; }
-  const ant = S.ubicCambios[cod] || st[3];
+  const ant = S.ubicCambios[cod] || (st ? st[3] : '');
   if (v === ant) { lp.editUbic = false; lpFicha(); return; }
   const r = await remoto({ tipo: 'cambiarUbicacion', codigo: cod, anterior: ant, nueva: v, nota: 'desde la lista de precios' }, 'Guardando ubicación…');
   if (!r) return;

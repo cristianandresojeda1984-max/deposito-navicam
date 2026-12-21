@@ -206,7 +206,7 @@ function infoArticulo(cod) {
     precioSistema: !!usdSist,
     enLista: !!p && !alt,
     stock: st ? (desc ? Math.round(((parseFloat(String(st[2]).replace(',', '.')) || 0) - desc) * 100) / 100 : st[2]) : null, stockDesc: desc,
-    ubic: st ? (S.ubicCambios[cod] || st[3]) : null,
+    ubic: st ? (S.ubicCambios[cod] || st[3]) : (S.ubicCambios[cod] || null),   // sin stock: la que se puso en la app
     sobre: sob.reduce((a, x) => a + (x.cant || 0), 0),
     sobreDet: sob,
     repos: S.reposicionado[cod] !== undefined,
