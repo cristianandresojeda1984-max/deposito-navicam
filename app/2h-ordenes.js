@@ -58,7 +58,7 @@ function copiaOC(o) { return JSON.parse(JSON.stringify(o)); }
 
 // ================== vista ==================
 VISTAS.ordenes = function (op) {
-  if (op && op.abrir) { oc.abierta = op.abrir; oc.tab = 'oc'; oc.selIt = new Set(); }
+  if (op && op.abrir) { oc.abierta = op.abrir; oc.tab = 'oc'; oc.selIt = new Set(); setTimeout(() => ocAutoIveco(op.abrir), 300); }
   if (oc.tab === 'oc' && !ocDe(oc.abierta)) oc.tab = 'lista';
   const n = S.ocs.filter(o => ['abierta', 'parcial'].includes(ocEstado(o))).length;
   const nPend = S.ocs.reduce((a, o) => a + (o.anulada ? 0 : (o.items || []).filter(it => ocPend(it) > 0).length), 0);
@@ -494,7 +494,7 @@ async function ocPedPedir(items, forzar) {
 let _ocIvecoCorriendo = false;
 async function ocIvecoSeguir(its, alPintar, opciones) {
   opciones = opciones || {};
-  if (_ocIvecoCorriendo) { aviso('Ya hay una consulta a Iveco en curso', ''); return; }
+  if (_ocIvecoCorriendo) { if (!opciones.silencioso) aviso('Ya hay una consulta a Iveco en curso', ''); return; }
   _ocIvecoCorriendo = true;
   const cods = [...new Set(its.map(it => it.cod))];
   const peds = [], vistos = {};
@@ -514,10 +514,16 @@ async function ocIvecoSeguir(its, alPintar, opciones) {
       forzar = false;
       alPintar(falta);
       if (!falta) break;
-      if (ocIvecoActivo === false) { aviso('La PC del Consultor CSPS está apagada o sin sesión: quedó pedido y se responde cuando esté.', 'err'); break; }
+      if (ocIvecoActivo === false) { if (!opciones.silencioso) aviso('La PC del Consultor CSPS está apagada o sin sesión: quedó pedido y se responde cuando esté.', 'err'); break; }
       await esperar(5000);
     }
   } finally { _ocIvecoCorriendo = false; alPintar(0); }
+}
+// Al abrir una OC se consulta solo lo pendiente (estado del pedido RO y stock); si hay respuesta de menos de 2 horas, el servidor la devuelve sin ir a Iveco
+function ocAutoIveco(id) {
+  const o = ocDe(id); if (!o || o.anulada || _ocIvecoCorriendo) return;
+  const its = (o.items || []).filter(it => ocPend(it) > 0).slice(0, 200);
+  if (its.length) ocIvecoSeguir(its, () => { if (vista === 'ordenes' && oc.tab === 'oc' && oc.abierta === id) pintarSeguro(); }, { silencioso: true });
 }
 function ocConsultarIveco(id) {
   const o = ocDe(id);
