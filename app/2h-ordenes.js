@@ -570,7 +570,7 @@ function abrirInformeOC(alc) {
   _inf.titulo = alc.cod ? `Código ${alc.cod}` : (alc.titulo || (cls.length === 1 ? cls[0] : 'Varios clientes'));
   abrirModal(`<h3 style="margin-top:0">📄 Informe · ${esc(_inf.titulo)}</h3>
     <p class="muted" style="margin-top:0">${nOC} ${nOC === 1 ? 'orden' : 'órdenes'} · ${l.length} renglones · ${l.filter(x => ocPend(x.it) > 0 && !x.o.anulada).length} con pendiente</p>
-    <label class="fila" style="gap:6px"><input type="checkbox" ${_inf.soloPend ? 'checked' : ''} onchange="_inf.soloPend=this.checked"> Solo lo pendiente (sin lo ya facturado)</label>
+    <label class="fila" style="gap:6px"><input type="checkbox" ${_inf.soloPend ? 'checked' : ''} onchange="_inf.soloPend=this.checked"> Solo lo que se debe (sin lo ya facturado ni las columnas de pedido y facturado)</label>
     <label class="fila" style="gap:6px;margin-top:4px"><input type="checkbox" checked onchange="_inf.obs=this.checked"> Incluir las observaciones de cada renglón</label>
     <div id="infEstado" class="muted" style="margin-top:12px;font-size:13px"></div>
     <div class="fila" style="justify-content:flex-end;margin-top:12px;gap:8px"><button class="btn" onclick="cerrarModal()">Cerrar</button>
@@ -625,32 +625,39 @@ function pdfInformeOC() {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(70);
   doc.text(`${ocs.length} ${ocs.length === 1 ? 'orden' : 'órdenes'} · ${filas.length} renglones · ${filas.filter(f => f.pend > 0).length} con pendiente (${fmtCant(pend)} u.)${_inf.soloPend ? ' · solo lo pendiente' : ''}`, 40, 86);
   doc.setDrawColor(20); doc.setLineWidth(1.2); doc.line(40, 94, W - 40, 94);
-  const head = [['Código', 'Descripción', 'Pedido', 'Facturado', 'Factura(s)', 'Pend.', 'N° pedido', 'Estado', 'Iveco'].concat(_inf.obs ? ['Observación'] : [])];
+  const sp = _inf.soloPend;   // solo lo que se debe: sin pedido, facturado ni facturas
+  const head = [(sp ? ['Código', 'Descripción', 'Pendiente'] : ['Código', 'Descripción', 'Pedido', 'Facturado', 'Factura(s)', 'Pend.']).concat(['N° pedido', 'Estado', 'Iveco']).concat(_inf.obs ? ['Observación'] : [])];
   const body = []; let ant = '';
   filas.forEach(f => {
     const k = f.oc + '|' + f.cli;
     if (k !== ant) { ant = k; body.push([{ content: `OC ${f.oc}${f.mp ? '  ·  MÁQUINA PARADA' : ''}   ·   ${f.cli}   ·   ${fechaAR(f.fecha)}   ·   ${f.estOC}`, colSpan: head[0].length, styles: { fillColor: [215, 222, 235], font: 'helvetica', fontStyle: 'bold', fontSize: 9.5 } }]); }
-    body.push([f.cod, f.desc, fmtCant(f.cant), f.fact ? fmtCant(f.fact) : '—', f.facs || '—', f.pend ? fmtCant(f.pend) : '—', f.ped || '—', f.estado,
-      [f.ivecoPed, f.ivecoStock ? 'Stock Iveco: ' + f.ivecoStock : ''].filter(Boolean).join('\n') || (f.pend ? '—' : '')].concat(_inf.obs ? [f.obs] : []));
+    body.push((sp ? [f.cod, f.desc, fmtCant(f.pend)] : [f.cod, f.desc, fmtCant(f.cant), f.fact ? fmtCant(f.fact) : '—', f.facs || '—', f.pend ? fmtCant(f.pend) : '—']).concat([f.ped || '—', f.estado,
+      [f.ivecoPed, f.ivecoStock ? 'Stock Iveco: ' + f.ivecoStock : ''].filter(Boolean).join('\n') || (f.pend ? '—' : '')]).concat(_inf.obs ? [f.obs] : []));
   });
   doc.autoTable(Object.assign({}, ESTILO_TABLA, {
     startY: 102, head, body, styles: Object.assign({}, ESTILO_TABLA.styles, { fontSize: 8, cellPadding: 3.5 }), alternateRowStyles: {},
-    columnStyles: { 0: { font: 'courier', fontStyle: 'bold', cellWidth: 66 }, 1: { cellWidth: _inf.obs ? 110 : 150 }, 2: { halign: 'center', cellWidth: 38 }, 3: { halign: 'center', cellWidth: 52 }, 4: { cellWidth: 92, fontSize: 7.5 },
+    columnStyles: sp ? { 0: { font: 'courier', fontStyle: 'bold', cellWidth: 70 }, 1: { cellWidth: _inf.obs ? 170 : 230 }, 2: { halign: 'center', cellWidth: 52, fontStyle: 'bold' }, 3: { cellWidth: 60 }, 4: { cellWidth: 100 }, 5: { cellWidth: _inf.obs ? 140 : 180, fontSize: 7.5 } }
+      : { 0: { font: 'courier', fontStyle: 'bold', cellWidth: 66 }, 1: { cellWidth: _inf.obs ? 110 : 150 }, 2: { halign: 'center', cellWidth: 38 }, 3: { halign: 'center', cellWidth: 52 }, 4: { cellWidth: 92, fontSize: 7.5 },
       5: { halign: 'center', cellWidth: 34, fontStyle: 'bold' }, 6: { cellWidth: 52 }, 7: { cellWidth: 82 }, 8: { cellWidth: _inf.obs ? 120 : 160, fontSize: 7.5 } },
-    didParseCell: d => { if (d.section === 'body' && d.column.index === 7 && /DEMORADO/.test(String(d.cell.raw))) { d.cell.styles.textColor = [170, 20, 20]; d.cell.styles.fontStyle = 'bold'; } }
+    didParseCell: d => { if (d.section === 'body' && d.column.index === (sp ? 4 : 7) && /DEMORADO/.test(String(d.cell.raw))) { d.cell.styles.textColor = [170, 20, 20]; d.cell.styles.fontStyle = 'bold'; } }
   }));
   pieDePagina(doc, 'Estado de órdenes de compra · ' + _inf.titulo + ' · ' + fecha);
   doc.save(nombreArchivoInf('pdf'));
 }
 function excelInformeOC() {
   const filas = datosInforme(); if (!filas.length) { aviso('No hay renglones para el informe', 'err'); return; }
-  const enc = ['Cliente', 'OC', 'Fecha OC', 'Máquina parada', 'Estado OC', 'Código', 'Descripción', 'Pedido', 'Facturado', 'Facturas', 'Pendiente', 'N° pedido', 'Estado', 'Llegada estimada', 'Estado en Iveco', 'Stock Iveco', 'Stock nuestro'].concat(_inf.obs ? ['Observación'] : []);
-  const aoa = [enc].concat(filas.map(f => [f.cli, valorCelda(f.oc), f.fecha ? fechaAR(f.fecha) : '', f.mp ? 'Sí' : '', f.estOC, valorCelda(f.cod), f.desc, f.cant, f.fact, f.facs.replace(/\n/g, ' · '), f.pend, f.ped, f.estado,
-    f.eta ? fechaAR(f.eta) : '', f.ivecoPed.replace(/^Iveco: /, ''), f.ivecoStock, f.stockHoy === null ? '' : f.stockHoy].concat(_inf.obs ? [f.obs] : [])));
+  const sp = _inf.soloPend;   // solo lo que se debe: sin cantidad pedida, facturado ni facturas
+  const C = [['Cliente', 18, f => f.cli], ['OC', 10, f => valorCelda(f.oc)], ['Fecha OC', 11, f => f.fecha ? fechaAR(f.fecha) : ''], ['Máquina parada', 8, f => f.mp ? 'Sí' : ''],
+    ['Estado OC', 10, f => f.estOC], ['Código', 13, f => valorCelda(f.cod)], ['Descripción', 34, f => f.desc]]
+    .concat(sp ? [['Cantidad pendiente', 10, f => f.pend]] : [['Pedido', 8, f => f.cant], ['Facturado', 9, f => f.fact], ['Facturas', 34, f => f.facs.replace(/\n/g, ' · ')], ['Pendiente', 9, f => f.pend]])
+    .concat([['N° pedido', 12, f => f.ped], ['Estado', 26, f => f.estado], ['Llegada estimada', 11, f => f.eta ? fechaAR(f.eta) : ''], ['Estado en Iveco', 40, f => f.ivecoPed.replace(/^Iveco: /, '')],
+      ['Stock Iveco', 10, f => f.ivecoStock], ['Stock nuestro', 9, f => f.stockHoy === null ? '' : f.stockHoy]])
+    .concat(_inf.obs ? [['Observación', 30, f => f.obs]] : []);
+  const aoa = [C.map(c => c[0])].concat(filas.map(f => C.map(c => c[2](f))));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [18, 10, 11, 8, 10, 13, 34, 8, 9, 34, 9, 12, 26, 11, 40, 10, 9, 30].map(w => ({ wch: w }));
-  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: enc.length - 1 } }) };
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Estado OC');
+  ws['!cols'] = C.map(c => ({ wch: c[1] }));
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: C.length - 1 } }) };
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sp ? 'Pendiente' : 'Estado OC');
   XLSX.writeFile(wb, nombreArchivoInf('xlsx'));
 }
 
