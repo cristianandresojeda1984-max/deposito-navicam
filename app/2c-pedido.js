@@ -525,7 +525,7 @@ function cargarEnPedido(filas, cliente, origen) {
   if (!filas.length) { aviso('No hay artículos para pasar', 'err'); return; }
   if ((renglones(pedido.codigos).length || pedido.editandoId) && !confirm('En Armar pedido ya hay códigos cargados. ¿Reemplazarlos por los de ' + origen + '?')) return;
   if (hayCambiosPed() && !salirDelPedido()) return;
-  Object.assign(pedido, { cliente: String(cliente || '').toUpperCase(), codigos: filas.map(f => f.cod).join('\n'), cantidades: filas.map(f => f.cant).join('\n'), observaciones: '', filas: [], armado: false, editandoId: null });
+  Object.assign(pedido, { cliente: String(cliente || '').toUpperCase(), codigos: filas.map(f => f.cod).join('\n'), cantidades: filas.map(f => f.cant).join('\n'), observaciones: filas.some(f => f.obs) ? filas.map(f => f.obs || '').join('\n') : '', filas: [], armado: false, editandoId: null });
   pedTab = 'nuevo'; ir('pedido'); armarPedido();
   aviso(`${filas.length} artículos de ${origen}. Revisá y tocá “💾 Guardar pedido”.`, 'ok');
   return true;

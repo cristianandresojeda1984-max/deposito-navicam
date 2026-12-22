@@ -199,7 +199,7 @@ function impStock(ev) {
     if (!r) return;
     const res = r.resultado || {};
     const cons = res.conservadas || {}; out.forEach(x => { if (cons[x[0]]) x[3] = cons[x[0]]; });
-    S.stock = out; S.ubicCambios = {}; if (res.meta) { S.metas.stock = res.meta.version; S.archivos.stock = nombre + ' · ' + (res.meta.fecha || ''); }
+    ocAntesDeStock(out); S.stock = out; S.ubicCambios = {}; if (res.meta) { S.metas.stock = res.meta.version; S.archivos.stock = nombre + ' · ' + (res.meta.fecha || ''); }
     guardar('stock', 'ubicCambios', 'metas', 'archivos'); indexarStock();
     abrirModal(`<h3 style="margin-top:0">Stock cargado y compartido</h3>
       <p>${fmt(out.length, 0)} artículos (${fmt(renglones, 0)} renglones) de ${esc(nombre)}.</p>

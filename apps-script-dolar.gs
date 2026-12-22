@@ -15,7 +15,8 @@ const HOJAS = {
   repos: 'Reposicionados', nexpro: 'NEXPRO',
   clientes: 'Clientes', presupuestos: 'Presupuestos', agenda: 'Agenda', notas: 'Anotaciones',
   reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO',
-  portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes', papelera: 'Papelera', iveco: 'Consultas Iveco'
+  portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes', papelera: 'Papelera', iveco: 'Consultas Iveco',
+  ocs: 'Órdenes de compra', ivecoped: 'Pedidos Iveco'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -45,6 +46,12 @@ const TABLAS = {
   sugcli: [['id', 'ID'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['cod', 'Código'], ['sugerido', 'Sugiere'], ['comentario', 'Comentario'], ['estado', 'Estado'], ['creado', 'Creado', 'n']],
   notascli: [['id', 'ID'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['texto', 'Nota'], ['fecha', 'Fecha']],
   iveco: [['id', 'Código'], ['estado', 'Estado'], ['stock', 'Stock Iveco', 'n'], ['desc', 'Descripción'], ['lista', 'Lista Iveco', 'n'], ['neto', 'Neto Iveco', 'n'], ['obs', 'Observación'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n'], ['por', 'Pedido por']],
+  // Órdenes de compra de clientes: renglones con N° de pedido, seguimiento y facturas (en Renglones, JSON)
+  ocs: [['id', 'ID'], ['oc', 'N° OC'], ['clienteNombre', 'Cliente'], ['fecha', 'Fecha'], ['mp', 'Máquina parada', 'b'], ['estado', 'Estado'], ['pendientes', 'Unid. pendientes', 'n'],
+    ['obs', 'Observaciones'], ['clienteId', 'ID cliente'], ['anulada', 'Anulada', 'b'], ['items', 'Renglones', 'j'], ['historial', 'Historial', 'j'], ['creado', 'Creado', 'n']],
+  // Estado de un código dentro de un pedido a Iveco (RO…), consultado en CSPS por el Consultor de la PC de Cristian
+  ivecoped: [['id', 'Pedido|Código'], ['ro', 'Pedido'], ['cod', 'Código'], ['estado', 'Estado consulta'], ['situacion', 'Situación en Iveco'], ['pedida', 'Pedida', 'n'],
+    ['despachada', 'Despachada', 'n'], ['detalle', 'Remitos / facturas'], ['estIveco', 'Estado CSPS'], ['obs', 'Observación'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n']],
   papelera: [['id', 'ID'], ['tabla', 'Tabla'], ['docId', 'ID original'], ['fecha', 'Borrado el'], ['por', 'Borrado por'], ['resumen', 'Qué era'], ['doc', 'Contenido', 'j'], ['creado', 'Creado', 'n']],
   equivnx: [['id', 'Código Iveco'], ['nexpro', 'Códigos NEXPRO'], ['fecha', 'Fecha']],
   nombres: [['id', 'Código'], ['desc', 'Descripción editada'], ['original', 'Descripción del sistema (al editar)'], ['fecha', 'Fecha']],
@@ -467,6 +474,10 @@ function doPost(e) {
   if (pre.accion === 'iveco') {
     if (!autorizado(pre)) return salida({ ok: false, error: 'clave', protegida: true });
     try { return salida(ivecoConsulta(pre.cods, 'Navicam' + (pre.quien ? ' · ' + String(pre.quien).slice(0, 30) : ''), true, !!pre.forzar)); } catch (err) { return salida({ ok: false, error: String(err) }); }
+  }
+  if (pre.accion === 'ivecoPed') {
+    if (!autorizado(pre)) return salida({ ok: false, error: 'clave', protegida: true });
+    try { return salida(ivecoPedConsulta(pre.items, !!pre.forzar)); } catch (err) { return salida({ ok: false, error: String(err) }); }
   }
   if (pre.accion === 'estadoClave') return salida({ ok: true, protegida: protegida(), valida: !!usuarioDeClave(pre.k) });
   if (pre.accion === 'get') {
@@ -1010,7 +1021,89 @@ function ivecoPuente(d) {
     } finally { lock.releaseLock(); }
     return { ok: true };
   }
+  if (d.sub === 'respuestasPed') return ivecoPedRespuestas(d);
   // pendientes: los más viejos primero
   const pend = leerDocs('iveco').filter(x => x.estado === 'pendiente').sort((a, b) => (a.pedido || 0) - (b.pedido || 0)).slice(0, IVECO_MAX).map(x => x.id);
-  return { ok: true, pendientes: pend };
+  return { ok: true, pendientes: pend, pedidos: ivecoPedPendientes() };
+}
+
+// ── Estado de pedidos a Iveco (N° de pedido RO… + código) ──
+// La app pide [{ro, cod}]; el Consultor busca cada RO en "Líneas de Pedidos" de CSPS y responde el estado
+// de todos los códigos de ese pedido. Cada respuesta vale 2 horas.
+const IVECO_PED_MAX = 300;
+function normRO(v) { return String(v || '').trim().toUpperCase().replace(/\s+/g, ''); }
+function ivecoPedConsulta(items, forzar) {
+  const pedidos = []; const vistos = {};
+  (Array.isArray(items) ? items : []).forEach(x => {
+    const ro = normRO(x && x.ro), c = cod(x && x.cod);
+    if (!/^RO\d+$/.test(ro) || !c || vistos[ro + '|' + c]) return;
+    vistos[ro + '|' + c] = 1; pedidos.push({ id: ro + '|' + c, ro: ro, cod: c });
+  });
+  pedidos.splice(IVECO_PED_MAX);
+  const todos = {}; leerDocs('ivecoped').forEach(x => { todos[x.id] = x; });
+  const ahora = Date.now();
+  const nuevos = pedidos.filter(p => {
+    const x = todos[p.id];
+    const vigente = !forzar && x && x.estado !== 'pendiente' && (ahora - (x.respondido || 0)) < IVECO_VALIDEZ;
+    const esperando = x && x.estado === 'pendiente' && (ahora - (x.pedido || 0)) < 15 * 60 * 1000;
+    return !vigente && !esperando;
+  });
+  if (nuevos.length) {
+    const lock = LockService.getScriptLock();
+    if (lock.tryLock(8000)) {
+      try {
+        const filas = leerDocs('ivecoped'), idx = {};
+        filas.forEach((x, i) => { idx[x.id] = i; });
+        nuevos.forEach(p => {
+          const x = todos[p.id] || {};
+          const d = Object.assign({}, x, { id: p.id, ro: p.ro, cod: p.cod, estado: 'pendiente', pedido: ahora });
+          if (idx[p.id] === undefined) { idx[p.id] = filas.length; filas.push(d); } else filas[idx[p.id]] = d;
+          todos[p.id] = d;
+        });
+        escribirTabla('ivecoped', filas.map(d => docAFila('ivecoped', d)));
+      } finally { lock.releaseLock(); }
+    } else nuevos.forEach(p => { todos[p.id] = Object.assign({}, todos[p.id] || p, { estado: 'pendiente' }); });
+  }
+  const lat = ivecoLatido();
+  return { ok: true, activo: (Date.now() - lat) < IVECO_LATIDO_OK, latido: lat,
+    items: pedidos.map(p => { const x = todos[p.id] || { estado: 'pendiente' };
+      return { ro: p.ro, cod: p.cod, estado: x.estado, situacion: x.situacion || '', pedida: x.pedida === '' ? null : x.pedida, despachada: x.despachada === '' ? null : x.despachada,
+        detalle: x.detalle || '', estIveco: x.estIveco || '', obs: x.obs || '', respondido: x.respondido || null }; }) };
+}
+// Pedidos (RO) con algún código esperando respuesta, los más viejos primero (de a 3 por vuelta)
+function ivecoPedPendientes() {
+  const ros = [];
+  leerDocs('ivecoped').filter(x => x.estado === 'pendiente').sort((a, b) => (a.pedido || 0) - (b.pedido || 0))
+    .forEach(x => { if (ros.indexOf(x.ro) === -1) ros.push(x.ro); });
+  return ros.slice(0, 3);
+}
+function ivecoPedRespuestas(d) {
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const filas = leerDocs('ivecoped'), idx = {};
+    filas.forEach((x, i) => { idx[x.id] = i; });
+    const n = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '' : Number(v);
+    const ahora = Date.now();
+    const poner = doc => { if (idx[doc.id] === undefined) { idx[doc.id] = filas.length; filas.push(doc); } else filas[idx[doc.id]] = Object.assign({}, filas[idx[doc.id]], doc); };
+    (d.pedidos || []).slice(0, 10).forEach(pd => {
+      const ro = normRO(pd.ro); if (!ro) return;
+      const vistos = {};
+      if (pd.error) {
+        filas.forEach(x => { if (x.ro === ro && x.estado === 'pendiente') poner({ id: x.id, estado: 'error', obs: String(pd.error).slice(0, 160), respondido: ahora }); });
+        return;
+      }
+      (pd.items || []).slice(0, 400).forEach(it => {
+        const cods = [cod(it.cod)].concat((it.alias || []).map(cod)).filter(Boolean);
+        cods.forEach(c => {
+          vistos[c] = 1;
+          poner({ id: ro + '|' + c, ro: ro, cod: c, estado: 'ok', situacion: String(it.situacion || '').slice(0, 40), pedida: n(it.pedida), despachada: n(it.despachada),
+            detalle: String(it.detalle || '').slice(0, 300), estIveco: String(it.estIveco || '').slice(0, 60), obs: String(it.obs || '').slice(0, 160), pedido: '', respondido: ahora });
+        });
+      });
+      // lo que se preguntó y no está en ese pedido
+      filas.forEach(x => { if (x.ro === ro && x.estado === 'pendiente' && !vistos[x.cod]) poner({ id: x.id, estado: 'ok', situacion: 'No está en el pedido', pedida: '', despachada: '', detalle: '', estIveco: '', obs: 'CSPS no muestra este código en ' + ro, respondido: ahora }); });
+    });
+    escribirTabla('ivecoped', filas.map(x => docAFila('ivecoped', x)));
+  } finally { lock.releaseLock(); }
+  return { ok: true };
 }

@@ -10,6 +10,7 @@ VISTAS.inicio = function () {
   <div class="cab"><div><h1>Inicio</h1><p>${hoy.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
     <div class="acciones"><button class="btn pri" onclick="nuevoPresupuesto()">＋ Nuevo presupuesto</button></div></div>
   ${(() => { const n = paraReponer().length; return n ? `<div class="panel click" onclick="verReponer=true;ir('sobre')" style="cursor:pointer;margin-bottom:14px;border-color:var(--amber)"><b>⚠ Reponer en estantería:</b> ${n} artículo${n > 1 ? 's' : ''} con 1 o ninguno en la estantería. <span class="muted">Tocá para ver qué sacar del sobre stock.</span></div>` : ''; })()}
+  ${typeof bannerOcAvisos === 'function' ? bannerOcAvisos() : ''}
   <div class="muted" style="margin-bottom:8px;font-weight:600">Seguimiento de presupuestos</div>
   <div class="grid g4">
     ${tarjeta('vigentes', 'Presupuestos vigentes', '', 'dentro de la validez')}
