@@ -19,13 +19,13 @@ VISTAS.presupuestos = function (op) {
   if (!GRUPOS[filtroPresu]) filtroPresu = 'todos';
   const sg = seguimiento();
   const q = normalizar(qPresu);
-  const vis = sg[filtroPresu].lista.filter(p => !q || normalizar(numPresu(p) + ' ' + p.clienteNombre + ' ' + p.items.map(l => l.cod).join(' ')).includes(q)).sort((a, b) => b.num - a.num);
+  const vis = sg[filtroPresu].lista.filter(p => !q || normalizar(numPresu(p) + ' ' + p.clienteNombre + ' ' + (p.vendedor || '') + ' ' + p.items.map(l => l.cod).join(' ')).includes(q)).sort((a, b) => b.num - a.num);
   if (presuSel && !S.presupuestos.find(p => p.id === presuSel)) presuSel = null;
   const chipF = k => `<button class="chip ${filtroPresu === k ? 'on' : ''}" onclick="filtroPresu='${k}';pintar()" ${k === 'vencehoy' && sg[k].lista.length ? 'style="border-color:var(--amber)"' : ''}>${GRUPOS[k].t} <b>${sg[k].lista.length}</b>${k !== 'todos' && k !== 'novendido' ? ` <span class="muted">· ${plata0(sg[k].monto)}</span>` : ''}</button>`;
   main(`<div class="cab"><div><h1>Presupuestos</h1><p>Guardados en esta PC. Se confirman ítem por ítem; la confirmación no descuenta stock. Montos sin IVA.</p></div>
     <div class="acciones"><button class="btn pri" onclick="nuevoPresupuesto()">＋ Nuevo presupuesto</button></div></div>
   <div class="fila" style="margin-bottom:12px">${['vigentes', 'vencehoy', 'vencidos', 'ventas', 'novendido', 'todos'].map(chipF).join('')}
-    <input class="in" id="qPresu" placeholder="Buscar n.º, cliente o código…" style="max-width:240px;margin-left:auto" value="${esc(qPresu)}" oninput="qPresu=this.value;clearTimeout(window._tq);window._tq=setTimeout(()=>{pintar();const e=document.getElementById('qPresu');e.focus();e.setSelectionRange(e.value.length,e.value.length)},250)"></div>
+    <input class="in" id="qPresu" placeholder="Buscar n.º, cliente, vendedor o código…" style="max-width:240px;margin-left:auto" value="${esc(qPresu)}" oninput="qPresu=this.value;clearTimeout(window._tq);window._tq=setTimeout(()=>{pintar();const e=document.getElementById('qPresu');e.focus();e.setSelectionRange(e.value.length,e.value.length)},250)"></div>
   <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)">
     <div class="panel lista-scroll" id="listaPresu">${vis.length ? `<table class="t"><thead><tr><th>N.º</th><th>Cliente</th><th>Vence</th><th class="der">Total</th><th>Estado</th></tr></thead><tbody>
       ${vis.map(p => `<tr class="click ${p.id === presuSel ? 'sel' : ''}" onclick="elegirPresu('${p.id}')"><td class="num">${numPresu(p)}</td><td>${esc(p.clienteNombre)}<div class="muted" style="font-size:11px">${fechaAR(p.fecha)}${p.vendedor ? ' · ' + esc(p.vendedor) : ''}</div></td><td>${fechaAR(p.hasta)}</td><td class="der num">${masIva(montoPresu(p))}</td><td>${chipEstado(p)}</td></tr>`).join('')}</tbody></table>`
