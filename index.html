@@ -324,7 +324,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-22 08:48</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-22 09:42</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2583,7 +2583,8 @@ function ocEstado(o) {
 }
 function ocPendUnid(o) { return o.anulada ? 0 : (o.items || []).reduce((a, it) => a + ocPend(it), 0); }
 function normRO(v) { return String(v || '').trim().toUpperCase().replace(/\s+/g, ''); }
-function esRO(v) { return /^RO\d+$/.test(normRO(v)); }
+// N° de pedido a Iveco que se puede buscar en CSPS: RO4822 o del tipo 26MAR8
+function esRO(v) { return /^(RO\d+|\d{2}[A-Z]{3}\d+)$/.test(normRO(v)); }
 function ocSeg(it) {
   if (it.seg && it.seg.e) return it.seg.e;
   if (esRO(it.ped)) return 'pedido';
@@ -5628,7 +5629,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-22 08:48';
+const VERSION_APP = '2026-12-22 09:42';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

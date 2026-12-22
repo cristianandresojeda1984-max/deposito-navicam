@@ -21,7 +21,8 @@ function ocEstado(o) {
 }
 function ocPendUnid(o) { return o.anulada ? 0 : (o.items || []).reduce((a, it) => a + ocPend(it), 0); }
 function normRO(v) { return String(v || '').trim().toUpperCase().replace(/\s+/g, ''); }
-function esRO(v) { return /^RO\d+$/.test(normRO(v)); }
+// N° de pedido a Iveco que se puede buscar en CSPS: RO4822 o del tipo 26MAR8
+function esRO(v) { return /^(RO\d+|\d{2}[A-Z]{3}\d+)$/.test(normRO(v)); }
 function ocSeg(it) {
   if (it.seg && it.seg.e) return it.seg.e;
   if (esRO(it.ped)) return 'pedido';

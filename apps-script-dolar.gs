@@ -1036,7 +1036,7 @@ function ivecoPedConsulta(items, forzar) {
   const pedidos = []; const vistos = {};
   (Array.isArray(items) ? items : []).forEach(x => {
     const ro = normRO(x && x.ro), c = cod(x && x.cod);
-    if (!/^RO\d+$/.test(ro) || !c || vistos[ro + '|' + c]) return;
+    if (!/^(RO\d+|\d{2}[A-Z]{3}\d+)$/.test(ro) || !c || vistos[ro + '|' + c]) return;   // RO4822 o 26MAR8
     vistos[ro + '|' + c] = 1; pedidos.push({ id: ro + '|' + c, ro: ro, cod: c });
   });
   pedidos.splice(IVECO_PED_MAX);
