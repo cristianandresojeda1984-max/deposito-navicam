@@ -4,7 +4,7 @@
 // y las facturas con que se entregó (entregado = facturado).
 const EST_OC = { abierta: ['Abierta', 't-red'], parcial: ['Parcial', 't-amber'], completa: ['Completa', 't-green'], anulada: ['Anulada', 't-gris'] };
 const SEG_OC = { '': '—', stock: 'Nuestro stock', apedir: 'A pedir', pedido: 'Pedido', llego: 'Llegó · para facturar', nosecons: 'No se consigue', cancelado: 'Cancelado' };
-const oc = { tab: 'lista', q: '', cli: '', est: 'pendientes', mp: false, sel: new Set(), abierta: null, selIt: new Set(), cod: '', pCli: '', pDem: false, pMp: false };
+const oc = { orden: '', dir: 1, tab: 'lista', q: '', cli: '', est: 'pendientes', mp: false, sel: new Set(), abierta: null, selIt: new Set(), cod: '', pCli: '', pDem: false, pMp: false };
 const ocPed = {};          // 'RO4822|CODIGO' → estado del pedido en Iveco (lo responde el Consultor CSPS)
 let ocIvecoActivo = null;  // ¿la PC del consultor está atendiendo?
 
@@ -86,8 +86,27 @@ function ocFiltradas() {
     if (oc.cli && o.clienteNombre !== oc.cli) return false;
     if (oc.mp && !o.mp) return false;
     return ocCoincide(o, oc.q);
-  }).sort((a, b) => (b.mp ? 1 : 0) - (a.mp ? 1 : 0) || String(b.fecha).localeCompare(String(a.fecha)) || String(b.oc).localeCompare(String(a.oc)));
+  }).sort((a, b) => oc.orden ? cmpOC(a, b) * oc.dir || String(b.fecha).localeCompare(String(a.fecha)) : (b.mp ? 1 : 0) - (a.mp ? 1 : 0) || String(b.fecha).localeCompare(String(a.fecha)) || String(b.oc).localeCompare(String(a.oc)));
 }
+// Orden por columna (clic en el encabezado; otro clic invierte). Sin orden elegido: máquina parada primero y después las más nuevas.
+const ORDEN_EST_OC = { abierta: 0, parcial: 1, completa: 2, anulada: 3 };
+function cmpOC(a, b) {
+  const num = v => { const n = parseFloat(String(v || '').replace(/[^\d.]/g, '')); return isNaN(n) ? Infinity : n; };
+  const facs = o => [...new Set((o.items || []).flatMap(it => (it.fac || []).map(f => f.n)))].sort()[0] || '';
+  switch (oc.orden) {
+    case 'oc': return num(a.oc) - num(b.oc) || String(a.oc).localeCompare(String(b.oc));
+    case 'cli': return String(a.clienteNombre).localeCompare(String(b.clienteNombre));
+    case 'fecha': return String(a.fecha).localeCompare(String(b.fecha));
+    case 'ren': return (a.items || []).length - (b.items || []).length;
+    case 'pend': return ocPendUnid(a) - ocPendUnid(b);
+    case 'fac': return facs(a).localeCompare(facs(b));
+    case 'est': return ORDEN_EST_OC[ocEstado(a)] - ORDEN_EST_OC[ocEstado(b)];
+    case 'mp': return (b.mp ? 1 : 0) - (a.mp ? 1 : 0);
+  }
+  return 0;
+}
+function ordenarOC(k) { if (oc.orden === k) oc.dir = -oc.dir; else { oc.orden = k; oc.dir = ['fecha', 'pend', 'ren'].includes(k) ? -1 : 1; } repintarListaOC(); }
+function thOC(k, txt, cls) { const on = oc.orden === k; return `<th class="${cls || ''}" style="cursor:pointer;white-space:nowrap;user-select:none" title="Ordenar por ${txt.toLowerCase()}" onclick="ordenarOC('${k}')">${txt} <span class="muted" style="font-size:11px">${on ? (oc.dir > 0 ? '▲' : '▼') : '↕'}</span></th>`; }
 function vistaListaOC() {
   const cls = clientesOC();
   return `<div class="panel" style="margin-bottom:12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
@@ -105,12 +124,13 @@ function tablaListaOC() {
     <span class="fila" style="gap:8px;flex-wrap:wrap"><b>${nSel} tildada${nSel === 1 ? '' : 's'}</b>
       <button class="btn chico" onclick="tildarFiltroOC(true)">Tildar las ${l.length} de la lista</button>
       ${nSel ? `<button class="btn chico" onclick="oc.sel.clear();repintarListaOC()">Destildar todas</button>` : ''}
+      ${oc.orden ? `<button class="btn chico" onclick="oc.orden='';repintarListaOC()" title="Vuelve al orden de siempre: máquina parada primero y las más nuevas arriba">Orden original</button>` : ''}
       <button class="btn chico" onclick="formPegarOCs()">Pegar lista de N° de OC</button></span>
     <span class="fila" style="gap:8px"><button class="btn pri" ${nSel ? '' : 'disabled'} onclick="abrirInformeOC({ids:[...oc.sel]})">📄 Informe de las tildadas${nSel ? ` (${nSel})` : ''}</button>
       ${oc.cli ? `<button class="btn" onclick="informeClienteOC()">📄 Todo lo pendiente de ${esc(oc.cli)}</button>` : ''}</span></div></div>`;
   if (!l.length) return barra + `<div class="vacio">${S.ocs.length ? 'No hay órdenes con ese filtro.' : 'Todavía no hay órdenes de compra. Cargá la primera con “＋ Nueva OC”.'}</div>`;
   return barra + `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th style="width:28px"><input type="checkbox" ${l.every(o => oc.sel.has(o.id)) ? 'checked' : ''} onchange="tildarFiltroOC(this.checked)"></th>
-    <th>OC</th><th>Cliente</th><th>Fecha</th><th class="der">Renglones</th><th class="der">Pendiente</th><th>Facturas</th><th>Estado</th></tr>
+    ${thOC('oc', 'OC')}${thOC('cli', 'Cliente')}${thOC('fecha', 'Fecha')}${thOC('ren', 'Renglones', 'der')}${thOC('pend', 'Pendiente', 'der')}${thOC('fac', 'Facturas')}${thOC('est', 'Estado')}</tr>
     ${l.map(o => {
       const e = ocEstado(o), its = o.items || [];
       const pendR = its.filter(it => ocPend(it) > 0).length, dem = its.filter(it => ocDemorado(o, it)).length;
