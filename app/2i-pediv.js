@@ -352,11 +352,16 @@ function ivecoHistPd(forzar) {
 function pdDesde(d) { return new Date(Date.now() - d * 86400000).toISOString().slice(0, 10); }
 function pdDiasDemora() { return Number(S.ajustes.pdDemora) || 10; }
 function pdImportado(l) { return !l.creado && /^g/.test(String(l.id)); }
-// renglones con seguimiento: los de los últimos 120 días (del historial importado, solo las últimas 2 semanas)
+// renglones con seguimiento automático: todo lo cargado en la app (sin límite de antigüedad, porque hay pedidos que llegan muy tarde)
+// y, del historial importado de Gestiones, solo el último pedido. Lo anterior se puede consultar en Iveco desde "Buscar", pero no se sigue solo.
+let _pdUltImp = null, _pdUltImpVer = null;
+function pdUltimoImportado() {
+  if (_pdUltImpVer !== S.pediv) { _pdUltImpVer = S.pediv; _pdUltImp = S.pediv.reduce((a, l) => pdImportado(l) && l.ro ? Math.max(a, pdNum(l.ro)) : a, 0); }
+  return _pdUltImp;
+}
 function pdSeguido(l) {
   if (!l.ro || !l.cod) return false; if (l.llego || l.entr) return true;
-  const c = String(l.cerrado || l.fecha || ''); if (c < pdDesde(120)) return false;
-  return !(pdImportado(l) && c < pdDesde(14));
+  return !pdImportado(l) || (pdNum(l.ro) > 0 && pdNum(l.ro) >= pdUltimoImportado());
 }
 function pdDemorado(l) { return pdSeguido(l) && !l.llego && !l.entr && diasEntre(l.cerrado || l.fecha, hoyISO()) > pdDiasDemora(); }
 function estadoPdHtml(l, conIveco) {
@@ -387,8 +392,8 @@ function pdCompletosSinVer() {
 function pdAntesDeStock(filasNuevas) {
   try {
     if (!S.stock.length || !S.pediv.length) return;
-    const desde = pdDesde(120), esperan = new Map();
-    S.pediv.forEach(l => { if (l.ro && l.cod && !l.llego && !l.entr && String(l.cerrado || l.fecha || '') >= desde) { if (!esperan.has(l.cod)) esperan.set(l.cod, []); esperan.get(l.cod).push(l); } });
+    const esperan = new Map();
+    S.pediv.forEach(l => { if (pdSeguido(l) && !l.llego && !l.entr) { if (!esperan.has(l.cod)) esperan.set(l.cod, []); esperan.get(l.cod).push(l); } });
     if (!esperan.size) return;
     const num = v => { const n = parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
     const nuevo = new Map(); filasNuevas.forEach(r => { if (esperan.has(r[0])) nuevo.set(r[0], num(r[2])); });
