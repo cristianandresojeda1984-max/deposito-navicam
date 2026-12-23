@@ -164,7 +164,7 @@ async function guardarFilaPd(i, sinPintar) {
     const res = await remoto({ tipo: 'guardarDoc', tabla: 'pediv', doc, reg: { tipo: 'Pedido diario', detalle: `${nuevo ? 'Nuevo renglón' : 'Renglón editado'}: ${doc.cant} × ${doc.cod} · ${doc.cliente || 'sin cliente'} (${doc.vend})` } });
     if (!res) { r._sucio = true; return; }
     Object.assign(r, { id: doc.id, cod: doc.cod, cant: doc.cant, cliente: doc.cliente, vend: doc.vend, fecha: doc.fecha, creado: doc.creado });
-    const k = S.pediv.findIndex(x => x.id === doc.id); if (k === -1) S.pediv.push(doc); else S.pediv[k] = doc; guardar('pediv');
+    const k = S.pediv.findIndex(x => x.id === doc.id); if (k === -1) S.pediv.push(doc); else S.pediv[k] = doc; guardar('pediv'); pintarAvisoPd();
     if (!sinPintar && nuevo) { const tr = document.querySelector(`tr[data-r="${i}"]`); if (tr) { tr.classList.remove('pd-nuevo'); const v = tr.querySelector('[data-c="vend"]'); if (v && !v.value) v.value = doc.vend; const f = tr.children[PD_COLS.length + 2]; if (f) f.textContent = pdFecha(doc.fecha); } }
   } finally { _pdGuardando.delete(i); }
 }
@@ -172,7 +172,7 @@ async function borrarFilaPd(i) {
   const r = pd.rows[i]; if (!r || !r.id) return;
   if (!confirm(`¿Borrar el renglón ${i + 1} (${r.cant} × ${r.cod}, ${r.cliente || 'sin cliente'})?`)) return;
   if (!await remoto({ tipo: 'borrarDoc', tabla: 'pediv', docId: r.id, reg: { tipo: 'Pedido diario', detalle: `Renglón borrado: ${r.cant} × ${r.cod} · ${r.cliente || ''}` } }, 'Borrando…')) return;
-  S.pediv = S.pediv.filter(x => x.id !== r.id); guardar('pediv'); pd.rows.splice(i, 1); repintarGridPd();
+  S.pediv = S.pediv.filter(x => x.id !== r.id); guardar('pediv'); pintarAvisoPd(); pd.rows.splice(i, 1); repintarGridPd();
 }
 
 // ---------- cerrar ----------
@@ -446,6 +446,9 @@ function vistoPd(ids) {
 // numerito en el menú: lo que llegó de lo que pidió el que usa esta PC
 function pintarAvisoPd() {
   const b = document.querySelector('.nav[data-v=pediv]'); if (!b) return;
+  // renglones del pedido en armado (pendientes de enviar): número discreto, gris
+  const ab = pdAbiertos().length; let c = b.querySelector('.nav-cuenta');
+  if (!ab) { if (c) c.remove(); } else { if (!c) { c = document.createElement('span'); c.className = 'nav-cuenta'; b.insertBefore(c, b.querySelector('.badge-nav')); } c.textContent = ab; c.title = `${ab} renglón${ab > 1 ? 'es' : ''} en el pedido en armado (sin enviar a Iveco)`; }
   const n = pdLlegadosSinVer().filter(pdEsMio).length;
   b.classList.toggle('nav-alerta', n > 0);
   let s = b.querySelector('.badge-nav');
