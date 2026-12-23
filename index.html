@@ -340,7 +340,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 15:42</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 16:05</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -3893,7 +3893,11 @@ async function entregarPd(ids, valor) {
 }
 
 // ---------- ver un pedido ----------
-let _pdVer = null;
+let _pdVer = null, _pdVerQ = '';
+function filtrarVerPd() {
+  const q = normalizar(_pdVerQ), dig = String(_pdVerQ).replace(/\D/g, '');
+  document.querySelectorAll('#pdVerT tr[data-t]').forEach(tr => { tr.style.display = !q || tr.dataset.t.includes(q) || (dig.length >= 4 && tr.dataset.d.includes(dig)) ? '' : 'none'; });
+}
 function verPedidoPd(ro, repintar) {
   const l = lineasRO(ro).slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente)) || String(a.cod).localeCompare(String(b.cod)));
   if (!l.length) return; _pdVer = ro;
@@ -3903,14 +3907,18 @@ function verPedidoPd(ro, repintar) {
       <span class="fila" style="gap:6px"><button class="btn chico" onclick="imprimirPd('${esc(ro)}')">🖨 Imprimir</button><button class="btn chico" onclick="bajarTxtPd('${esc(ro)}')">TXT</button><button class="btn chico" onclick="ivecoVerPd(true)">🔎 Consultar en Iveco</button></span></div>
     ${l[0].modelo || l[0].chasis ? `<div style="margin-top:4px"><b>Modelo:</b> ${esc(l[0].modelo)} · <b>Chasis:</b> ${esc(l[0].chasis)}</div>` : ''}
     <div style="margin:10px 0;font-size:15px">${r.tot ? `${r.completo ? '✅ ' : ''}<b>${r.lle} de ${r.tot}</b> llegaron${r.ent ? ` · ${r.ent} entregados` : ''}${r.dem ? ` · <span class="rojo-txt">${r.dem} demorados</span>` : ''}` : '<span class="muted">Pedido anterior al seguimiento: solo el estado en Iveco.</span>'}</div>
-    <div style="max-height:58vh;overflow:auto"><table class="t"><tr><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado</th><th title="El cliente lo retiró">Entregado</th></tr>
-    ${l.map(x => `<tr><td class="der">${fmtCant(x.cant)}</td><td>${x.cod ? `<span class="num" style="color:var(--amber)">${esc(x.cod)}</span><div class="muted" style="font-size:11px">${esc(x.desc || pdDesc(x.cod))}</div>` : '<span class="muted">Pedido entero</span>'}</td>
+    <input class="in" id="pdVerQ" style="max-width:320px;margin-bottom:8px" placeholder="Buscar código, descripción, cliente, vendedor o teléfono" value="${esc(_pdVerQ)}" oninput="_pdVerQ=this.value;filtrarVerPd()" autocomplete="off">
+    <div style="max-height:58vh;overflow:auto"><table class="t" id="pdVerT"><tr><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado</th><th title="El cliente lo retiró">Entregado</th></tr>
+    ${l.map(x => `<tr data-t="${esc(normalizar([x.cod, x.desc || pdDesc(x.cod), x.cliente, x.vend, x.tel].join(' ')))}" data-d="${esc(String(x.tel || '').replace(/\D/g, ''))}"><td class="der">${fmtCant(x.cant)}</td><td>${x.cod ? `<span class="num" style="color:var(--amber)">${esc(x.cod)}</span><div class="muted" style="font-size:11px">${esc(x.desc || pdDesc(x.cod))}</div>` : '<span class="muted">Pedido entero</span>'}</td>
       <td>${esc(x.cliente || '—')}</td><td>${esc(x.tel || '')}</td><td>${esc(x.vend || '')}</td><td style="font-size:12px;min-width:150px">${estadoPdHtml(x, true)}</td>
       <td style="text-align:center">${x.cod ? `<input type="checkbox" ${x.entr ? 'checked' : ''} onchange="entregarPd('${x.id}',this.checked)">` : ''}</td></tr>`).join('')}</table></div>
     <div class="fila" style="justify-content:space-between;margin-top:12px;gap:8px">${sinEnt.length ? `<button class="btn" onclick="entregarPd('${sinEnt.join(',')}',true)">✔ Marcar entregado todo lo que llegó (${sinEnt.length})</button>` : '<span></span>'}
       <span class="fila" style="gap:8px">${pdReabrible(ro) ? `<button class="btn" onclick="cerrarModal();reabrirPd('${esc(ro)}')">Reabrir</button>` : ''}<button class="btn" onclick="_pdVer=null;cerrarModal()">Cerrar</button></span></div></div>`;
   if (repintar && !pdVerAbierto(ro)) return;
+  if (!repintar) _pdVerQ = '';
+  const foco = repintar && document.activeElement && document.activeElement.id === 'pdVerQ';
   abrirModal(html, true);
+  filtrarVerPd(); if (foco || !repintar) { const i = document.getElementById('pdVerQ'); if (i && foco) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   if (!repintar) ivecoVerPd(false);
 }
 function pdVerAbierto(ro) { const e = document.querySelector('#modal.on #modalCaja [data-pdver]'); return !!e && e.dataset.pdver === ro; }
@@ -6531,7 +6539,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-23 15:42';
+const VERSION_APP = '2026-12-23 16:05';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
