@@ -338,7 +338,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 12:06</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 12:20</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -5913,7 +5913,7 @@ VISTAS.pedidoscli = function () {
         <div style="margin-top:4px">Para <b class="num">${esc(s.cod)}</b> <span class="muted">${esc(infoArticulo(s.cod).desc || '')}</span> sugiere <b class="num" style="color:var(--amber)">${esc(s.sugerido)}</b> <span class="muted">${esc(infoArticulo(s.sugerido).desc || '(no está en la lista ni en el stock)')}</span></div>
         ${s.comentario ? `<div style="margin-top:4px;white-space:pre-wrap">“${esc(s.comentario)}”</div>` : ''}
         <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:6px"><button class="btn chico verde" onclick="resolverSugCli('${s.id}',true)">✔ Cargar como reemplazo</button><button class="btn chico" onclick="resolverSugCli('${s.id}',false)">Descartar</button></div></div>`).join('') : '<div class="vacio">No hay sugerencias pendientes.</div>')
-    : `<div class="panel tabla-scroll"><table class="t"><tr><th>Cliente</th><th>Estado</th><th>Ve stock</th><th class="der">Sin D</th><th></th></tr>${(S.portales || []).map(po => `<tr><td>${esc((cliente(po.id) || {}).nombre || po.nombre)}</td><td><span class="tag ${po.activo ? 't-green' : 't-red'}">${po.activo ? 'Activa' : 'Desactivada'}</span></td><td>${po.verStock ? 'Cantidades' : 'Disponible / No'}</td><td class="der">${po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : po.sinD} %</td><td class="der" style="white-space:nowrap"><button class="btn chico ${po.verIveco ? 'verde' : ''}" title="${po.verIveco ? 'Puede consultar stock Iveco. Tocá para desactivar' : 'No consulta stock Iveco. Tocá para activar'}" onclick="cambiarPortal('${po.id}',{verIveco:${!po.verIveco}},'${po.verIveco ? 'Consulta Iveco desactivada' : 'Consulta Iveco activada'}')">${po.verIveco ? '🔎 Iveco: Sí' : '🔎 Iveco: No'}</button> <button class="btn chico" onclick="ir('clientes',{sel:'${po.id}'})">Ficha</button>${po.activo ? ` <button class="btn chico pri" onclick="copiarLinkPortal('${po.id}')">Copiar link</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Todavía no hay clientes con link. Se crean en Clientes → ficha del cliente → “Crear link”.</td></tr>'}</table></div>`}`);
+    : `<div class="panel tabla-scroll"><table class="t"><tr><th>Cliente</th><th>Estado</th><th>Ve stock</th><th class="der">Sin D</th><th></th></tr>${(S.portales || []).map(po => `<tr><td>${esc((cliente(po.id) || {}).nombre || po.nombre)}</td><td><span class="tag ${po.activo ? 't-green' : 't-red'}">${po.activo ? 'Activa' : 'Desactivada'}</span></td><td>${po.verStock ? 'Cantidades' : 'Disponible / No'}</td><td class="der">${po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : po.sinD} %</td><td class="der" style="white-space:nowrap"><button class="btn chico ${po.verIveco ? 'verde' : ''}" title="${po.verIveco ? 'Puede consultar stock Iveco. Tocá para desactivar' : 'No consulta stock Iveco. Tocá para activar'}" onclick="cambiarPortal('${po.id}',{verIveco:${!po.verIveco}},'${po.verIveco ? 'Consulta Iveco desactivada' : 'Consulta Iveco activada'}')">${po.verIveco ? '🔎 Iveco: Sí' : '🔎 Iveco: No'}</button> <button class="btn chico" onclick="ir('clientes',{sel:'${po.id}'})">Ficha</button>${po.activo ? ` <button class="btn chico verde" onclick="formPedidoPorCliente('${po.id}')" title="Cargar un pedido a nombre del cliente: le queda en su historial">🛒 Cargar pedido</button> <button class="btn chico pri" onclick="copiarLinkPortal('${po.id}')">Copiar link</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Todavía no hay clientes con link. Se crean en Clientes → ficha del cliente → “Crear link”.</td></tr>'}</table></div>`}`);
 };
 function tarjetaPedCli(p) {
   const e = ESTADOS_PC[p.estado] || ESTADOS_PC.nuevo;
@@ -5926,13 +5926,14 @@ function tarjetaPedCli(p) {
   }).join('');
   const abierto = pcAbiertos.has(p.id), nuevo = !p.leido, n = String(p.num || '').padStart(4, '0');
   const renglon = `<div class="pc-fila${nuevo ? ' pc-nuevo' : ''}${abierto ? ' pc-abierto' : ''}" onclick="abrirPedCli('${p.id}')" title="${abierto ? 'Plegar' : 'Ver el pedido'}">
-      <span class="pc-punto">${nuevo ? '●' : ''}</span><span class="pc-num">Pedido ${n}</span><span class="pc-cli">${esc(p.clienteNombre)}</span>
+      <span class="pc-punto">${nuevo ? '●' : ''}</span><span class="pc-num">Pedido ${n}</span><span class="pc-cli">${esc(p.clienteNombre)}${p.cargadoPor ? ` <span class="muted" style="font-size:11px" title="Lo cargó ${esc(p.cargadoPor)} desde la app">· cargado por ${esc(p.cargadoPor)}</span>` : ''}</span>
       <span class="pc-fecha">${esc(p.fecha)}</span><span class="pc-ren muted">${(p.items || []).length} renglones</span><span class="pc-tot num">${plata(p.totalCliente)}</span>
       <span class="tag ${e[1]}">${e[0]}</span><span class="pc-flecha">${abierto ? '▾' : '▸'}</span></div>`;
   if (!abierto) return renglon;
   return renglon + `<div class="pc-cuerpo">
     <div class="fila" style="justify-content:space-between;align-items:flex-start;gap:8px">
       <div>${p.obs ? `<div><span class="muted">Obs. / OC:</span> <b>${esc(p.obs)}</b></div>` : ''}
+        ${p.cargadoPor ? `<div style="font-size:12px"><span class="tag t-violet">Cargado por ${esc(p.cargadoPor)}</span></div>` : ''}
         <div class="muted" style="font-size:12px">${p.leidoPor || p.leidoEn ? `Abierto${p.leidoPor ? ' por ' + esc(p.leidoPor) : ''}${p.leidoEn ? ' · ' + esc(p.leidoEn) : ''}` : ''}</div></div>
       <div class="fila" style="gap:6px"><button class="btn chico" onclick="noLeidoPedCli('${p.id}')" title="Vuelve a quedar resaltado como nuevo">✉ Marcar como no leído</button><select class="in" style="width:auto;padding:3px 6px;font-size:12px" onchange="estadoPedCli('${p.id}',this.value)">${Object.keys(ESTADOS_PC).map(k => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${ESTADOS_PC[k][0]}</option>`).join('')}</select></div></div>
     <div class="tabla-scroll" style="margin-top:8px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista c/u</th><th class="der">Desc.</th><th class="der">Cliente c/u</th><th class="der">Subtotal</th><th>Ubicación</th><th class="der">Stock hoy</th></tr>${filas}</table></div>
@@ -5943,6 +5944,66 @@ function tarjetaPedCli(p) {
   </div>`;
 }
 const pcAbiertos = new Set();
+
+// ---------- cargar un pedido a nombre del cliente (como si lo hiciera desde su link) ----------
+let _pcc = null;
+function precioParaCliente(cod, po) {
+  const a = infoArticulo(cod); const cli = cliente(po.id);
+  const lista = a.propio ? (a.precioArs || 0) : (a.usd || 0) * S.dolar;
+  const D = String(a.D || '').trim() === '-' ? '' : String(a.D || '').trim();
+  const sinD = po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : Number(po.sinD);
+  const pct = D ? (descCliente(cli, D).pct || 0) : sinD;
+  return { a, lista, D, pct, cliente: lista * (1 - pct / 100), stock: numStock(a.stock) };
+}
+function formPedidoPorCliente(cid) {
+  const po = portalDe(cid); if (!po) return;
+  _pcc = { cid, txt: '', obs: '' };
+  abrirModal(`<h3 style="margin-top:0">🛒 Cargar pedido para ${esc((cliente(cid) || {}).nombre || po.nombre)}</h3>
+    <p class="muted" style="font-size:13px;margin-top:-4px">Queda en su historial de “Mis pedidos” como cargado por <b>${esc(usuarioActual() || 'Navicam')}</b>, con sus precios y descuentos.</p>
+    <div class="grid" style="grid-template-columns:260px 1fr;gap:12px;align-items:start">
+      <div><span class="lbl">Código y cantidad, uno por renglón (se puede pegar desde Excel)</span>
+        <textarea class="in" id="pccTxt" rows="12" style="font-family:monospace" placeholder="504187294&#9;2&#10;5801483583 1" oninput="_pcc.txt=this.value;clearTimeout(window._pccT);window._pccT=setTimeout(pintarPrevPcc,250)"></textarea>
+        <span class="lbl" style="margin-top:8px">Observaciones / OC</span><input class="in" id="pccObs" maxlength="500" oninput="_pcc.obs=this.value"></div>
+      <div id="pccPrev" style="max-height:52vh;overflow:auto"></div></div>
+    <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn verde" id="pccEnviar" onclick="enviarPedidoPorCliente()">✔ Enviar pedido</button></div>`, true);
+  pintarPrevPcc(); setTimeout(() => document.getElementById('pccTxt').focus(), 50);
+}
+function itemsPcc() {
+  const m = new Map(); const orden = [];
+  renglones(_pcc.txt || '').forEach(l => {
+    const p = String(l).trim().split(/[\t;]+|\s{1,}/).filter(Boolean); if (!p.length) return;
+    let cod = limpiarCodigo(p[0]), cant = p.length > 1 ? parseFloat(String(p[1]).replace(',', '.')) : 1;
+    if (p.length > 1 && /^\d{1,4}$/.test(p[0]) && limpiarCodigo(p[1]).length >= 6) { cod = limpiarCodigo(p[1]); cant = parseFloat(p[0]); }   // "2  504187294"
+    if (!cod) return; if (!(cant > 0)) cant = 1;
+    if (!m.has(cod)) { m.set(cod, 0); orden.push(cod); } m.set(cod, m.get(cod) + cant);
+  });
+  return orden.map(cod => ({ cod, cant: m.get(cod) }));
+}
+function pintarPrevPcc() {
+  const el = document.getElementById('pccPrev'); if (!el || !_pcc) return; const po = portalDe(_pcc.cid);
+  const its = itemsPcc();
+  if (!its.length) { el.innerHTML = '<div class="vacio" style="padding:30px 10px">Los artículos aparecen acá con el precio del cliente.</div>'; return; }
+  let tl = 0, tc = 0;
+  const filas = its.map(x => { const r = precioParaCliente(x.cod, po); tl += r.lista * x.cant; tc += r.cliente * x.cant;
+    return `<tr><td class="num" style="color:var(--amber)">${esc(x.cod)}</td><td style="font-size:12px">${r.a.desc ? esc(r.a.desc) : '<span class="tag t-red">No encontrado</span>'}</td><td class="der">${fmt(x.cant, 0)}</td>
+      <td class="der num">${r.lista ? plata(r.lista) : '—'}</td><td class="der" style="font-size:12px">${r.D ? 'D' + esc(r.D) + ' · ' : ''}${fmt(r.pct, 0)} %</td><td class="der num">${r.lista ? plata(r.cliente) : '—'}</td>
+      <td class="der num ${r.stock !== null && r.stock < x.cant ? 'rojo-txt' : ''}">${r.stock === null ? '—' : fmt(r.stock, 0)}</td></tr>`; }).join('');
+  el.innerHTML = `<table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista</th><th class="der">Desc.</th><th class="der">Cliente</th><th class="der">Stock</th></tr>${filas}</table>
+    <div class="fila" style="justify-content:flex-end;margin-top:6px;font-size:13px"><span class="muted">${its.length} artículos · Lista ${plata(tl)} ·</span>&nbsp;<b>Cliente ${plata(tc)} + IVA</b></div>`;
+}
+async function enviarPedidoPorCliente() {
+  const po = portalDe(_pcc.cid); const its = itemsPcc();
+  if (!its.length) { aviso('Cargá al menos un código', 'err'); return; }
+  const nf = its.filter(x => { const a = infoArticulo(x.cod); return !a.desc && !a.usd; }).map(x => x.cod);
+  if (nf.length && !confirm(`Estos códigos no están en la lista ni en el stock: ${nf.join(', ')}. ¿Mandar igual?`)) return;
+  const b = document.getElementById('pccEnviar'); if (b) b.disabled = true;
+  try {
+    const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'portal', t: po.token, sub: 'pedido', items: its, obs: _pcc.obs || '', cargadoPor: usuarioActual() || 'Navicam' }) }, 60000);
+    const d = await r.json(); if (!d.ok) throw new Error(d.error || 'Error del servidor');
+    cerrarModal(); aviso(`Pedido ${String(d.num || '').padStart(4, '0')} cargado para ${(cliente(_pcc.cid) || {}).nombre || po.nombre}: ya figura en su historial`, 'ok');
+    pcTab = 'pedidos'; pcFiltro = 'abiertos'; await sincronizar(); pintar();
+  } catch (e) { aviso('No se pudo cargar el pedido: ' + e.message, 'err'); if (b) b.disabled = false; }
+}
 function abrirPedCli(id) {
   const p = (S.pedidosCli || []).find(x => x.id === id); if (!p) return;
   if (pcAbiertos.has(id)) { pcAbiertos.delete(id); pintar(); return; }
@@ -6270,7 +6331,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-23 12:06';
+const VERSION_APP = '2026-12-23 12:20';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

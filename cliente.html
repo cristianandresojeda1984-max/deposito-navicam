@@ -768,7 +768,7 @@ async function enviarPedido() {
 }
 const EST = { nuevo: ['Recibido', 't-amber'], preparacion: ['En preparación', 't-blue'], listo: ['Listo', 't-green'], rechazado: ['Rechazado', 't-red'] };
 function detallePedidoCli(p) {
-  return `${p.obs ? `<div class="muted" style="font-size:12px">Obs.: ${esc(p.obs)}</div>` : ''}
+  return `${p.cargadoPor ? `<div style="font-size:12px;margin-top:2px"><span class="tag t-violet">Lo cargó ${esc(p.cargadoPor)} (Navicam)</span></div>` : ''}${p.obs ? `<div class="muted" style="font-size:12px">Obs.: ${esc(p.obs)}</div>` : ''}
       ${esMovil() ? `<div style="margin-top:6px">${(p.items || []).map(l => `<div class="lp-ped-l"><div class="fila" style="justify-content:space-between;gap:8px"><b class="num" style="color:var(--amber)">${esc(l.cod)}</b><span class="num">${fmt(l.cant, 0)} × ${plata(l.cliente)}</span></div>
         <div>${l.desc || l.lista ? esc(l.desc) : '<span class="rojo-txt">No encontrado</span>'}</div></div>`).join('')}</div>` : `<div class="tabla-scroll" style="margin-top:6px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista</th><th class="der">Tu precio</th></tr>${(p.items || []).map(l => `<tr><td class="num">${esc(l.cod)}</td><td>${l.desc || l.lista ? esc(l.desc) : '<span class="rojo-txt">No encontrado</span>'}</td><td class="der">${fmt(l.cant, 0)}</td><td class="der num">${plata(l.lista)}</td><td class="der num">${plata(l.cliente)}</td></tr>`).join('')}</table></div>`}
       <div class="fila" style="justify-content:flex-end;margin-top:6px;font-size:13px"><span class="muted">Lista ${plata(p.totalLista)} ·</span> <b>Tu precio ${plata(p.totalCliente)} + IVA</b></div>

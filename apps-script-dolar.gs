@@ -43,7 +43,7 @@ const TABLAS = {
   // Listas de precios para clientes: cada cliente entra con su link (token) y ve solo lo suyo
   portales: [['id', 'ID cliente'], ['nombre', 'Cliente'], ['token', 'Clave del link'], ['activo', 'Activo', 'b'], ['verStock', 'Ve cantidades', 'b'], ['sinD', '% sin código de descuento', 'n'], ['creado', 'Creado', 'n'], ['verIveco', 'Consulta stock Iveco', 'b']],
   pedidoscli: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['estado', 'Estado'], ['obs', 'Observaciones / OC'], ['items', 'Ítems', 'j'],
-    ['totalLista', 'Total lista sin IVA', 'n'], ['totalCliente', 'Total cliente sin IVA', 'n'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['leido', 'Leído', 'b'], ['leidoPor', 'Abierto por'], ['leidoEn', 'Abierto el']],
+    ['totalLista', 'Total lista sin IVA', 'n'], ['totalCliente', 'Total cliente sin IVA', 'n'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['leido', 'Leído', 'b'], ['leidoPor', 'Abierto por'], ['leidoEn', 'Abierto el'], ['cargadoPor', 'Cargado por']],
   sugcli: [['id', 'ID'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['cod', 'Código'], ['sugerido', 'Sugiere'], ['comentario', 'Comentario'], ['estado', 'Estado'], ['creado', 'Creado', 'n']],
   notascli: [['id', 'ID'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['texto', 'Nota'], ['fecha', 'Fecha']],
   iveco: [['id', 'Código'], ['estado', 'Estado'], ['stock', 'Stock Iveco', 'n'], ['desc', 'Descripción'], ['lista', 'Lista Iveco', 'n'], ['neto', 'Neto Iveco', 'n'], ['obs', 'Observación'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n'], ['por', 'Pedido por']],
@@ -929,7 +929,7 @@ function portal(d) {
         return { cod: c, desc: a.desc, cant: q, D: a.D, pct: a.pct, lista: Math.round(a.lista * 100) / 100, cliente: Math.round(a.cliente * 100) / 100 };
       });
       const doc = { id: 'pc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), fecha: ahoraTexto(), clienteId: po.id, clienteNombre: ctx.nombre,
-        estado: 'nuevo', obs: String(d.obs || '').slice(0, 500), items: out, totalLista: Math.round(tl * 100) / 100, totalCliente: Math.round(tc * 100) / 100, respuesta: '', creado: Date.now() };
+        estado: 'nuevo', obs: String(d.obs || '').slice(0, 500), items: out, totalLista: Math.round(tl * 100) / 100, totalCliente: Math.round(tc * 100) / 100, respuesta: '', creado: Date.now(), cargadoPor: String(d.cargadoPor || '').slice(0, 40).trim() };
       guardarDocServidor('pedidoscli', doc); subirVersion('t_pedidoscli', {});
       return { ok: true, num: doc.num, total: doc.totalCliente };
     }
