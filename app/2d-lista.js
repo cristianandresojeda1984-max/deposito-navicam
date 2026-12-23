@@ -182,7 +182,8 @@ function lpFicha() {
     ${lp.editSobre ? `<div class="lp-caja"><div class="fila" style="justify-content:space-between"><b>Sobre stock de ${esc(cod)}</b><button class="btn chico" onclick="lp.editSobre=false;lpFicha()">Cerrar</button></div>
       ${(a.sobreDet || []).map(x => `<div class="fila" style="gap:8px;margin-top:6px"><span style="min-width:150px">${esc(x.cajon)}</span>
         <span class="lp-cant"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',-1)">−</button><input class="in" type="number" min="0" id="lpSob_${esc(x.id)}" value="${x.cant}"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',1)">+</button></span>
-        <button class="btn chico pri" onclick="guardarSobreLista('${esc(x.id)}')">Guardar</button><button class="btn chico rojo" onclick="sacarSobreLista('${esc(x.id)}')">Sacar del cajón</button></div>`).join('') || '<div class="lp-chico" style="margin-top:6px">No está en ningún cajón.</div>'}
+        <button class="btn chico pri" onclick="guardarSobreLista('${esc(x.id)}')">Guardar</button><button class="btn chico rojo" onclick="sacarSobreLista('${esc(x.id)}')">Sacar del cajón</button>
+        <span class="fila" style="gap:4px;margin-left:8px;padding-left:10px;border-left:1px solid var(--line)"><span class="lp-chico">Restar</span><input class="in" type="number" min="1" id="lpRes_${esc(x.id)}" placeholder="0" style="width:64px;padding:4px 6px;text-align:right" onkeydown="if(event.key==='Enter')restarSobreLista('${esc(x.id)}')"><button class="btn chico pri" onclick="restarSobreLista('${esc(x.id)}')">− Restar</button></span></div>`).join('') || '<div class="lp-chico" style="margin-top:6px">No está en ningún cajón.</div>'}
       ${S.cajones.every(c => (a.sobreDet || []).some(x => x.cajon === c)) ? '' : `<div class="fila" style="gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="lp-chico">Agregar a</span>
         <select class="in" id="lpSobCaj" style="width:auto;padding:4px 6px">${S.cajones.filter(c => !(a.sobreDet || []).some(x => x.cajon === c)).map(c => `<option>${esc(c)}</option>`).join('')}</select>
         <span class="lp-cant"><button type="button" onclick="pasoCant('lpSobNueva',-1)">−</button><input class="in" type="number" min="1" id="lpSobNueva" value="1"><button type="button" onclick="pasoCant('lpSobNueva',1)">+</button></span>
@@ -372,6 +373,19 @@ async function guardarSobreLista(id) {
   if (n === 0) return sacarSobreLista(id);
   if (!await remoto({ tipo: 'editarItem', cajon: x.cajon, codigo: x.cod, cantidad: n, ubicacion: x.ubic, nota: 'desde la lista de precios' }, 'Guardando…')) return;
   lpFicha(); aviso(`${x.cajon}: ${x.cod} ahora tiene ${n} u.`, 'ok');
+}
+// "Saqué 20": resta del cajón sin hacer la cuenta
+async function restarSobreLista(id) {
+  const x = S.sobre.find(y => y.id === id); if (!x) return;
+  const r = parseInt((document.getElementById('lpRes_' + id) || {}).value) || 0;
+  if (!(r > 0)) { aviso('Poné cuántas sacaste', 'err'); return; }
+  if (r > x.cant) { aviso(`En ${x.cajon} hay ${x.cant}: no se pueden restar ${r}`, 'err'); return; }
+  const n = x.cant - r;
+  if (n === 0) { if (!confirm(`Restando ${r} el cajón queda en 0: ¿sacar ${x.cod} de ${x.cajon}?`)) return;
+    if (!await remoto({ tipo: 'eliminarItem', cajon: x.cajon, codigo: x.cod, nota: `restadas ${r} u. desde la lista de precios` }, 'Guardando…')) return;
+    lpFicha(); aviso(`${x.cod}: se restaron ${r} y salió de ${x.cajon}`, 'ok'); return; }
+  if (!await remoto({ tipo: 'editarItem', cajon: x.cajon, codigo: x.cod, cantidad: n, ubicacion: x.ubic, nota: `restadas ${r} u. desde la lista de precios` }, 'Guardando…')) return;
+  lpFicha(); aviso(`${x.cajon}: ${x.cod} tenía ${x.cant}, se restaron ${r} → quedan ${n} u.`, 'ok');
 }
 async function sacarSobreLista(id) {
   const x = S.sobre.find(y => y.id === id); if (!x) return;
