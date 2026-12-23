@@ -338,7 +338,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 08:45</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 09:50</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -1419,7 +1419,7 @@ async function borrarCajonEntero(nombre) {
 
 // ============ Armar pedido: pegar códigos y cantidades → dónde está y si alcanza ============
 // Es un informe del momento (no se guarda). Stock total = el del Excel (incluye el sobre stock); estantería = total − sobre stock.
-const pedido = { cliente: '', codigos: '', cantidades: '', observaciones: '', filas: [], orden: 'ubic', dir: 'asc', armado: false, editandoId: null };
+const pedido = { cliente: '', codigos: '', cantidades: '', observaciones: '', dtos: {}, filas: [], orden: 'ubic', dir: 'asc', armado: false, editandoId: null };
 let pedTab = 'nuevo', pedAbierto = null;
 
 VISTAS.pedido = function (op) {
@@ -1441,7 +1441,7 @@ VISTAS.pedido = function (op) {
   <div id="pedInforme">${pedido.armado ? informePedido() : ''}</div>`);
   contarPedido();
 };
-function nuevoPedido() { Object.assign(pedido, { cliente: '', codigos: '', cantidades: '', observaciones: '', filas: [], armado: false, editandoId: null }); pedTab = 'nuevo'; pintar(); }
+function nuevoPedido() { Object.assign(pedido, { cliente: '', codigos: '', cantidades: '', observaciones: '', dtos: {}, filas: [], armado: false, editandoId: null }); pedTab = 'nuevo'; pintar(); }
 // Renglones de un textarea pegado desde Excel: se respetan los vacíos del medio (para no correr las filas), se sacan los del final
 function renglones(txt) { const l = String(txt || '').replace(/\r/g, '').split('\n'); while (l.length && !l[l.length - 1].trim()) l.pop(); return l; }
 function contarPedido() {
@@ -1546,6 +1546,16 @@ function faltantesIveco() {
   if (!cods.length) return;
   ivecoMasivoCon(cods);
 }
+// % de descuento del renglón: el del presupuesto/cotizador si viene de ahí; si no, el que tiene el cliente para la D del código
+function dtosDeItems(l) { const m = {}; (l || []).forEach(x => { if (x.dto !== undefined && x.dto !== null && x.dto !== '') m[x.cod] = Number(x.dto) || 0; }); return m; }
+function dtoPed(cod) {
+  const m = pedido.dtos || {}; if (m[cod] !== undefined) return m[cod];
+  const n = normalizar(pedido.cliDto || pedido.cliente); if (!n) return null;
+  const cli = S.clientes.find(c => normalizar(c.nombre) === n); if (!cli) return null;
+  const D = dPed(cod); if (!D) return null;
+  return descCliente(cli, D).pct;
+}
+function txtDto(cod) { const v = dtoPed(cod); return v === null || v === undefined ? '—' : fmt(v, v % 1 ? 1 : 0) + '%'; }
 function dPed(cod) { const d = String((infoArticulo(cod) || {}).D || '').trim(); return d && d !== '-' ? d : ''; }
 function pdfPedido() {
   const l = filasPedidoOrdenadas(); if (!l.length) return;
@@ -1559,12 +1569,12 @@ function pdfPedido() {
   const txtEst = f => f.estado === 'ok' ? 'Alcanza' : f.estado === 'parcial' ? 'Falta ' + fmt(f.falta, 0) : f.estado === 'sin' ? 'Sin stock' : 'No existe';
   doc.autoTable(Object.assign({}, ESTILO_TABLA, {
     startY: 118, styles: Object.assign({}, ESTILO_TABLA.styles, { fontSize: 9.5 }),
-    head: [['Código', 'Descripción', 'D', 'Observación', 'Pedido', 'Estantería', 'Sobre stock', 'Estado', 'OK']],
-    body: l.map(f => [f.cod, (f.desc || '') + (f.reemplazo ? '\nReemplazo: ' + f.reemplazo : ''), dPed(f.cod) || '—', f.obs || '', fmt(f.cant, 0),
+    head: [['Código', 'Descripción', 'D', 'Desc.', 'Observación', 'Pedido', 'Estantería', 'Sobre stock', 'Estado', 'OK']],
+    body: l.map(f => [f.cod, (f.desc || '') + (f.reemplazo ? '\nReemplazo: ' + f.reemplazo : ''), dPed(f.cod) || '—', txtDto(f.cod), f.obs || '', fmt(f.cant, 0),
       f.estanteria === null ? '—' : fmt(Math.max(0, f.estanteria), 0) + ' u.' + (f.ubic ? '\n' + f.ubic : ''),
       f.cajones.length ? f.cajones.map(x => x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón ') + ': ' + x.cant).join('\n') : '—', txtEst(f), '']),
-    columnStyles: { 0: { font: 'courier', fontStyle: 'bold', cellWidth: 76 }, 2: { cellWidth: 26, halign: 'center', fontStyle: 'bold' }, 3: { cellWidth: 76, fontSize: 9 }, 4: { cellWidth: 44, halign: 'center', fontStyle: 'bold', fontSize: 11 }, 5: { cellWidth: 62, halign: 'center' }, 6: { cellWidth: 58 }, 7: { cellWidth: 50 }, 8: { cellWidth: 26 } },
-    didParseCell: d => { if (d.section === 'body' && d.column.index === 7) { const f = l[d.row.index]; if (f.estado !== 'ok') d.cell.styles.fontStyle = 'bold'; } }
+    columnStyles: { 0: { font: 'courier', fontStyle: 'bold', cellWidth: 72 }, 2: { cellWidth: 22, halign: 'center', fontStyle: 'bold' }, 3: { cellWidth: 36, halign: 'center' }, 4: { cellWidth: 66, fontSize: 9 }, 5: { cellWidth: 40, halign: 'center', fontStyle: 'bold', fontSize: 11 }, 6: { cellWidth: 60, halign: 'center' }, 7: { cellWidth: 56 }, 8: { cellWidth: 48 }, 9: { cellWidth: 24 } },
+    didParseCell: d => { if (d.section === 'body' && d.column.index === 8) { const f = l[d.row.index]; if (f.estado !== 'ok') d.cell.styles.fontStyle = 'bold'; } }
   }));
   pieDePagina(doc, 'Armado de pedido' + (pedido.cliente.trim() ? ' · ' + pedido.cliente.trim().toUpperCase() : '') + ' · ' + fecha);
   doc.save(('Pedido ' + (pedido.cliente.trim() || '') + ' ' + fecha.replace(/\//g, '-')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf');
@@ -1572,19 +1582,19 @@ function pdfPedido() {
 // Excel del pedido completo (mismas columnas que el PDF)
 function excelPedido() {
   const l = filasPedidoOrdenadas(); if (!l.length) return;
-  const filas = [['Código', 'Descripción', 'D', 'Observación', 'Pedido', 'Ubicación', 'Estantería', 'Sobre stock', 'Falta', 'Estado', 'Reemplazo']].concat(l.map(f => [
-    valorCelda(f.cod), f.desc || '', dPed(f.cod), f.obs || '', f.cant, f.ubic || '', f.estanteria === null ? '' : Math.max(0, f.estanteria),
+  const filas = [['Código', 'Descripción', 'D', 'Desc. %', 'Observación', 'Pedido', 'Ubicación', 'Estantería', 'Sobre stock', 'Falta', 'Estado', 'Reemplazo']].concat(l.map(f => [
+    valorCelda(f.cod), f.desc || '', dPed(f.cod), (v => v === null || v === undefined ? '' : v)(dtoPed(f.cod)), f.obs || '', f.cant, f.ubic || '', f.estanteria === null ? '' : Math.max(0, f.estanteria),
     f.cajones.map(x => x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón ') + ': ' + x.cant).join(', '),
     f.estado === 'noexiste' ? f.cant : (f.falta || 0), EST_PED[f.estado][0].replace(/^\S+\s/, ''), f.reemplazo || '']));
   const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet(filas);
-  ws['!cols'] = [{ wch: 16 }, { wch: 42 }, { wch: 5 }, { wch: 24 }, { wch: 8 }, { wch: 14 }, { wch: 10 }, { wch: 26 }, { wch: 7 }, { wch: 12 }, { wch: 16 }];
+  ws['!cols'] = [{ wch: 16 }, { wch: 42 }, { wch: 5 }, { wch: 8 }, { wch: 24 }, { wch: 8 }, { wch: 14 }, { wch: 10 }, { wch: 26 }, { wch: 7 }, { wch: 12 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(wb, ws, 'Pedido');
   XLSX.writeFile(wb, ('Pedido ' + (pedido.cliente.trim() || '') + ' ' + hoyISO()).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.xlsx');
 }
 function excelPedidoGuardado(id) {
   const p = S.pedidos.find(x => x.id === id);
-  const antes = { cliente: pedido.cliente, filas: pedido.filas };
-  pedido.cliente = `${p.cliente} · Pedido ${numPed(p)}`;
+  const antes = { cliente: pedido.cliente, filas: pedido.filas, dtos: pedido.dtos, cliDto: pedido.cliDto };
+  pedido.cliente = `${p.cliente} · Pedido ${numPed(p)}`; pedido.cliDto = p.cliente; pedido.dtos = dtosDeItems(p.items);
   pedido.filas = p.items.map((l, k) => calcFilaPedido({ cod: l.cod, cant: l.cant, orden: k, veces: 1, obs: l.obs || '' }));
   try { excelPedido(); } finally { Object.assign(pedido, antes); }
 }
@@ -1629,7 +1639,7 @@ async function guardarPedido() {
   const previo = {}; (ant ? ant.items : []).forEach(l => { previo[l.cod] = l; });
   const sacadosQueSeVan = ant ? ant.items.filter(l => sacadoDe(l) > 0 && !pedido.filas.some(f => f.cod === l.cod)) : [];
   if (sacadosQueSeVan.length && !confirm(`Sacás del pedido ${sacadosQueSeVan.length} renglones que ya tenían algo sacado (${sacadosQueSeVan.map(l => l.cod).join(', ')}). Lo que salió de cajones NO vuelve solo. ¿Seguir?`)) return;
-  const items = pedido.filas.slice().sort((a, b) => a.orden - b.orden).map(f => ({ cod: f.cod, cant: f.cant, desc: f.desc || '', obs: f.obs || '', sacado: previo[f.cod] ? previo[f.cod].sacado || [] : [] }));
+  const items = pedido.filas.slice().sort((a, b) => a.orden - b.orden).map(f => ({ cod: f.cod, cant: f.cant, desc: f.desc || '', obs: f.obs || '', dto: (pedido.dtos || {})[f.cod] !== undefined ? pedido.dtos[f.cod] : null, sacado: previo[f.cod] ? previo[f.cod].sacado || [] : [] }));
   const doc = { id: ant ? ant.id : uid(), num: ant ? ant.num : null, fecha: ant ? ant.fecha : hoyISO(), cliente: cli, items, creado: ant ? ant.creado : Date.now() };
   doc.estado = estadoAuto(doc); doc.resumen = resumenPed(doc);
   const r = await docGuardar('pedidos', doc, { tipo: 'Pedido', detalle: ant ? `${numPed(ant)} editado (${cli}): ${items.length} renglones` : `Nuevo pedido para ${cli}: ${items.length} renglones` });
@@ -1637,7 +1647,7 @@ async function guardarPedido() {
   if (r.resultado && r.resultado.num) doc.num = r.resultado.num;
   const i = S.pedidos.findIndex(p => p.id === doc.id); if (i >= 0) S.pedidos[i] = doc; else S.pedidos.push(doc);
   guardar('pedidos'); marcarPedidos();
-  Object.assign(pedido, { cliente: '', codigos: '', cantidades: '', observaciones: '', filas: [], armado: false, editandoId: null });
+  Object.assign(pedido, { cliente: '', codigos: '', cantidades: '', observaciones: '', dtos: {}, filas: [], armado: false, editandoId: null });
   aviso(`Pedido ${numPed(doc)} guardado`, 'ok');
   pedTab = 'abierto'; pedAbierto = doc.id; pintar();
 }
@@ -1721,7 +1731,7 @@ function refrescarRenglon(i) {
 function editarPedido(id) {
   if (!salirDelPedido()) return;
   const p = S.pedidos.find(x => x.id === id); if (!p || p.estado === 'armado') return;
-  Object.assign(pedido, { cliente: p.cliente, codigos: p.items.map(l => l.cod).join('\n'), cantidades: p.items.map(l => l.cant).join('\n'), observaciones: p.items.map(l => l.obs || '').join('\n'), editandoId: p.id });
+  Object.assign(pedido, { cliente: p.cliente, codigos: p.items.map(l => l.cod).join('\n'), cantidades: p.items.map(l => l.cant).join('\n'), observaciones: p.items.map(l => l.obs || '').join('\n'), dtos: dtosDeItems(p.items), editandoId: p.id });
   pedTab = 'nuevo'; armarPedido();
 }
 async function guardarDocPedido(p, detalle) {
@@ -1870,8 +1880,8 @@ async function eliminarPedido(id) {
 }
 function pdfPedidoGuardado(id) {
   const p = S.pedidos.find(x => x.id === id);
-  const antes = { cliente: pedido.cliente, filas: pedido.filas };
-  pedido.cliente = `${p.cliente} · Pedido ${numPed(p)}`;
+  const antes = { cliente: pedido.cliente, filas: pedido.filas, dtos: pedido.dtos, cliDto: pedido.cliDto };
+  pedido.cliente = `${p.cliente} · Pedido ${numPed(p)}`; pedido.cliDto = p.cliente; pedido.dtos = dtosDeItems(p.items);
   pedido.filas = p.items.map((l, k) => calcFilaPedido({ cod: l.cod, cant: l.cant, orden: k, veces: 1, obs: l.obs || "" }));
   try { pdfPedido(); } finally { Object.assign(pedido, antes); }
 }
@@ -1936,7 +1946,7 @@ function pegarCelda(ev, el) {
 }
 function repintarGrilla() { const g = document.getElementById('grillaPed'); if (g) g.innerHTML = grillaPedido(); }
 function filasGrilla(n) { _filasExtra += n; repintarGrilla(); }
-function limpiarGrilla() { if ((pedido.codigos || pedido.cantidades || pedido.observaciones) && !confirm('¿Borrar todos los códigos, cantidades y observaciones cargados?')) return; pedido.codigos = ''; pedido.cantidades = ''; pedido.observaciones = ''; _filasExtra = 0; repintarGrilla(); contarPedido(); }
+function limpiarGrilla() { if ((pedido.codigos || pedido.cantidades || pedido.observaciones) && !confirm('¿Borrar todos los códigos, cantidades y observaciones cargados?')) return; pedido.codigos = ''; pedido.cantidades = ''; pedido.observaciones = ''; pedido.dtos = {}; _filasExtra = 0; repintarGrilla(); contarPedido(); }
 
 // ---- Desde un presupuesto (o el cotizador) a Armar pedido: carga la grilla y arma el informe para revisar y guardar
 function cargarEnPedido(filas, cliente, origen) {
@@ -1944,7 +1954,7 @@ function cargarEnPedido(filas, cliente, origen) {
   if (!filas.length) { aviso('No hay artículos para pasar', 'err'); return; }
   if ((renglones(pedido.codigos).length || pedido.editandoId) && !confirm('En Armar pedido ya hay códigos cargados. ¿Reemplazarlos por los de ' + origen + '?')) return;
   if (hayCambiosPed() && !salirDelPedido()) return;
-  Object.assign(pedido, { cliente: String(cliente || '').toUpperCase(), codigos: filas.map(f => f.cod).join('\n'), cantidades: filas.map(f => f.cant).join('\n'), observaciones: filas.some(f => f.obs) ? filas.map(f => f.obs || '').join('\n') : '', filas: [], armado: false, editandoId: null });
+  Object.assign(pedido, { cliente: String(cliente || '').toUpperCase(), codigos: filas.map(f => f.cod).join('\n'), cantidades: filas.map(f => f.cant).join('\n'), observaciones: filas.some(f => f.obs) ? filas.map(f => f.obs || '').join('\n') : '', dtos: dtosDeItems(filas), filas: [], armado: false, editandoId: null });
   pedTab = 'nuevo'; ir('pedido'); armarPedido();
   aviso(`${filas.length} artículos de ${origen}. Revisá y tocá “💾 Guardar pedido”.`, 'ok');
   return true;
@@ -1953,12 +1963,12 @@ function presupuestoAPedido(id) {
   const p = S.presupuestos.find(x => x.id === id); if (!p) return;
   // si ya se confirmó la venta, se pasa solo lo vendido
   const vendidos = p.estado === 'cerrado' ? p.items.filter(l => (l.vendido || 0) > 0) : [];
-  const filas = (vendidos.length ? vendidos.map(l => ({ cod: l.cod, cant: l.vendido })) : p.items.map(l => ({ cod: l.cod, cant: l.cant })));
+  const filas = (vendidos.length ? vendidos.map(l => ({ cod: l.cod, cant: l.vendido, dto: Number(l.descPct) || 0 })) : p.items.map(l => ({ cod: l.cod, cant: l.cant, dto: Number(l.descPct) || 0 })));
   cargarEnPedido(filas, p.clienteNombre, `el presupuesto ${numPresu(p)}` + (vendidos.length ? ' (lo vendido)' : ''));
 }
 function cotizadorAPedido() {
   const b = B(); const cli = cliente(b.clienteId);
-  cargarEnPedido(b.items.map(l => ({ cod: l.cod, cant: l.cant })), cli ? cli.nombre : '', 'el cotizador');
+  cargarEnPedido(b.items.map(l => ({ cod: l.cod, cant: l.cant, dto: Number(l.descPct) || 0 })), cli ? cli.nombre : '', 'el cotizador');
 }
 
 // ============ Lista de precios: ventana aparte (index.html?lista=1), tipo terminal de consulta ============
@@ -6248,7 +6258,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-23 08:45';
+const VERSION_APP = '2026-12-23 09:50';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
