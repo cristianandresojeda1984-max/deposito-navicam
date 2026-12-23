@@ -183,11 +183,8 @@ function lpFicha() {
       ${(a.sobreDet || []).map(x => `<div class="fila" style="gap:8px;margin-top:6px"><span style="white-space:nowrap">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))}</span>
         <span class="lp-cant"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',-1)">−</button><input class="in" type="number" min="0" id="lpSob_${esc(x.id)}" value="${x.cant}"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',1)">+</button></span>
         <button class="btn chico pri" onclick="guardarSobreLista('${esc(x.id)}')">Guardar</button><button class="btn chico rojo" onclick="sacarSobreLista('${esc(x.id)}')">Sacar del cajón</button>
-        <span class="fila" style="gap:4px;margin-left:8px;padding-left:10px;border-left:1px solid var(--line)"><span class="lp-chico">Restar</span><span class="lp-cant"><button type="button" onclick="pasoRes('lpRes_${esc(x.id)}',-1)">−</button><input class="in" type="number" min="1" id="lpRes_${esc(x.id)}" placeholder="0" onkeydown="if(event.key==='Enter')restarSobreLista('${esc(x.id)}')"><button type="button" onclick="pasoRes('lpRes_${esc(x.id)}',1)">+</button></span><button class="btn chico pri" onclick="restarSobreLista('${esc(x.id)}')">− Restar</button></span></div>`).join('') || '<div class="lp-chico" style="margin-top:6px">No está en ningún cajón.</div>'}
-      ${S.cajones.every(c => (a.sobreDet || []).some(x => x.cajon === c)) ? '' : `<div class="fila" style="gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="lp-chico">Agregar a</span>
-        <select class="in" id="lpSobCaj" style="width:auto;padding:4px 6px">${S.cajones.filter(c => !(a.sobreDet || []).some(x => x.cajon === c)).map(c => `<option>${esc(c)}</option>`).join('')}</select>
-        <span class="lp-cant"><button type="button" onclick="pasoCant('lpSobNueva',-1)">−</button><input class="in" type="number" min="1" id="lpSobNueva" value="1"><button type="button" onclick="pasoCant('lpSobNueva',1)">+</button></span>
-        <button class="btn chico pri" onclick="agregarSobreLista('${esc(cod)}')">＋ Agregar</button></div>`}</div>` : ''}
+        <span class="fila" style="gap:4px;margin-left:8px;padding-left:10px;border-left:1px solid var(--line)"><span class="lp-cant"><button type="button" onclick="pasoRes('lpRes_${esc(x.id)}',-1)">−</button><input class="in" type="number" min="1" id="lpRes_${esc(x.id)}" placeholder="0" onkeydown="if(event.key==='Enter')restarSobreLista('${esc(x.id)}')"><button type="button" onclick="pasoRes('lpRes_${esc(x.id)}',1)">+</button></span><button class="btn chico" onclick="restarSobreLista('${esc(x.id)}')">− Restar</button><button class="btn chico" onclick="restarSobreLista('${esc(x.id)}',true)">＋ Sumar</button></span></div>`).join('') || '<div class="lp-chico" style="margin-top:6px">No está en ningún cajón. Se carga desde Sobre stock.</div>'}
+      </div>` : ''}
     <div class="lp-caja" id="lpReem">
       <div class="lp-r" style="align-items:flex-start"><span class="lp-k">Reemplazo</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">
         ${reems.length ? reems.map(c => { const fin = reemplazosFinales(c); const st = stockPartes(infoArticulo(c)).total;
@@ -376,10 +373,14 @@ async function guardarSobreLista(id) {
   lpFicha(); aviso(`${x.cajon}: ${x.cod} ahora tiene ${n} u.`, 'ok');
 }
 // "Saqué 20": resta del cajón sin hacer la cuenta
-async function restarSobreLista(id) {
+async function restarSobreLista(id, sumar) {
   const x = S.sobre.find(y => y.id === id); if (!x) return;
   const r = parseInt((document.getElementById('lpRes_' + id) || {}).value) || 0;
-  if (!(r > 0)) { aviso('Poné cuántas sacaste', 'err'); return; }
+  if (!(r > 0)) { aviso(sumar ? 'Poné cuántas agregaste' : 'Poné cuántas sacaste', 'err'); return; }
+  if (sumar) {
+    if (!await remoto({ tipo: 'editarItem', cajon: x.cajon, codigo: x.cod, cantidad: x.cant + r, ubicacion: x.ubic, nota: `sumadas ${r} u. desde la lista de precios` }, 'Guardando…')) return;
+    lpFicha(); aviso(`${x.cajon}: ${x.cod} tenía ${x.cant}, se sumaron ${r} → quedan ${x.cant + r} u.`, 'ok'); return;
+  }
   if (r > x.cant) { aviso(`En ${x.cajon} hay ${x.cant}: no se pueden restar ${r}`, 'err'); return; }
   const n = x.cant - r;
   if (n === 0) { if (!confirm(`Restando ${r} el cajón queda en 0: ¿sacar ${x.cod} de ${x.cajon}?`)) return;
