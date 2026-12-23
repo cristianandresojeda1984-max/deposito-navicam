@@ -338,7 +338,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 11:31</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 12:06</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -4017,7 +4017,8 @@ function tablaBorrador(b, cli) {
         <div style="font-size:13px">${esc(l.desc)}${marca === 'IVECO' && infoArticulo(l.cod).precioSistema ? ' <span class="tag t-blue" style="font-size:10px">Precio sistema</span>' : ''}</div>
         ${l.reemplazaA ? `<div><span class="tag t-violet">Reemplaza a ${esc(l.reemplazaA)}</span> <a href="#" style="font-size:11px" onclick="quitarReemplazo(${i});return false">quitar</a></div>`
           : sugeridos.length ? sugeridos.map(f => `<div><span class="tag t-amber">Tiene reemplazo: ${esc(f.cod)}${esc(viaTxt(f))}</span> <button class="btn chico azul" onclick="ponerReemplazo(${i},'${esc(f.cod)}')">Usar</button></div>`).join('') + `<a href="#" style="font-size:11px" onclick="formReemplazo(${i});return false">↔ otro reemplazo</a>`
-          : `<a href="#" style="font-size:11px" onclick="formReemplazo(${i});return false">↔ poner reemplazo</a>`}</td>
+          : `<a href="#" style="font-size:11px" onclick="formReemplazo(${i});return false">↔ poner reemplazo</a>`}
+        ${marca === 'IVECO' && nx.length ? nx.slice(0, 3).map((x, k) => { const st = infoArticulo(x[0]).stock; return `<div style="margin-top:2px"><span class="tag t-green" style="white-space:normal">Tiene NEXPRO: ${esc(x[0])}${x[1] ? ' · ' + esc(String(x[1]).slice(0, 28)) : ''}${Number(x[2]) ? ' · ' + plata(Number(x[2]) * S.dolar) : ''}${st !== null && st !== undefined && st !== '' ? ' · exist. ' + esc(st) : ''}</span> <button class="btn chico azul" onclick="usarNexpro(${i},${k})">Usar</button></div>`; }).join('') : ''}</td>
       <td>${marca === 'PROPIO' ? `<span class="tag t-violet">Artículo propio</span><input class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:12px" placeholder="Marca (opcional)" title="Lo que sale en la columna Marca del presupuesto" value="${esc(l.marcaTxt || '')}" onchange="B().items[${i}].marcaTxt=this.value.trim().toUpperCase();guardar('borrador')">` : `<select class="in" style="width:104px;padding:5px 6px" onchange="cambiarMarca(${i},this.value)">${['IVECO', 'NEXPRO', 'OTRO'].map(m => `<option ${m === marca ? 'selected' : ''}>${m}</option>`).join('')}</select>
         ${marca === 'OTRO' ? `<input class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:12px" placeholder="¿Qué marca?" value="${esc(l.marcaTxt || '')}" onchange="B().items[${i}].marcaTxt=this.value.trim().toUpperCase();guardar('borrador')">` : ''}
         ${marca === 'NEXPRO' && nx.length > 1 ? `<select class="in" style="width:104px;padding:4px 6px;margin-top:4px;font-size:11px" title="Hay ${nx.length} equivalentes NEXPRO" onchange="elegirNexpro(${i},this.value)">${nx.map((x, k) => `<option value="${k}" ${x[0] === l.cod ? 'selected' : ''} title="${esc(x[4])}">${esc(x[0])}</option>`).join('')}</select>` : ''}
@@ -4072,6 +4073,7 @@ function cambiarMarca(i, m) {
   if (m === 'NEXPRO' && !nexproFilas(baseDe(l).cod).length) aviso(`${baseDe(l).cod} no tiene equivalente NEXPRO cargado: poné el precio a mano (o cargalo en la ficha de la Lista de precios).`);
   guardar('borrador'); pintar();
 }
+function usarNexpro(i, k) { const b = B(); const l = b.items[i]; l.marca = 'NEXPRO'; l.listaManual = 0; aplicarMarca(l, Number(k)); recalcDesc(l, cliente(b.clienteId)); calcularLinea(l, b.dolar); guardar('borrador'); pintar(); aviso(`Renglón ${i + 1}: pasó a NEXPRO ${l.cod}`, 'ok'); }
 function elegirNexpro(i, k) { const b = B(); const l = b.items[i]; aplicarMarca(l, Number(k)); recalcDesc(l, cliente(b.clienteId)); calcularLinea(l, b.dolar); guardar('borrador'); pintar(); }
 // --- reemplazos
 function formReemplazo(i) {
@@ -6268,7 +6270,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-23 11:31';
+const VERSION_APP = '2026-12-23 12:06';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
