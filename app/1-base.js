@@ -36,10 +36,10 @@ function dbBorrarTodo() {
 
 // ============ Estado ============
 const CLAVES = ['dolar', 'stock', 'precios', 'sobre', 'cajones', 'notas', 'ubicCambios', 'reposicionado', 'pedidoNegocio', 'promos',
-  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx', 'portales', 'pedidosCli', 'sugCli', 'ocs', 'ocAvisos'];
+  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx', 'portales', 'pedidosCli', 'sugCli', 'ocs', 'ocAvisos', 'pediv', 'cliBase', 'pdAvisos', 'pdAvisados'];
 const S = {
   dolar: 1520, stock: [], precios: {}, sobre: [], cajones: [], notas: {}, ubicCambios: {}, reposicionado: {}, pedidoNegocio: {}, promos: {},
-  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}, portales: [], pedidosCli: [], sugCli: [], ocs: [], ocAvisos: []
+  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}, portales: [], pedidosCli: [], sugCli: [], ocs: [], ocAvisos: [], pediv: [], cliBase: [], pdAvisos: [], pdAvisados: {}
 };
 const MOTIVOS_BASE = ['Precio', 'Plazo de entrega', 'Sin stock', 'Lo compró en otro lado', 'Otro'];
 const CATEGORIAS = [

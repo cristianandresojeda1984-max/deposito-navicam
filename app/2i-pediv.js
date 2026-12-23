@@ -1,0 +1,438 @@
+// ============ Pedidos diarios a Iveco ============
+// Reemplaza la hoja "Pedidos diarios" del Drive: se arma entre todos el pedido del día (un renglón por cliente),
+// al cerrar se le pone el RO, se baja el TXT para el portal CSPS y la hoja para imprimir separada por cliente.
+// Máquina parada: pedido chico aparte, con su propio RO, modelo y chasis (sin TXT ni hoja automática).
+const TIPOS_PD = { '5': 'Normal', '1': 'Máquina parada', '0': 'VOR', '2': 'Urgente', '4': 'Planned' };
+const PD_SIN_TXT = ['1', '0'];     // máquina parada y VOR se cargan a mano en el portal
+const pd = { tab: 'armar', blancos: 10, rows: null, q: '', qc: '', vend: '', sug: null };
+
+function pdAbiertos() { return S.pediv.filter(l => !l.ro).sort((a, b) => (a.creado || 0) - (b.creado || 0)); }
+function pdNum(ro) { const m = String(ro || '').toUpperCase().match(/^RO(\d+)$/); return m ? Number(m[1]) : 0; }
+function proximoRO() { return 'RO' + (S.pediv.reduce((a, l) => Math.max(a, pdNum(l.ro)), 0) + 1); }
+function pdVendedor() { return pd.vend || usuarioActual() || ''; }
+function pdDesc(cod) { return infoArticulo(cod).desc || ''; }
+function pdFecha(iso) { return iso ? fechaAR(iso) : ''; }
+// teléfono más reciente usado con cada cliente (sale del historial)
+let _pdTel = null, _pdTelVer = null;
+function telDeCliente(nombre) {
+  if (_pdTelVer !== S.pediv) { _pdTel = new Map(); _pdTelVer = S.pediv; S.pediv.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).forEach(l => { if (l.tel && l.cliente) _pdTel.set(normalizar(l.cliente), l.tel); }); }
+  return _pdTel.get(normalizar(nombre)) || '';
+}
+
+// ================== vista ==================
+VISTAS.pediv = function (op) {
+  const ab = pdAbiertos();
+  const t = (k, txt) => `<button class="btn ${pd.tab === k ? 'pri' : ''}" onclick="pd.tab='${k}';pd.rows=null;pintar()">${txt}</button>`;
+  main(`<div class="cab"><div><h1>Pedidos a Iveco</h1><p>El pedido diario se arma entre todos; al cerrarlo lleva el RO, se baja el TXT para el portal y la hoja para imprimir.</p></div>
+    <div class="acciones">${t('armar', `Pedido en armado (${ab.length})`)}${t('cerrados', 'Pedidos cerrados')}${t('hist', 'Buscar')}
+      <button class="btn rojo" onclick="formMaquinaParada()">🚨 Máquina parada</button></div></div>
+    ${bannerPdAvisos()}
+    <div id="pdCuerpo">${pd.tab === 'cerrados' ? vistaCerradosPd() : pd.tab === 'hist' ? vistaHistPd() : vistaArmarPd()}</div>`);
+  if (pd.tab === 'hist') { const i = document.getElementById('pdQ'); if (i && !(op && op.repintar)) i.focus(); }
+};
+
+// ---------- pedido en armado (cuadrícula tipo Excel) ----------
+const PD_COLS = [['cant', 'Cant', 60], ['cod', 'Código', 120], ['cliente', 'Cliente', 220], ['tel', 'Teléfono / OC', 130], ['vend', 'Vendedor', 110]];
+function filasPd() {
+  if (!pd.rows) pd.rows = pdAbiertos().map(l => ({ id: l.id, cant: l.cant, cod: l.cod, cliente: l.cliente, tel: l.tel, vend: l.vend, fecha: l.fecha, creado: l.creado }));
+  // las que se guardaron desde otra PC y no están acá
+  const ids = new Set(pd.rows.filter(r => r.id).map(r => r.id));
+  pdAbiertos().forEach(l => { if (!ids.has(l.id)) pd.rows.push({ id: l.id, cant: l.cant, cod: l.cod, cliente: l.cliente, tel: l.tel, vend: l.vend, fecha: l.fecha, creado: l.creado }); });
+  // lo que cambiaron desde otra PC (si acá no se está editando ese renglón)
+  const porId = new Map(pdAbiertos().map(l => [l.id, l]));
+  pd.rows.forEach(r => { const l = r.id && !r._sucio && porId.get(r.id); if (l) Object.assign(r, { cant: l.cant, cod: l.cod, cliente: l.cliente, tel: l.tel, vend: l.vend, fecha: l.fecha }); });
+  // las que otra PC borró o cerró
+  const vivos = new Set(pdAbiertos().map(l => l.id));
+  pd.rows = pd.rows.filter(r => !r.id || vivos.has(r.id));
+  const llenas = pd.rows.filter(r => r.id || r.cod || r.cliente);
+  const vacias = Math.max(pd.blancos, 0);
+  while (pd.rows.length < llenas.length + vacias) pd.rows.push({});
+  return pd.rows;
+}
+function vistaArmarPd() {
+  const rows = filasPd();
+  const ab = pdAbiertos();
+  const unid = ab.reduce((a, l) => a + (Number(l.cant) || 0), 0), cods = new Set(ab.map(l => l.cod)).size;
+  return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><div class="fila" style="justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <span class="fila" style="gap:8px;flex-wrap:wrap"><span class="muted">Cargando como</span>
+        <input class="in" id="pdVend" style="width:150px;padding:5px 8px;font-weight:bold" value="${esc(pdVendedor())}" list="pdVendList" onchange="pd.vend=this.value.trim().toUpperCase();this.value=pd.vend" title="Se pone en los renglones nuevos. Cambialo si carga otra persona desde esta PC.">
+        <datalist id="pdVendList">${[...new Set(S.pediv.map(l => l.vend).filter(Boolean).map(v => v.toUpperCase()))].sort().map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+        <span class="muted" style="font-size:13px">${ab.length} renglones · ${cods} códigos · ${fmtCant(unid)} unidades</span></span>
+      <button class="btn verde" ${ab.length ? '' : 'disabled'} onclick="formCerrarPd()">✔ Cerrar pedido</button></div></div>
+    <div class="panel" style="padding:0"><div class="tabla-scroll" id="pdGrid"><table class="t pd-t"><tr><th style="width:34px">#</th>${PD_COLS.map(c => `<th style="width:${c[2]}px">${c[1]}</th>`).join('')}<th>Descripción</th><th style="width:90px">Fecha</th><th style="width:34px"></th></tr>
+      ${rows.map((r, i) => `<tr class="${r.id ? '' : 'pd-nuevo'}" data-r="${i}"><td class="muted" style="text-align:center">${i + 1}</td>
+        ${PD_COLS.map((c, k) => `<td><input class="pd-in ${c[0] === 'cant' ? 'der' : ''} ${c[0] === 'cod' ? 'num' : ''}" data-r="${i}" data-k="${k}" data-c="${c[0]}" value="${esc(r[c[0]] === undefined || r[c[0]] === null ? '' : r[c[0]])}" autocomplete="off" spellcheck="false"></td>`).join('')}
+        <td class="muted pd-desc" style="font-size:12px">${esc(r.cod ? pdDesc(r.cod) || '¿código?' : '')}</td><td class="muted" style="font-size:12px">${r.fecha ? pdFecha(r.fecha) : ''}</td>
+        <td>${r.id ? `<button class="btn chico" title="Borrar renglón" onclick="borrarFilaPd(${i})">✕</button>` : ''}</td></tr>`).join('')}</table></div></div>
+    <div class="fila" style="margin-top:8px;gap:8px"><button class="btn" onclick="pd.blancos+=10;pd.rows.push(...Array.from({length:10},()=>({})));repintarGridPd()">＋ 10 renglones</button>
+      <span class="muted" style="font-size:12px">Enter baja · Tab cambia de columna · flechas para moverse · pegá desde Excel (cantidad, código, cliente, teléfono) en la columna Cant · cada renglón se guarda solo al salir</span></div>
+    <div id="pdSug" class="pd-sug" style="display:none"></div>`;
+}
+function repintarGridPd() { if (vista === 'pediv' && pd.tab === 'armar') { const y = (document.getElementById('pdGrid') || {}).scrollTop; pintar(); const g = document.getElementById('pdGrid'); if (g && y) g.scrollTop = y; } }
+function celdaPd(r, k) { return document.querySelector(`.pd-in[data-r="${r}"][data-k="${k}"]`); }
+function irPd(r, k) {
+  if (r < 0) r = 0; k = Math.max(0, Math.min(PD_COLS.length - 1, k));
+  if (r >= pd.rows.length) { pd.rows.push(...Array.from({ length: 10 }, () => ({}))); pd.blancos += 10; repintarGridPd(); }
+  const el = celdaPd(r, k); if (el) { el.focus(); el.select(); }
+}
+document.addEventListener('keydown', e => {
+  const el = e.target; if (!el.classList || !el.classList.contains('pd-in')) return;
+  const r = +el.dataset.r, k = +el.dataset.k;
+  if (pd.sug && el.dataset.c === 'cliente' && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key) && pd.sug.l.length) {
+    e.preventDefault();
+    if (e.key === 'Enter') { elegirSugPd(pd.sug.i); irPd(r, k + 1); return; }
+    pd.sug.i = (pd.sug.i + (e.key === 'ArrowDown' ? 1 : -1) + pd.sug.l.length) % pd.sug.l.length; pintarSugPd(); return;
+  }
+  const ini = el.selectionStart === 0 && el.selectionEnd === 0, fin = el.selectionStart === el.value.length && el.selectionEnd === el.value.length, todo = el.selectionStart === 0 && el.selectionEnd === el.value.length;
+  if (e.key === 'Enter') { e.preventDefault(); irPd(e.shiftKey ? r - 1 : r + 1, k); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); irPd(r + 1, k); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); irPd(r - 1, k); }
+  else if (e.key === 'ArrowRight' && (fin || todo) && k < PD_COLS.length - 1) { e.preventDefault(); irPd(r, k + 1); }
+  else if (e.key === 'ArrowLeft' && (ini || todo) && k > 0) { e.preventDefault(); irPd(r, k - 1); }
+  else if (e.key === 'Escape') cerrarSugPd();
+});
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.classList || !el.classList.contains('pd-in')) return;
+  const r = pd.rows[+el.dataset.r]; r[el.dataset.c] = el.value; r._sucio = true;
+  if (el.dataset.c === 'cod') { const td = el.closest('tr').querySelector('.pd-desc'); const c = limpiarCodigo(el.value); if (td) td.textContent = c ? pdDesc(c) || '¿código?' : ''; }
+  if (el.dataset.c === 'cliente') sugerirClientePd(el); else cerrarSugPd();
+});
+document.addEventListener('focusin', e => { const el = e.target; if (el.classList && el.classList.contains('pd-in') && el.dataset.c !== 'cliente') cerrarSugPd(); });
+document.addEventListener('change', e => {
+  const el = e.target; if (!el.classList || !el.classList.contains('pd-in')) return;
+  setTimeout(() => guardarFilaPd(+el.dataset.r), el.dataset.c === 'cliente' ? 250 : 0);
+});
+document.addEventListener('paste', e => {
+  const el = e.target; if (!el.classList || !el.classList.contains('pd-in')) return;
+  const txt = (e.clipboardData || window.clipboardData).getData('text');
+  if (!/[\t\n]/.test(txt.replace(/\r?\n$/, ''))) return;
+  e.preventDefault();
+  const filas = txt.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+  if (filas.length && /[a-z]/i.test(filas[0][0] || '') && !/\d/.test(filas[0][0] || '')) filas.shift();   // títulos
+  const r0 = +el.dataset.r, k0 = +el.dataset.k;
+  while (pd.rows.length < r0 + filas.length + 5) pd.rows.push({});
+  filas.forEach((f, i) => { const r = pd.rows[r0 + i]; f.forEach((v, j) => { const c = PD_COLS[k0 + j]; if (c) r[c[0]] = String(v).trim(); }); r._sucio = true; });
+  repintarGridPd();
+  (async () => { for (let i = 0; i < filas.length; i++) await guardarFilaPd(r0 + i, true); repintarGridPd(); })();
+});
+// sugerencias de clientes (base de clientes + clientes de la app + los que ya pidieron)
+let _pdNombres = null, _pdNombresVer = null;
+function nombresClientesPd() {
+  const ver = [S.cliBase, S.clientes, S.pediv];
+  if (_pdNombresVer && _pdNombresVer.every((x, i) => x === ver[i])) return _pdNombres;
+  const m = new Map();
+  S.pediv.forEach(l => { if (l.cliente) m.set(normalizar(l.cliente), l.cliente); });
+  S.clientes.forEach(c => { if (c.nombre && !m.has(normalizar(c.nombre))) m.set(normalizar(c.nombre), c.nombre); });
+  (S.cliBase || []).forEach(c => { if (c[1] && !m.has(normalizar(c[1]))) m.set(normalizar(c[1]), c[1]); });
+  _pdNombres = [...m.entries()]; _pdNombresVer = ver; return _pdNombres;
+}
+function sugerirClientePd(el) {
+  const q = normalizar(el.value); if (q.length < 2) { cerrarSugPd(); return; }
+  const l = []; for (const [n, nombre] of nombresClientesPd()) { if (n.includes(q)) { l.push(nombre); if (l.length > 40) break; } }
+  l.sort((a, b) => (normalizar(a).startsWith(q) ? 0 : 1) - (normalizar(b).startsWith(q) ? 0 : 1) || a.length - b.length);
+  pd.sug = { el, l: l.slice(0, 8), i: 0 }; if (!pd.sug.l.length) { cerrarSugPd(); return; }
+  pintarSugPd();
+}
+function pintarSugPd() {
+  const box = document.getElementById('pdSug'); if (!box || !pd.sug) return;
+  const r = pd.sug.el.getBoundingClientRect();
+  box.style.cssText = `display:block;position:fixed;left:${r.left}px;top:${r.bottom + 2}px;min-width:${Math.max(r.width, 260)}px;z-index:50`;
+  box.innerHTML = pd.sug.l.map((n, i) => `<div class="${i === pd.sug.i ? 'on' : ''}" onmousedown="event.preventDefault();elegirSugPd(${i})">${esc(n)}${telDeCliente(n) ? ` <span class="muted">· ${esc(telDeCliente(n))}</span>` : ''}</div>`).join('');
+}
+function elegirSugPd(i) {
+  if (!pd.sug) return; const n = pd.sug.l[i], el = pd.sug.el; const r = pd.rows[+el.dataset.r];
+  r.cliente = n; el.value = n; r._sucio = true;
+  if (!r.tel) { const t = telDeCliente(n); if (t) { r.tel = t; const c = celdaPd(+el.dataset.r, 3); if (c) c.value = t; } }
+  cerrarSugPd(); guardarFilaPd(+el.dataset.r);
+}
+function cerrarSugPd() { pd.sug = null; const b = document.getElementById('pdSug'); if (b) b.style.display = 'none'; }
+const _pdGuardando = new Set();
+async function guardarFilaPd(i, sinPintar) {
+  const r = pd.rows && pd.rows[i]; if (!r || !r._sucio) return;
+  const cod = limpiarCodigo(r.cod || '');
+  if (!cod) { if (!r.id) return; }   // renglón vacío sin guardar: nada
+  const cant = Math.round(Number(String(r.cant || '').replace(',', '.')));
+  if (cod && !(cant > 0)) { if (String(r.cant || '').trim() === '') { r.cant = 1; const c = celdaPd(i, 0); if (c) c.value = 1; } else { aviso(`Renglón ${i + 1}: la cantidad tiene que ser un número entero`, 'err'); return; } }
+  if (_pdGuardando.has(i)) { setTimeout(() => guardarFilaPd(i, sinPintar), 300); return; }
+  _pdGuardando.add(i);
+  try {
+    r._sucio = false;
+    const nuevo = !r.id;
+    const doc = { id: r.id || 'pd' + uid(), ro: '', tipo: '', cant: Math.round(Number(r.cant)) || 1, cod, desc: pdDesc(cod), cliente: String(r.cliente || '').trim().toUpperCase(), tel: String(r.tel || '').trim(),
+      vend: String(r.vend || pdVendedor()).trim().toUpperCase(), fecha: r.fecha || hoyISO(), cerrado: '', modelo: '', chasis: '', obs: '', creado: r.creado || Date.now() };
+    const res = await remoto({ tipo: 'guardarDoc', tabla: 'pediv', doc, reg: { tipo: 'Pedido diario', detalle: `${nuevo ? 'Nuevo renglón' : 'Renglón editado'}: ${doc.cant} × ${doc.cod} · ${doc.cliente || 'sin cliente'} (${doc.vend})` } });
+    if (!res) { r._sucio = true; return; }
+    Object.assign(r, { id: doc.id, cod: doc.cod, cant: doc.cant, cliente: doc.cliente, vend: doc.vend, fecha: doc.fecha, creado: doc.creado });
+    const k = S.pediv.findIndex(x => x.id === doc.id); if (k === -1) S.pediv.push(doc); else S.pediv[k] = doc; guardar('pediv');
+    if (!sinPintar && nuevo) { const tr = document.querySelector(`tr[data-r="${i}"]`); if (tr) { tr.classList.remove('pd-nuevo'); const v = tr.querySelector('[data-c="vend"]'); if (v && !v.value) v.value = doc.vend; const f = tr.children[PD_COLS.length + 2]; if (f) f.textContent = pdFecha(doc.fecha); } }
+  } finally { _pdGuardando.delete(i); }
+}
+async function borrarFilaPd(i) {
+  const r = pd.rows[i]; if (!r || !r.id) return;
+  if (!confirm(`¿Borrar el renglón ${i + 1} (${r.cant} × ${r.cod}, ${r.cliente || 'sin cliente'})?`)) return;
+  if (!await remoto({ tipo: 'borrarDoc', tabla: 'pediv', docId: r.id, reg: { tipo: 'Pedido diario', detalle: `Renglón borrado: ${r.cant} × ${r.cod} · ${r.cliente || ''}` } }, 'Borrando…')) return;
+  S.pediv = S.pediv.filter(x => x.id !== r.id); guardar('pediv'); pd.rows.splice(i, 1); repintarGridPd();
+}
+
+// ---------- cerrar ----------
+async function formCerrarPd() {
+  const sucias = (pd.rows || []).map((r, i) => r._sucio ? i : -1).filter(i => i >= 0);
+  for (const i of sucias) await guardarFilaPd(i, true);
+  const ab = pdAbiertos();
+  if (!ab.length) { aviso('No hay renglones para cerrar', 'err'); return; }
+  const sinCli = ab.filter(l => !l.cliente).length, sinDesc = ab.filter(l => !pdDesc(l.cod)).length;
+  abrirModal(`<h3 style="margin-top:0">Cerrar pedido</h3>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
+      <div class="campo"><span class="lbl">N° de pedido (sugerido el siguiente)</span><input class="in" id="pdRO" value="${proximoRO()}" style="font-weight:bold"></div>
+      <div class="campo"><span class="lbl">Tipo de pedido</span><select class="in" id="pdTipo">${Object.keys(TIPOS_PD).map(k => `<option value="${k}" ${k === '5' ? 'selected' : ''}>${k} - ${TIPOS_PD[k]}</option>`).join('')}</select></div></div>
+    <p style="margin:12px 0 4px">${ab.length} renglones · ${new Set(ab.map(l => l.cod)).size} códigos distintos (los repetidos van sumados en el TXT) · ${fmtCant(ab.reduce((a, l) => a + (Number(l.cant) || 0), 0))} unidades</p>
+    ${sinCli ? `<div class="aviso-linea">⚠ ${sinCli} renglones sin cliente.</div>` : ''}${sinDesc ? `<div class="aviso-linea">⚠ ${sinDesc} códigos no están en la lista de precios: revisá que estén bien escritos.</div>` : ''}
+    <p class="muted" style="font-size:13px">Normal, Urgente y Planned: se baja el TXT para el portal y se abre la hoja para imprimir. Máquina parada y VOR: solo se cierra (la hoja la podés imprimir desde Pedidos cerrados).</p>
+    <div class="fila" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn verde" onclick="cerrarPd()">✔ Cerrar pedido</button></div>`);
+}
+async function cerrarPd() {
+  const ro = String(document.getElementById('pdRO').value || '').trim().toUpperCase().replace(/\s+/g, ''), tipo = document.getElementById('pdTipo').value;
+  if (!ro) { aviso('Poné el N° de pedido', 'err'); return; }
+  if (S.pediv.some(l => l.ro === ro) && !confirm(`El ${ro} ya se usó en otro pedido. ¿Usarlo igual?`)) return;
+  const ab = pdAbiertos(); const hoy = hoyISO();
+  const docs = ab.map(l => Object.assign({}, l, { ro, tipo, cerrado: hoy }));
+  const r = await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `Cerrado ${ro} (${TIPOS_PD[tipo]}): ${docs.length} renglones` } }, 'Cerrando el pedido…', 60000);
+  if (!r) return;
+  docs.forEach(d => { const k = S.pediv.findIndex(x => x.id === d.id); if (k !== -1) S.pediv[k] = d; });
+  guardar('pediv'); pd.rows = null; pd.blancos = 10; cerrarModal();
+  if (!PD_SIN_TXT.includes(tipo)) { bajarTxtPd(ro); imprimirPd(ro); }
+  aviso(`Pedido ${ro} cerrado${PD_SIN_TXT.includes(tipo) ? '' : ': se bajó ' + ro + '.txt'}`, 'ok');
+  pd.tab = 'cerrados'; pintar();
+}
+function lineasRO(ro) { return S.pediv.filter(l => l.ro === ro); }
+async function reabrirPd(ro) {
+  const l = lineasRO(ro);
+  if (!l.length || l[0].cerrado !== hoyISO()) { aviso('Solo se puede reabrir un pedido cerrado hoy', 'err'); return; }
+  if (!confirm(`¿Reabrir el ${ro}? Sus ${l.length} renglones vuelven al pedido en armado (si ya lo subiste al portal, no lo reabras).`)) return;
+  const docs = l.map(x => Object.assign({}, x, { ro: '', tipo: '', cerrado: '' }));
+  if (!await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `Reabierto ${ro}: ${docs.length} renglones` } }, 'Reabriendo…', 60000)) return;
+  docs.forEach(d => { const k = S.pediv.findIndex(x => x.id === d.id); if (k !== -1) S.pediv[k] = d; });
+  guardar('pediv'); pd.rows = null; pd.tab = 'armar'; pintar(); aviso(`${ro} reabierto`, 'ok');
+}
+
+// ---------- TXT para el portal (mismo formato que el Generador de pedido CSPS) ----------
+function registroCsps(largo, campos) { let s = ''; for (const [n, v] of campos) s += String(v).slice(0, n).padEnd(n, ' '); return s.padEnd(largo, ' ').slice(0, largo); }
+function txtPd(ro) {
+  const l = lineasRO(ro); const tipo = (l[0] && l[0].tipo) || '5';
+  const cli = (S.ajustes.cspsCliente || '000E162197'), ship = (S.ajustes.cspsShipto || cli);
+  const suma = new Map(); l.forEach(x => suma.set(x.cod, (suma.get(x.cod) || 0) + (Number(x.cant) || 0)));   // el portal no acepta el mismo código dos veces
+  const L = [registroCsps(425, [[2, 'E0'], [35, ro], [4, tipo], [10, cli], [10, ship]]), registroCsps(40, [[2, 'E1']])];
+  suma.forEach((c, cod) => { if (c > 0) L.push(registroCsps(320, [[2, 'E6'], [18, cod], [13, String(c)], [1, ''], [1, ''], [1, ''], [10, ''], [10, ship]])); });
+  L.push(registroCsps(24, [[2, 'E9'], [10, cli], [4, tipo], [4, String(L.length + 1)]]));
+  return L.join('\r\n') + '\r\n';
+}
+function bajarTxtPd(ro) {
+  const t = txtPd(ro); const b = new Uint8Array(t.length);
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); b[i] = c < 256 ? c : 0x3F; }
+  const url = URL.createObjectURL(new Blob([b], { type: 'text/plain' }));
+  const a = document.createElement('a'); a.href = url; a.download = ro.replace(/[\\/:*?"<>|]/g, '_') + '.txt'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+// ---------- hoja para imprimir (se corta y se abrocha al pedido de Iveco) ----------
+function imprimirPd(ro) {
+  const l = lineasRO(ro).slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente)) || String(a.cod).localeCompare(String(b.cod)));
+  if (!l.length) return;
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const W = doc.internal.pageSize.getWidth(); const tipo = l[0].tipo || '5'; const mp = tipo === '1';
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text(`Pedido ${ro}`, 40, 46);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(80);
+  doc.text(`${tipo} - ${TIPOS_PD[tipo] || ''}  ·  cerrado el ${pdFecha(l[0].cerrado)}  ·  ${l.length} renglones  ·  ${fmtCant(l.reduce((a, x) => a + (Number(x.cant) || 0), 0))} unidades`, 40, 62);
+  doc.text(S.ajustes.empresa || 'Navicam', W - 40, 46, { align: 'right' }); doc.setTextColor(0);
+  let y = 72;
+  if (mp && (l[0].modelo || l[0].chasis)) { doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(`MÁQUINA PARADA · Modelo: ${l[0].modelo || '-'} · Chasis: ${l[0].chasis || '-'}`, 40, 82); y = 90; }
+  doc.autoTable(Object.assign({}, ESTILO_TABLA, {
+    startY: y, head: [['Cliente', 'Teléfono / OC', 'Cant', 'Código', 'Descripción', 'Vendedor', 'Fecha']],
+    body: l.map(x => [x.cliente || '—', x.tel || '', fmtCant(x.cant), x.cod, x.desc || pdDesc(x.cod), x.vend || '', pdFecha(x.fecha)]),
+    styles: Object.assign({}, ESTILO_TABLA.styles, { fontSize: 8.5, cellPadding: 3.5 }),
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 120 }, 1: { cellWidth: 72 }, 2: { halign: 'center', cellWidth: 32 }, 3: { font: 'courier', fontStyle: 'bold', cellWidth: 68 }, 5: { cellWidth: 58 }, 6: { cellWidth: 52 } }
+  }));
+  pieDePagina(doc, `Pedido ${ro} · ${TIPOS_PD[tipo] || ''}`);
+  doc.autoPrint();
+  const w = window.open(doc.output('bloburl'), '_blank');
+  if (!w) doc.save(`Pedido ${ro}.pdf`);
+}
+
+// ---------- máquina parada ----------
+function formMaquinaParada() {
+  abrirModal(`<h3 style="margin-top:0">🚨 Pedido de máquina parada</h3>
+    <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:10px">
+      <div class="campo"><span class="lbl">N° de pedido</span><input class="in" id="mpRO" value="${proximoRO()}" style="font-weight:bold"></div>
+      <div class="campo"><span class="lbl">Modelo *</span><input class="in" id="mpModelo"></div>
+      <div class="campo"><span class="lbl">N° de chasis *</span><input class="in" id="mpChasis"></div>
+      <div class="campo" style="grid-column:span 2"><span class="lbl">Cliente *</span><input class="in" id="mpCli" list="mpCliList" oninput="mpCompletarTel()"><datalist id="mpCliList"></datalist></div>
+      <div class="campo"><span class="lbl">Teléfono / OC</span><input class="in" id="mpTel"></div>
+      <div class="campo"><span class="lbl">Vendedor</span><input class="in" id="mpVend" value="${esc(pdVendedor())}"></div>
+      <div class="campo"><span class="lbl">Tipo</span><select class="in" id="mpTipo"><option value="1" selected>1 - Máquina parada</option><option value="0">0 - VOR</option></select></div></div>
+    <div class="campo" style="margin-top:10px"><span class="lbl">Artículos: cantidad y código (uno por renglón)</span>
+      <textarea class="in" id="mpRen" rows="4" style="font-family:monospace" placeholder="1&#9;5802458967"></textarea></div>
+    <div class="fila" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn rojo" onclick="guardarMaquinaParada()">Guardar pedido</button></div>`);
+  setTimeout(() => document.getElementById('mpModelo').focus(), 50);
+}
+function mpCompletarTel() {
+  const v = document.getElementById('mpCli').value; const dl = document.getElementById('mpCliList'); const q = normalizar(v);
+  if (q.length >= 2) { const l = []; for (const [n, nom] of nombresClientesPd()) { if (n.includes(q)) { l.push(nom); if (l.length >= 15) break; } } dl.innerHTML = l.map(n => `<option value="${esc(n)}">`).join(''); }
+  const t = telDeCliente(v); const tel = document.getElementById('mpTel'); if (t && !tel.value) tel.value = t;
+}
+async function guardarMaquinaParada() {
+  const g = id => document.getElementById(id).value.trim();
+  const ro = g('mpRO').toUpperCase().replace(/\s+/g, ''), modelo = g('mpModelo'), chasis = g('mpChasis').toUpperCase(), cli = g('mpCli').toUpperCase();
+  if (!ro || !modelo || !chasis || !cli) { aviso('Completá N° de pedido, modelo, chasis y cliente', 'err'); return; }
+  const ren = renglones(g('mpRen')).map(x => x.trim()).filter(Boolean).map(x => { const p = x.split(/[\t;\s]+/); return p.length > 1 ? { cant: Math.round(Number(p[0])) || 1, cod: limpiarCodigo(p[1]) } : { cant: 1, cod: limpiarCodigo(p[0]) }; }).filter(x => x.cod);
+  if (!ren.length) { aviso('Cargá al menos un artículo', 'err'); return; }
+  if (S.pediv.some(l => l.ro === ro) && !confirm(`El ${ro} ya se usó. ¿Usarlo igual?`)) return;
+  const tipo = g('mpTipo'), hoy = hoyISO();
+  const docs = ren.map(x => ({ id: 'pd' + uid(), ro, tipo, cant: x.cant, cod: x.cod, desc: pdDesc(x.cod), cliente: cli, tel: g('mpTel'), vend: (g('mpVend') || pdVendedor()).toUpperCase(), fecha: hoy, cerrado: hoy, modelo, chasis, obs: '', creado: Date.now() }));
+  if (!await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `${TIPOS_PD[tipo]} ${ro}: ${cli} · ${modelo} ${chasis} · ${docs.length} artículos` } }, 'Guardando…', 60000)) return;
+  S.pediv.push(...docs); guardar('pediv'); cerrarModal(); pd.tab = 'cerrados'; pintar(); aviso(`${TIPOS_PD[tipo]} guardada como ${ro}`, 'ok');
+}
+
+// ---------- pedidos cerrados ----------
+function pedidosCerrados() {
+  const m = new Map();
+  S.pediv.forEach(l => { if (!l.ro) return; if (!m.has(l.ro)) m.set(l.ro, []); m.get(l.ro).push(l); });
+  return [...m.entries()].map(([ro, l]) => ({ ro, l, tipo: l[0].tipo || '', cerrado: l.reduce((a, x) => x.cerrado > a ? x.cerrado : a, '') || l.reduce((a, x) => x.fecha > a ? x.fecha : a, '') }))
+    .sort((a, b) => pdNum(b.ro) - pdNum(a.ro) || String(b.cerrado).localeCompare(String(a.cerrado)));
+}
+function vistaCerradosPd() {
+  const q = normalizar(pd.qc);
+  const l = pedidosCerrados().filter(p => !q || normalizar(p.ro).includes(q)).slice(0, q ? 200 : 60);
+  return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><input class="in" style="max-width:220px" placeholder="Buscar RO" value="${esc(pd.qc)}" oninput="pd.qc=this.value;const c=document.getElementById('pdCuerpo');c.innerHTML=vistaCerradosPd();const i=c.querySelector('input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
+      <span class="muted" style="font-size:13px;margin-left:8px">${q ? '' : 'Los últimos 60. '}Para buscar por código, cliente o teléfono usá “Buscar”.</span></div>
+    ${l.length ? `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>Pedido</th><th>Tipo</th><th>Cerrado</th><th class="der">Renglones</th><th>Clientes</th><th></th></tr>
+    ${l.map(p => { const cls = [...new Set(p.l.map(x => x.cliente).filter(Boolean))]; return `<tr><td class="num"><b>${esc(p.ro)}</b></td>
+      <td>${p.tipo === '1' ? '<span class="tag t-red">🚨 Máquina parada</span>' : esc(TIPOS_PD[p.tipo] || p.tipo || '—')}${p.l[0].modelo || p.l[0].chasis ? `<div class="muted" style="font-size:11px">${esc(p.l[0].modelo)} · ${esc(p.l[0].chasis)}</div>` : ''}</td>
+      <td>${pdFecha(p.cerrado)}</td><td class="der">${p.l.length}</td><td style="font-size:12px">${esc(cls.slice(0, 4).join(', '))}${cls.length > 4 ? ` y ${cls.length - 4} más` : ''}</td>
+      <td style="white-space:nowrap"><button class="btn chico" onclick="verPedidoPd('${esc(p.ro)}')">Ver</button> <button class="btn chico" onclick="imprimirPd('${esc(p.ro)}')">🖨 Imprimir</button> <button class="btn chico" onclick="bajarTxtPd('${esc(p.ro)}')">TXT</button>
+        ${p.cerrado === hoyISO() ? ` <button class="btn chico" onclick="reabrirPd('${esc(p.ro)}')">Reabrir</button>` : ''}</td></tr>`; }).join('')}</table></div></div>` : '<div class="vacio">No hay pedidos cerrados.</div>'}`;
+}
+function verPedidoPd(ro) { pd.tab = 'hist'; pd.q = ro; pintar(); }
+
+// ---------- buscar (historial) ----------
+function buscarPd(q) {
+  const n = normalizar(q), c = limpiarCodigo(q), dig = String(q).replace(/\D/g, '');
+  if (n.length < 2) return [];
+  return S.pediv.filter(l => l.ro && (normalizar(l.ro) === n || (c.length >= 4 && String(l.cod).includes(c)) || normalizar(l.cliente).includes(n) || normalizar(l.vend) === n
+    || (dig.length >= 4 && String(l.tel || '').replace(/\D/g, '').includes(dig)) || normalizar(l.tel).includes(n)))
+    .sort((a, b) => String(b.fecha || b.cerrado).localeCompare(String(a.fecha || a.cerrado)) || pdNum(b.ro) - pdNum(a.ro));
+}
+function vistaHistPd() {
+  return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
+    <input class="in" id="pdQ" style="max-width:300px" placeholder="Código, teléfono, cliente, vendedor o RO" value="${esc(pd.q)}" oninput="pd.q=this.value;clearTimeout(window._pdq);window._pdq=setTimeout(repintarHistPd,250)">
+    <button class="btn" onclick="ivecoHistPd(true)">🔎 Volver a consultar en Iveco</button></div></div><div id="pdRes">${resHistPd()}</div>`;
+}
+function repintarHistPd() { const el = document.getElementById('pdRes'); if (el) { el.innerHTML = resHistPd(); ivecoHistPd(); } }
+function resHistPd() {
+  if (normalizar(pd.q).length < 2) return '<div class="vacio">Escribí un código, un teléfono, un cliente, un vendedor o un N° de pedido (RO).</div>';
+  const l = buscarPd(pd.q);
+  if (!l.length) return '<div class="vacio">No hay pedidos con eso.</div>';
+  return `<div class="muted" style="margin-bottom:6px">${l.length} renglones${l.length > 300 ? ' (se muestran 300)' : ''}</div><div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t">
+    <tr><th>Pedido</th><th>Fecha</th><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado en Iveco</th></tr>
+    ${l.slice(0, 300).map(x => { const pdI = ocPed[normRO(x.ro) + '|' + x.cod]; return `<tr><td class="num"><b>${esc(x.ro)}</b>${x.tipo === '1' ? ' <span class="tag t-red">MP</span>' : ''}</td><td>${pdFecha(x.fecha)}</td><td class="der">${fmtCant(x.cant)}</td>
+      <td>${x.cod ? `<span class="num" style="color:var(--amber)">${esc(x.cod)}</span><div class="muted" style="font-size:11px">${esc(x.desc || pdDesc(x.cod))}</div>` : '<span class="muted" style="font-size:12px">Pedido entero</span>'}</td><td>${esc(x.cliente || '—')}${x.modelo ? `<div class="muted" style="font-size:11px">${esc(x.modelo)} · ${esc(x.chasis)}</div>` : ''}</td>
+      <td>${esc(x.tel || '')}</td><td>${esc(x.vend || '')}</td><td style="font-size:12px;min-width:160px">${esRO(x.ro) && x.cod ? (pdI ? textoPedIveco(pdI, true) : '<span class="muted">—</span>') : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</table></div></div>`;
+}
+// estado en Iveco de lo que se está viendo (máx. 150 renglones; si hay respuesta de menos de 2 horas, no va a Iveco)
+function ivecoHistPd(forzar) {
+  const its = buscarPd(pd.q).slice(0, 150).filter(x => esRO(x.ro) && x.cod).map(x => ({ cod: x.cod, ped: x.ro }));
+  if (!its.length) return;
+  ocIvecoSeguir(its, () => { if (vista === 'pediv' && pd.tab === 'hist') { const el = document.getElementById('pdRes'); if (el) el.innerHTML = resHistPd(); } }, { soloPed: true, forzar: !!forzar, silencioso: !forzar });
+}
+
+// ================== aviso: llegó stock de algo pedido ==================
+function pdAntesDeStock(filasNuevas) {
+  try {
+    if (!S.stock.length || !S.pediv.length) return;
+    const desde = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+    const ya = S.pdAvisados || {};
+    const esperan = new Map();
+    S.pediv.forEach(l => { if (l.ro && !ya[l.id] && String(l.cerrado || l.fecha || '') >= desde) { if (!esperan.has(l.cod)) esperan.set(l.cod, []); esperan.get(l.cod).push(l); } });
+    if (!esperan.size) return;
+    const num = v => { const n = parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+    const nuevo = new Map(); filasNuevas.forEach(r => { if (esperan.has(r[0])) nuevo.set(r[0], num(r[2])); });
+    const av = (S.pdAvisos || []).slice(); let n = 0;
+    esperan.forEach((l, cod) => {
+      const antes = stockIdx.has(cod) ? num(stockIdx.get(cod)[2]) : 0, ahora = nuevo.get(cod) || 0;
+      if (!(ahora > antes && ahora > 0)) return;
+      l.forEach(x => { ya[x.id] = 1; av.push({ id: x.id, ro: x.ro, cod, cant: x.cant, cliente: x.cliente, tel: x.tel, vend: x.vend, mp: x.tipo === '1', ahora, fecha: hoyISO() }); n++; });
+    });
+    if (n) { S.pdAvisos = av.slice(-300); S.pdAvisados = ya; guardar('pdAvisos', 'pdAvisados'); setTimeout(() => aviso(`📦 Llegaron ${n} artículos pedidos a Iveco para clientes. Mirá el aviso en Inicio.`, 'ok'), 1200); }
+  } catch (e) { console.warn('Aviso de pedidos diarios', e); }
+}
+function bannerPdAvisos() {
+  const l = S.pdAvisos || []; if (!l.length) return '';
+  const por = new Map(); l.forEach(a => { const k = a.cliente || '(sin cliente)'; if (!por.has(k)) por.set(k, []); por.get(k).push(a); });
+  return `<div class="panel" style="margin-bottom:14px;border-color:var(--green)"><div class="fila" style="justify-content:space-between"><b>📦 Llegaron ${l.length} artículos pedidos a Iveco para clientes</b>
+      <button class="btn chico" onclick="vistoPdAvisos()">✓ Visto todo</button></div>
+    ${[...por.entries()].map(([cli, a]) => `<div class="fila" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap"><div style="font-size:13px">
+      <b>${esc(cli)}</b>${a[0].tel ? ` · ${esc(a[0].tel)}` : ''}${a.some(x => x.mp) ? ' <span class="tag t-red">MP</span>' : ''}
+      <div class="muted" style="font-size:12px">${a.map(x => `${fmtCant(x.cant)} × ${esc(x.cod)} (${esc(x.ro)}, pidió ${esc(x.vend || '—')}) · hay ${fmtCant(x.ahora)}`).join(' · ')}</div></div>
+      <button class="btn chico" onclick="vistoPdAvisos('${esc(a.map(x => x.id).join(','))}')">✓ Visto</button></div>`).join('')}</div>`;
+}
+function vistoPdAvisos(ids) { if (ids) { const s = new Set(ids.split(',')); S.pdAvisos = (S.pdAvisos || []).filter(a => !s.has(a.id)); } else S.pdAvisos = []; guardar('pdAvisos'); pintar(); }
+
+// ================== importar el Excel "Gestiones" (Pedidos diarios + Base de datos clientes) ==================
+function impGestiones(ev) { leerExcel(ev, importarGestiones); }
+async function importarGestiones(wb, nombre) {
+  const hPed = wb.Sheets['Pedidos diarios'], hCli = wb.Sheets['Base de datos clientes'];
+  if (!hPed && !hCli) { aviso('Ese Excel no tiene las hojas "Pedidos diarios" ni "Base de datos clientes"', 'err'); return; }
+  let txt = [];
+  // --- pedidos
+  if (hPed) {
+    const filas = XLSX.utils.sheet_to_json(hPed, { header: 1, raw: true, defval: '' });
+    const ix = filas.findIndex(r => r.some(c => normalizar(c) === 'codigo')); const enc = (filas[ix] || []).map(normalizar);
+    const col = n => enc.findIndex(c => c.startsWith(n));
+    const cC = col('codigo'), cCli = col('cliente'), cTel = col('telefono'), cRO = col('nro pedido'), cF = col('fecha'), cV = col('vendedor');
+    const cCant = enc.findIndex((c, i) => i !== cC && i !== cCli && i !== cTel && i !== cRO && i !== cF && i !== cV && (c === '' || c.startsWith('cant'))) >= 0 ? enc.findIndex((c, i) => i !== cC && (c === '' || c.startsWith('cant'))) : 0;
+    const fechaISO = v => { if (v === '' || v === null || v === undefined) return ''; if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d ? `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}` : ''; } const m = String(v).match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); return m ? `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
+    const vistos = {}, docs = [], sinRO = [];
+    filas.slice(ix + 1).forEach((r, i) => {
+      const cod = limpiarCodigo(r[cC]);
+      const ro = String(r[cRO] || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!cod && !(ro && String(r[cCli] || '').trim())) return;   // sin código: solo si es un pedido entero (ej. "PIZZOLON 117802" con su RO)
+      if (!ro) { sinRO.push(i); return; }
+      const k = ro + '_' + cod + '_' + normalizar(r[cCli]).slice(0, 20); vistos[k] = (vistos[k] || 0) + 1;
+      const f = fechaISO(r[cF]);
+      docs.push({ id: ('g' + k + '_' + vistos[k]).replace(/[^\w]/g, '_'), ro, tipo: /\bM\.?\s?P\b|MAQ.*PARADA/i.test(String(r[cCli])) ? '1' : '5', cant: cod ? Math.round(Number(r[cCant])) || 1 : 0, cod, desc: '', cliente: String(r[cCli] || '').trim().toUpperCase(),
+        tel: String(r[cTel] || '').trim(), vend: String(r[cV] || '').trim().toUpperCase(), fecha: f, cerrado: f, modelo: '', chasis: '', obs: cod ? 'Importado de ' + nombre : 'Pedido entero (sin detalle de códigos) · importado de ' + nombre, creado: 0 });
+    });
+    // fechas vacías: la del renglón anterior del mismo pedido
+    const ultF = {}; docs.forEach(d => { if (d.fecha) ultF[d.ro] = d.fecha; else d.fecha = d.cerrado = ultF[d.ro] || ''; });
+    const maxRO = docs.reduce((a, d) => pdNum(d.ro) > pdNum(a) ? d.ro : a, '');
+    const nUlt = docs.filter(d => d.ro === maxRO).length;
+    let abrirUlt = false;
+    if (maxRO && !confirm(`El último pedido del Excel es el ${maxRO} (${nUlt} renglones).\n\n¿Ya está cargado en el portal de Iveco?\n\nAceptar = sí, ya se mandó (queda como cerrado).\nCancelar = no, es el que se está armando (pasa al pedido en armado).`)) abrirUlt = true;
+    if (abrirUlt) docs.forEach(d => { if (d.ro === maxRO) { d.ro = ''; d.tipo = ''; d.cerrado = ''; d.creado = Date.now(); } });
+    if (docs.length) {
+      const r = await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `Importados ${docs.length} renglones de ${nombre}` } }, `Subiendo ${docs.length} renglones de pedidos…`, 180000);
+      if (!r) return;
+      const m = new Map(S.pediv.map(d => [d.id, d])); docs.forEach(d => m.set(d.id, Object.assign({}, m.get(d.id) || {}, d))); S.pediv = [...m.values()]; guardar('pediv');
+      txt.push(`${docs.length} renglones de pedidos${abrirUlt ? ` (${maxRO} quedó en armado)` : ''}${sinRO.length ? ` · ${sinRO.length} sin N° de pedido no se cargaron` : ''}`);
+    }
+  }
+  // --- base de clientes
+  if (hCli) {
+    const filas = XLSX.utils.sheet_to_json(hCli, { header: 1, raw: false, defval: '' });
+    const ix = filas.findIndex(r => r.some(c => normalizar(c) === 'cliente'));
+    const datos = filas.slice(ix + 1).filter(r => String(r[1] || '').trim()).map(r => [r[0], r[1], r[2], r[3], r[4], r[5]].map(x => String(x || '').trim()));
+    const r = await remoto({ tipo: 'subirDatos', tipoDatos: 'clibase', archivo: nombre, contenido: JSON.stringify(datos) }, `Subiendo ${datos.length} clientes…`, 180000);
+    if (!r) return;
+    S.cliBase = datos; S.metas.clibase = r.resultado && r.resultado.meta ? r.resultado.meta.version : S.metas.clibase; guardar('cliBase', 'metas');
+    txt.push(`${fmt(datos.length, 0)} clientes en la base`);
+    // completar CUIT y localidad de los clientes de la app (nombre exacto, solo campos vacíos)
+    const base = new Map(); datos.forEach(d => { const k = normalizar(d[1]); if (!base.has(k)) base.set(k, d); else base.set(k, null); });   // null = nombre repetido en la base: no se toca
+    const cambios = [];
+    S.clientes.forEach(c => { const d = base.get(normalizar(c.nombre)); if (!d) return; const n = Object.assign({}, c); let ok = false;
+      if (!c.cuit && d[2]) { n.cuit = d[2]; ok = true; } if (!c.localidad && d[3]) { n.localidad = d[3]; ok = true; } if (ok) cambios.push(n); });
+    if (cambios.length && confirm(`${cambios.length} clientes de la app tienen el mismo nombre en la base y les falta CUIT o localidad.\n\n¿Completarlos? (Solo se llenan los campos vacíos.)`)) {
+      const r2 = await remoto({ tipo: 'guardarDocs', tabla: 'clientes', fusionar: true, docs: cambios.map(clienteADoc), reg: { tipo: 'Clientes', detalle: `CUIT/localidad completados desde la base de clientes: ${cambios.length}` } }, 'Actualizando clientes…', 90000);
+      if (r2) { cambios.forEach(n => { const k = S.clientes.findIndex(x => x.id === n.id); if (k !== -1) S.clientes[k] = n; }); guardar('clientes'); txt.push(`${cambios.length} clientes de la app completados`); }
+    }
+  }
+  pintar(); aviso('Listo: ' + txt.join(' · '), 'ok');
+}

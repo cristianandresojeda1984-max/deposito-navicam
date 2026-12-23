@@ -520,7 +520,7 @@ async function ocIvecoSeguir(its, alPintar, opciones) {
   const cods = [...new Set(its.map(it => it.cod))];
   const peds = [], vistos = {};
   its.forEach(it => { if (esRO(it.ped)) { const id = normRO(it.ped) + '|' + it.cod; if (!vistos[id]) { vistos[id] = 1; peds.push({ ro: normRO(it.ped), cod: it.cod }); } } });
-  cods.forEach(c => { if (!ivc.res[c] || ivc.res[c].estado !== 'ok') ivc.res[c] = Object.assign({}, ivc.res[c] || {}, { cod: c, estado: 'pendiente' }); });
+  if (!opciones.soloPed) cods.forEach(c => { if (!ivc.res[c] || ivc.res[c].estado !== 'ok') ivc.res[c] = Object.assign({}, ivc.res[c] || {}, { cod: c, estado: 'pendiente' }); });
   peds.forEach(p => { const k = p.ro + '|' + p.cod; if (!ocPed[k] || ocPed[k].estado !== 'ok') ocPed[k] = Object.assign({}, ocPed[k] || {}, p, { estado: 'pendiente' }); });
   alPintar();
   try {
@@ -529,7 +529,7 @@ async function ocIvecoSeguir(its, alPintar, opciones) {
     while (Date.now() < fin) {
       let falta = 0;
       try {
-        for (let i = 0; i < cods.length; i += IVECO_MAX) { const d = await ivecoPedir(cods.slice(i, i + IVECO_MAX), forzar); falta += d.items.filter(x => x.estado === 'pendiente').length; ocIvecoActivo = !!d.activo; }
+        if (!opciones.soloPed) for (let i = 0; i < cods.length; i += IVECO_MAX) { const d = await ivecoPedir(cods.slice(i, i + IVECO_MAX), forzar); falta += d.items.filter(x => x.estado === 'pendiente').length; ocIvecoActivo = !!d.activo; }
         if (peds.length) { const d = await ocPedPedir(peds, forzar); falta += d.items.filter(x => x.estado === 'pendiente').length; }
       } catch (e) { aviso('Iveco: ' + e.message, 'err'); break; }
       forzar = false;

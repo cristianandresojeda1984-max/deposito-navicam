@@ -2,7 +2,7 @@
 // Todo lo compartido vive en la planilla "Navicam App Datos". Este dispositivo guarda una copia para abrir rápido y sin señal.
 const URL_API_PROD = 'https://script.google.com/macros/s/AKfycbwY3sVIFHj0Nbymj8P66lrOXABlW_Knh6xIFuY-mU539xOPD8VVk-NPNpR87scLpiTJBg/exec';
 const URL_API = (() => { try { const u = new URLSearchParams(location.search).get('api'); if (u && /^http:\/\/localhost(:\d+)?\//.test(u)) return u; } catch (e) {} return URL_API_PROD; })();
-const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias', 'nombres', 'equivnx', 'portales', 'pedidoscli', 'sugcli', 'ocs'];
+const TABLAS_DOCS = ['clientes', 'presupuestos', 'agenda', 'notas', 'reemplazos', 'motivos', 'ajustes', 'articulos', 'pedidos', 'sugerencias', 'nombres', 'equivnx', 'portales', 'pedidoscli', 'sugcli', 'ocs', 'pediv'];
 
 // Clave del equipo: se guarda en este equipo y va en cada pedido al servidor (en el cuerpo, nunca en la dirección)
 function claveEquipo() { try { return localStorage.getItem('navicam_clave') || ''; } catch (e) { return _claveMem; } }
@@ -111,6 +111,7 @@ function aplicarTabla(t, docs) {
   else if (t === 'portales') S.portales = docs.slice();
   else if (t === 'pedidoscli') S.pedidosCli = docs.slice();
   else if (t === 'sugcli') S.sugCli = docs.slice();
+  else if (t === 'pediv') { S.pediv = docs.map(d => Object.assign({}, d, { cant: Number(d.cant) || 0 })); if (typeof pd !== 'undefined') pd.rows = pd.rows; }
   else if (t === 'ocs') S.ocs = docs.map(d => Object.assign({}, d, { items: Array.isArray(d.items) ? d.items : [], historial: Array.isArray(d.historial) ? d.historial : [] }));
   else if (t === 'equivnx') { S.equivNx = {}; docs.forEach(d => { if (d.nexpro) S.equivNx[d.id] = d.nexpro; }); }
   else if (t === 'nombres') { S.nombres = {}; docs.forEach(d => { if (d.desc) S.nombres[d.id] = d; }); }
@@ -151,17 +152,18 @@ async function bajarPorPartes(tipo, nombre) {
   partes.sort((a, b) => a.desde - b.desde);
   return { meta: primera.meta, filas: [].concat(...partes.map(p => p.filas)) };
 }
-const GRANDES = { stock: 'stock', precios: 'lista de precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO' };
+const GRANDES = { stock: 'stock', precios: 'lista de precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', clibase: 'base de clientes' };
 async function bajarGrande(tipo, forzar) {
   const d = await bajarPorPartes(tipo, GRANDES[tipo]);
   if (!aceptarDatos(tipo === 'repos' ? 'repos' : tipo, d.filas.length, forzar)) return false;
-  if (tipo === 'stock') { ocAntesDeStock(d.filas); S.stock = d.filas; }
+  if (tipo === 'stock') { ocAntesDeStock(d.filas); pdAntesDeStock(d.filas); S.stock = d.filas; }
+  else if (tipo === 'clibase') S.cliBase = d.filas;
   else if (tipo === 'precios') { const o = {}; d.filas.forEach(r => { o[r[0]] = [r[1], r[2], r[3]]; }); S.precios = o; }
   else if (tipo === 'repos') { const o = {}; d.filas.forEach(r => { o[r[0]] = r[1]; }); S.reposicionado = o; }
   else { const o = {}; d.filas.forEach(r => { (o[r[0]] = o[r[0]] || []).push([r[1], r[2], r[3], r[4], r[5]]); }); S.nexpro = o; }
   S.archivos[tipo] = d.meta ? ((d.meta.archivo || '') + (d.meta.fecha ? ' · ' + d.meta.fecha : '')).replace(/^ · /, '') : '';
   S.metas[tipo] = d.meta ? d.meta.version : null;
-  guardar(tipo === 'repos' ? 'reposicionado' : tipo, 'metas', 'archivos');
+  guardar(tipo === 'repos' ? 'reposicionado' : tipo === 'clibase' ? 'cliBase' : tipo, 'metas', 'archivos');
   return true;
 }
 
@@ -176,10 +178,10 @@ function estadoSync(e) {
     + (planillaUrl ? ` · <a href="${esc(planillaUrl)}" target="_blank">planilla</a>` : '');
 }
 // ---- Protección: este dispositivo nunca se vacía por una respuesta rara del servidor ----
-const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias', nombres: 'nombres editados', equivnx: 'equivalencias NEXPRO', portales: 'listas de clientes', pedidoscli: 'pedidos de clientes', sugcli: 'sugerencias de clientes', ocs: 'órdenes de compra' };
+const NOMBRE_DATO = { clientes: 'clientes', presupuestos: 'presupuestos', reemplazos: 'reemplazos', notas: 'anotaciones', agenda: 'fechas de agenda', stock: 'artículos de stock', precios: 'precios', repos: 'reposicionados', nexpro: 'equivalencias NEXPRO', sobre: 'renglones de sobre stock', articulos: 'artículos propios', pedidos: 'pedidos', sugerencias: 'sugerencias', nombres: 'nombres editados', equivnx: 'equivalencias NEXPRO', portales: 'listas de clientes', pedidoscli: 'pedidos de clientes', sugcli: 'sugerencias de clientes', ocs: 'órdenes de compra', pediv: 'renglones de pedidos a Iveco', clibase: 'clientes de la base' };
 function cantidadLocal(t) {
   const n = o => Array.isArray(o) ? o.length : o ? Object.keys(o).length : 0;
-  return { clientes: n(S.clientes), presupuestos: n(S.presupuestos), reemplazos: n(S.reemplazos), notas: n(S.notas), agenda: n(S.agenda), stock: n(S.stock), precios: n(S.precios), repos: n(S.reposicionado), nexpro: n(S.nexpro), sobre: n(S.sobre), articulos: n(S.propios), pedidos: n(S.pedidos), ocs: n(S.ocs) }[t] || 0;
+  return { clientes: n(S.clientes), presupuestos: n(S.presupuestos), reemplazos: n(S.reemplazos), notas: n(S.notas), agenda: n(S.agenda), stock: n(S.stock), precios: n(S.precios), repos: n(S.reposicionado), nexpro: n(S.nexpro), sobre: n(S.sobre), articulos: n(S.propios), pedidos: n(S.pedidos), ocs: n(S.ocs), pediv: n(S.pediv), clibase: n(S.cliBase) }[t] || 0;
 }
 let alertasDatos = [];
 // true = se puede aplicar. Si llegan muchos menos datos que los que hay acá (menos de la mitad), no se toca nada.

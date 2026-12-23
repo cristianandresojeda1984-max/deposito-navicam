@@ -16,7 +16,8 @@ const HOJAS = {
   clientes: 'Clientes', presupuestos: 'Presupuestos', agenda: 'Agenda', notas: 'Anotaciones',
   reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO',
   portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes', papelera: 'Papelera', iveco: 'Consultas Iveco',
-  ocs: 'Órdenes de compra', ivecoped: 'Pedidos Iveco'
+  ocs: 'Órdenes de compra', ivecoped: 'Pedidos Iveco',
+  pediv: 'Pedidos diarios', clibase: 'Base clientes'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -50,6 +51,9 @@ const TABLAS = {
   ocs: [['id', 'ID'], ['oc', 'N° OC'], ['clienteNombre', 'Cliente'], ['fecha', 'Fecha'], ['mp', 'Máquina parada', 'b'], ['estado', 'Estado'], ['pendientes', 'Unid. pendientes', 'n'],
     ['obs', 'Observaciones'], ['clienteId', 'ID cliente'], ['anulada', 'Anulada', 'b'], ['items', 'Renglones', 'j'], ['historial', 'Historial', 'j'], ['creado', 'Creado', 'n']],
   // Estado de un código dentro de un pedido a Iveco (RO…), consultado en CSPS por el Consultor de la PC de Cristian
+  // Pedidos diarios a Iveco: un renglón por fila. RO vacío = el pedido que se está armando
+  pediv: [['id', 'ID'], ['ro', 'Nro PEDIDO'], ['tipo', 'Tipo'], ['cant', 'CANTIDAD', 'n'], ['cod', 'CODIGO'], ['desc', 'Descripción'], ['cliente', 'CLIENTE'], ['tel', 'TELEFONO'],
+    ['vend', 'VENDEDOR'], ['fecha', 'FECHA'], ['cerrado', 'Cerrado'], ['modelo', 'Modelo'], ['chasis', 'Chasis'], ['obs', 'Obs.'], ['creado', 'Creado', 'n']],
   ivecoped: [['id', 'Pedido|Código'], ['ro', 'Pedido'], ['cod', 'Código'], ['estado', 'Estado consulta'], ['situacion', 'Situación en Iveco'], ['pedida', 'Pedida', 'n'],
     ['despachada', 'Despachada', 'n'], ['detalle', 'Remitos / facturas'], ['estIveco', 'Estado CSPS'], ['obs', 'Observación'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n']],
   papelera: [['id', 'ID'], ['tabla', 'Tabla'], ['docId', 'ID original'], ['fecha', 'Borrado el'], ['por', 'Borrado por'], ['resumen', 'Qué era'], ['doc', 'Contenido', 'j'], ['creado', 'Creado', 'n']],
@@ -66,15 +70,16 @@ const ENC = {
   registro: ['Fecha', 'Tipo', 'Detalle', 'Dispositivo', 'ID', 'Resultado', 'TS', 'Nota'],
   ultimo: ['Codigo', 'Ubicacion'],
   repos: ['Codigo', 'Mes del cambio'],
-  nexpro: ['Codigo Iveco', 'Codigo NEXPRO', 'Descripcion', 'Precio USD', 'D', 'Aplicacion']
+  nexpro: ['Codigo Iveco', 'Codigo NEXPRO', 'Descripcion', 'Precio USD', 'D', 'Aplicacion'],
+  clibase: ['Nro Cliente', 'Cliente', 'CUIT', 'Localidad', 'Codigo Postal', 'Provincia']
 };
 const ENC_TABLAS = {};
 Object.keys(TABLAS).forEach(t => { ENC[t] = TABLAS[t].map(c => c[1]); });
 // Columnas que se guardan como texto (para no perder ceros ni convertir códigos en números)
-const COLS_TEXTO = { stock: [1, 3], precios: [1, 3], sobre: [1, 2, 4], cajones: [1], ultimo: [1, 2], repos: [1, 2], nexpro: [1, 2, 3, 5, 6] };
+const COLS_TEXTO = { stock: [1, 3], precios: [1, 3], sobre: [1, 2, 4], cajones: [1], ultimo: [1, 2], repos: [1, 2], nexpro: [1, 2, 3, 5, 6], clibase: [1, 2, 3, 4, 5, 6] };
 Object.keys(TABLAS).forEach(t => { COLS_TEXTO[t] = []; TABLAS[t].forEach((c, i) => { if (c[2] !== 'n') COLS_TEXTO[t].push(i + 1); }); });
 // Tablas grandes que se bajan por partes
-const GRANDES = ['stock', 'precios', 'repos', 'nexpro'];
+const GRANDES = ['stock', 'precios', 'repos', 'nexpro', 'clibase'];
 
 // ---------- utilidades ----------
 function props() { return PropertiesService.getScriptProperties(); }
@@ -404,7 +409,7 @@ function borrarDocServidor(t, id) {
   return true;
 }
 function metasTodas() {
-  const m = { stock: leerMeta('stock'), precios: leerMeta('precios'), repos: leerMeta('repos'), nexpro: leerMeta('nexpro') };
+  const m = { stock: leerMeta('stock'), precios: leerMeta('precios'), repos: leerMeta('repos'), nexpro: leerMeta('nexpro'), clibase: leerMeta('clibase') };
   Object.keys(TABLAS).forEach(t => { m['t_' + t] = leerMeta('t_' + t); });
   return m;
 }
@@ -412,6 +417,7 @@ function filaGrande(tipo, r) {
   if (tipo === 'stock') return [cod(r[0]), String(r[1] || '').trim(), String(r[3] === '' ? '-' : r[3]), String(r[2] || '').trim() || '-', Number(r[4]) > 0 ? Number(r[4]) : ''];
   if (tipo === 'precios') return [cod(r[0]), Number(r[1]) || 0, String(r[3] || '').trim(), String(r[2] || '').trim() || '-'];
   if (tipo === 'repos') return [cod(r[0]), String(r[1] || '').trim()];
+  if (tipo === 'clibase') return r.slice(0, 6).map(x => String(x === null || x === undefined ? '' : x).trim());
   return [cod(r[0]), cod(r[1]), String(r[2] || '').trim(), Number(r[3]) || 0, String(r[4] || '').trim() || '-', String(r[5] || '').trim()];
 }
 
@@ -635,6 +641,16 @@ function aplicarOperacion(op) {
     guardarGrande('ubic', ubic);
     tipo = 'UBICACION'; detalle = codigo + ': ubicación ' + anterior + ' → ' + nueva;
     resultado = { ubicaciones: ubic };
+
+  } else if (op.tipo === 'subirDatos' && op.tipoDatos === 'clibase') {
+    let datos;
+    try { datos = JSON.parse(String(op.contenido || '')); } catch (e) { return { ok: false, error: 'Datos inválidos' }; }
+    if (!Array.isArray(datos) || !datos.length) return { ok: false, error: 'El archivo no tiene datos' };
+    escribirTabla('clibase', datos.map(r => [0, 1, 2, 3, 4, 5].map(i => txt(r[i] === null || r[i] === undefined ? '' : r[i]))));
+    const meta = subirVersion('clibase', { cantidad: datos.length, archivo: op.archivo || '' });
+    resultado = { meta: meta };
+    tipo = 'IMPORTACION_BASE_CLIENTES';
+    detalle = 'Excel ' + (op.archivo || '') + ': ' + datos.length + ' clientes';
 
   } else if (op.tipo === 'subirDatos' && (op.tipoDatos === 'repos' || op.tipoDatos === 'nexpro')) {
     let datos;

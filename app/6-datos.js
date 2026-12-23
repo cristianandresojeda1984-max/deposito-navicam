@@ -9,6 +9,7 @@ VISTAS.datos = function () {
       ${filaImport('Sobre stock (cajones)', 'sobre', 'impSobre')}
       ${filaImport('Reposicionados (Lista de PNs reposicionados)', 'repos', 'impRepos')}
       ${filaImport('Clientes (mismo formato que “Exportar clientes”)', 'clientesXls', 'impClientes')}
+      ${filaImport('Gestiones (hojas “Pedidos diarios” y “Base de datos clientes”)', 'gestiones', 'impGestiones')}
       <div class="muted" style="font-size:12px;margin-top:8px">Todo se guarda en la planilla de Google y lo ven todos los dispositivos. Las columnas se buscan por el nombre del encabezado. En el sobre stock, si un artículo ya estaba en el mismo cajón, gana el Excel y te avisa. La lista de precios también trae las equivalencias NEXPRO (hoja NEXPRO).</div></div>
     <div class="panel"><h3>Exportar</h3>
       <div class="fila"><button class="btn" onclick="exportarStock()">Stock</button><button class="btn" onclick="exportarSobre()">Sobre stock + registro</button>
@@ -48,6 +49,7 @@ function resumenDatos(clave) {
     const r = S.registro.find(x => x.tipo === 'IMPORTACION');
     return `${fmt(S.sobre.length, 0)} artículos en ${S.cajones.length} cajones` + (r ? ' · última importación: ' + (r.resultado && r.resultado.archivo ? r.resultado.archivo + ' · ' : '') + r.fecha : '');
   }
+  if (clave === 'gestiones') return fmt(S.pediv.filter(l => l.ro).length, 0) + ' renglones de pedidos · ' + fmt((S.cliBase || []).length, 0) + ' clientes en la base';
   if (clave === 'repos') return fmt(Object.keys(S.reposicionado).length, 0) + ' códigos' + ult;
   if (clave === 'clientesXls') return S.clientes.length + ' clientes cargados' + ult;
   return ult ? ult.slice(3) : 'Sin datos todavía';
@@ -199,7 +201,7 @@ function impStock(ev) {
     if (!r) return;
     const res = r.resultado || {};
     const cons = res.conservadas || {}; out.forEach(x => { if (cons[x[0]]) x[3] = cons[x[0]]; });
-    ocAntesDeStock(out); S.stock = out; S.ubicCambios = {}; if (res.meta) { S.metas.stock = res.meta.version; S.archivos.stock = nombre + ' · ' + (res.meta.fecha || ''); }
+    ocAntesDeStock(out); pdAntesDeStock(out); S.stock = out; S.ubicCambios = {}; if (res.meta) { S.metas.stock = res.meta.version; S.archivos.stock = nombre + ' · ' + (res.meta.fecha || ''); }
     guardar('stock', 'ubicCambios', 'metas', 'archivos'); indexarStock();
     abrirModal(`<h3 style="margin-top:0">Stock cargado y compartido</h3>
       <p>${fmt(out.length, 0)} artículos (${fmt(renglones, 0)} renglones) de ${esc(nombre)}.</p>
