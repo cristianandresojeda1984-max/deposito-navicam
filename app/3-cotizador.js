@@ -36,7 +36,7 @@ VISTAS.cotizador = function () {
       <span>días · hasta <b>${fechaAR(sumarDias(b.fecha, b.validezDias))}</b></span></div>
       <div class="muted" style="margin-top:6px;font-size:12px">Dentro de la validez se respeta el precio.</div>
       <label class="fila" style="margin-top:10px;cursor:pointer;gap:6px"><input type="checkbox" ${b.mostrarDispo ? 'checked' : ''} onchange="B().mostrarDispo=this.checked;guardar('borrador');pintar()"> <b>Mostrar disponibilidad al cliente</b></label>
-      <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Lo que no tenemos (o no alcanza) se consulta solo en Iveco; si hay, pone 3 días"><input type="checkbox" ${b.buscarIveco ? 'checked' : ''} onchange="B().buscarIveco=this.checked;guardar('borrador');pintar()"> <b>Consultar en Iveco lo que no tenemos</b></label>
+      <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Lo que no tenemos (o no alcanza) se consulta solo en Iveco; si hay, pone 3 días hábiles"><input type="checkbox" ${b.buscarIveco ? 'checked' : ''} onchange="B().buscarIveco=this.checked;guardar('borrador');pintar()"> <b>Consultar en Iveco lo que no tenemos</b></label>
       ${b.buscarIveco ? `<label class="fila" style="margin:4px 0 0 22px;cursor:pointer;gap:6px;font-size:13px"><input type="checkbox" ${b.ivecoCliente ? 'checked' : ''} onchange="B().ivecoCliente=this.checked;if(this.checked&&!B().mostrarDispo){B().mostrarDispo=true;aviso('Activé también “Mostrar disponibilidad al cliente”','ok')}guardar('borrador');pintar()"> que el cliente vea “disponible en Iveco”</label>` : ''}
       <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Los precios siguen sin IVA; abajo se suma el IVA y el total final"><input type="checkbox" ${b.conIva ? 'checked' : ''} onchange="B().conIva=this.checked;guardar('borrador');pintar()"> <b>Mostrar IVA y total final</b></label>
       <label class="fila" style="margin-top:6px;cursor:pointer;gap:6px" title="Pone todos los descuentos en 0 (precio de lista). Se puede volver atrás destildando."><input type="checkbox" ${b.sinDesc ? 'checked' : ''} onchange="cambiarSinDesc(this.checked)"> <b>Sin descuentos</b> <span class="muted" style="font-size:12px">(todo a precio de lista)</span></label></div>
@@ -284,7 +284,7 @@ function dispoDe(l) {
 }
 function textoDispo(l, verIveco) {
   const d = l.dispo || dispoDe(l); const resto = l.cant - d.inmediata; const dias = d.dias !== '' && d.dias !== undefined ? Number(d.dias) : null;
-  const plazo = dias ? dias + (dias === 1 ? ' día' : ' días') : 'a confirmar';
+  const plazo = dias ? dias + (dias === 1 ? ' día hábil' : ' días hábiles') : 'a confirmar';
   if (resto <= 0) return 'Inmediata';
   const iv = l.iveco;
   if (iv && !d.sinAbast) {   // consultado en Iveco: se aclaran las cantidades
@@ -334,7 +334,7 @@ function bloqueDispo(l, i) {
   return `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #25324d">${B().mostrarDispo ? '' : '<div class="muted" style="font-size:11px;margin-bottom:3px">No se muestra al cliente</div>'}
     <span class="${resto > 0 ? (d.sinAbast ? 'tag t-red' : 'tag t-amber') : 'tag t-green'}">${resto > 0 ? (d.sinAbast && !d.inmediata ? 'Sin abastecimiento' : d.inmediata ? d.inmediata + ' inmediatas' : 'Sin stock') : 'Disponible'}</span>
     <span class="muted">inmed.</span> <input class="in" type="number" min="0" max="${l.cant}" value="${d.inmediata}" title="Unidades disponibles ya (stock + sobre stock: ${fmt(stockTotal(l.cod), 0)})" style="width:52px;padding:2px 4px" onchange="ponerDispo(${i},'inmediata',this.value)">
-    ${resto > 0 ? (d.sinAbast ? '' : `<span class="muted">resto en</span> <input class="in" type="number" min="0" value="${d.dias}" placeholder="días" style="width:56px;padding:2px 4px" onchange="ponerDispo(${i},'dias',this.value)"> <span class="muted">días</span>`)
+    ${resto > 0 ? (d.sinAbast ? '' : `<span class="muted">resto en</span> <input class="in" type="number" min="0" value="${d.dias}" placeholder="días" style="width:56px;padding:2px 4px" onchange="ponerDispo(${i},'dias',this.value)"> <span class="muted">días hábiles</span>`)
       + `<label style="display:block;margin-top:3px;cursor:pointer;font-size:12px"><input type="checkbox" ${d.sinAbast ? 'checked' : ''} onchange="ponerDispo(${i},'sinAbast',this.checked)"> sin abastecimiento</label>` : ''}
     ${d.manual ? ` <a href="#" style="font-size:11px" onclick="ponerDispo(${i},'auto');return false" title="Volver a calcular con el stock">↺</a>` : ''}${lineaIveco(l, resto)}</div>`;
 }
