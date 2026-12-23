@@ -340,7 +340,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 13:34</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-23 14:22</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2096,6 +2096,20 @@ function lpDtoHtml(pr) {
   const neto = pr * (1 - d / 100);
   return r('Con ' + fmt(d, d % 1 ? 1 : 0) + '%', plata(neto), 'lp-gr ok-txt') + r('c/IVA', plata(neto * IVA_LISTA), 'lp-gr ok-txt');
 }
+// texto para mandarle al cliente: si tenemos, precio y descuento; si no, "No tenemos, demora 3 días hábiles" (Iveco tiene) o "No tenemos disponible"
+function lpTextoCliente(cod) {
+  const a = infoArticulo(cod), pr = precioLista(a), st = numStock(a.stock), d = Number(lp.dto) || 0;
+  const $ = x => plata(x).replace('$ ', '$');
+  const precio = pr ? ` - *${$(pr)} + IVA*` + (d > 0 && d < 100 ? ` - Dto ${fmt(d, d % 1 ? 1 : 0)}% - *${$(pr * (1 - d / 100))} + IVA*` : '') : '';
+  if (st !== null && st > 0) return { txt: `${cod} - Tenemos${precio}`, hay: true };
+  const iv = (typeof ivc !== 'undefined' && ivc.res[cod]) || null, enIveco = iv && iv.estado === 'ok' && Number(iv.stock) > 0;
+  return enIveco ? { txt: `${cod} - No tenemos, demora 3 días hábiles${precio}`, hay: false, iveco: true } : { txt: `${cod} - No tenemos disponible`, hay: false, iveco: false };
+}
+async function lpCopiarTexto(cod) {
+  const r = lpTextoCliente(cod);
+  try { await navigator.clipboard.writeText(r.txt); aviso('Copiado: ' + r.txt, 'ok'); } catch (e) { prompt('Copiá el texto:', r.txt); }
+  if (!r.hay && confirm(`No tenemos ${cod}. ¿Pasarlo a ventas perdidas?`)) formVentaPerdida(cod, Number((document.getElementById('lpCant') || {}).value) || 1, null, r.iveco ? 'Faltante Navicam' : 'Faltante Iveco');
+}
 function lpDtoCalc(pr) { const e = document.getElementById('lpDtoRes'); if (e) e.innerHTML = lpDtoHtml(pr); }
 function lpFicha() {
   const el = document.getElementById('lpFicha'); if (!el) return;
@@ -2126,7 +2140,7 @@ function lpFicha() {
         ${r('P.Vta.c/IVA', pr ? plata(pr * IVA_LISTA) : '—', 'lp-gr')}
         ${a.usd ? r('USD', fmt(a.usd)) : ''}
         ${r('Cód. desc.', a.D ? esc(a.D) : '—', 'lp-gr')}
-        ${pr ? r('Descuento', `<span class="fila" style="gap:4px"><input class="in" id="lpDto" type="number" min="0" max="100" step="0.5" style="width:72px;padding:3px 6px;text-align:right" value="${lp.dto || ''}" placeholder="0" oninput="lp.dto=Number(this.value)||0;lpDtoCalc(${pr})" onfocus="this.select()"> %</span>`) : ''}
+        ${pr ? r('Descuento', `<span class="fila" style="gap:4px"><input class="in" id="lpDto" type="number" min="0" max="100" step="0.5" style="width:72px;padding:3px 6px;text-align:right" value="${lp.dto || ''}" placeholder="0" oninput="lp.dto=Number(this.value)||0;lpDtoCalc(${pr})" onfocus="this.select()"> % <button class="btn chico" style="margin-left:6px" title="Copia el texto para mandarle al cliente (precio, descuento y si tenemos)" onclick="lpCopiarTexto('${esc(cod)}')">📋 Copiar</button></span>`) : ''}
         <div id="lpDtoRes">${pr ? lpDtoHtml(pr) : ''}</div>
       </div>
       <div class="lp-caja">
@@ -3981,7 +3995,7 @@ async function vpBorrarDoc(v, por) {
 }
 
 // ---------- a mano (Lista de precios o el panel) ----------
-function formVentaPerdida(cod, cant, id) {
+function formVentaPerdida(cod, cant, id, motivo) {
   const v = id ? S.vperd.find(x => x.id === id) : null;
   if (v) cod = v.cod;
   const a = infoArticulo(cod), st = vpStock(cod);
@@ -3991,7 +4005,7 @@ function formVentaPerdida(cod, cant, id) {
       <div class="campo" style="grid-column:span 2"><span class="lbl">Cliente</span><input class="in" id="vpCli" list="vpCliList" value="${esc(v ? v.cliente : '')}" oninput="vpSugCli()"><datalist id="vpCliList"></datalist></div>
       ${v ? `<div class="campo"><span class="lbl">Cantidad pedida</span><input class="in" id="vpPed" type="number" min="0" step="any" value="${v.pedida}"></div>` : ''}
       <div class="campo"><span class="lbl">Cantidad perdida</span><input class="in" id="vpCant" type="number" min="0" step="any" value="${v ? v.perdida : cant || 1}"></div>
-      <div class="campo"><span class="lbl">Motivo</span><select class="in" id="vpMot">${MOTIVOS_VP.map(m => `<option ${(v ? v.motivo : (st > 0 ? '' : 'Faltante Navicam')) === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+      <div class="campo"><span class="lbl">Motivo</span><select class="in" id="vpMot">${MOTIVOS_VP.map(m => `<option ${(v ? v.motivo : motivo || 'Faltante Navicam') === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
       <div class="campo" style="grid-column:span 2"><span class="lbl">Observación (opcional)</span><input class="in" id="vpObs" value="${esc(v ? v.obs || '' : '')}"></div></div>
     <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn pri" onclick="guardarVentaPerdida('${esc(cod)}','${v ? v.id : ''}')">Guardar</button></div>`);
   setTimeout(() => document.getElementById(v ? 'vpCant' : 'vpCli').focus(), 50);
@@ -6483,7 +6497,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-23 13:34';
+const VERSION_APP = '2026-12-23 14:22';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

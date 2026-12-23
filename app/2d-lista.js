@@ -121,6 +121,20 @@ function lpDtoHtml(pr) {
   const neto = pr * (1 - d / 100);
   return r('Con ' + fmt(d, d % 1 ? 1 : 0) + '%', plata(neto), 'lp-gr ok-txt') + r('c/IVA', plata(neto * IVA_LISTA), 'lp-gr ok-txt');
 }
+// texto para mandarle al cliente: si tenemos, precio y descuento; si no, "No tenemos, demora 3 días hábiles" (Iveco tiene) o "No tenemos disponible"
+function lpTextoCliente(cod) {
+  const a = infoArticulo(cod), pr = precioLista(a), st = numStock(a.stock), d = Number(lp.dto) || 0;
+  const $ = x => plata(x).replace('$ ', '$');
+  const precio = pr ? ` - *${$(pr)} + IVA*` + (d > 0 && d < 100 ? ` - Dto ${fmt(d, d % 1 ? 1 : 0)}% - *${$(pr * (1 - d / 100))} + IVA*` : '') : '';
+  if (st !== null && st > 0) return { txt: `${cod} - Tenemos${precio}`, hay: true };
+  const iv = (typeof ivc !== 'undefined' && ivc.res[cod]) || null, enIveco = iv && iv.estado === 'ok' && Number(iv.stock) > 0;
+  return enIveco ? { txt: `${cod} - No tenemos, demora 3 días hábiles${precio}`, hay: false, iveco: true } : { txt: `${cod} - No tenemos disponible`, hay: false, iveco: false };
+}
+async function lpCopiarTexto(cod) {
+  const r = lpTextoCliente(cod);
+  try { await navigator.clipboard.writeText(r.txt); aviso('Copiado: ' + r.txt, 'ok'); } catch (e) { prompt('Copiá el texto:', r.txt); }
+  if (!r.hay && confirm(`No tenemos ${cod}. ¿Pasarlo a ventas perdidas?`)) formVentaPerdida(cod, Number((document.getElementById('lpCant') || {}).value) || 1, null, r.iveco ? 'Faltante Navicam' : 'Faltante Iveco');
+}
 function lpDtoCalc(pr) { const e = document.getElementById('lpDtoRes'); if (e) e.innerHTML = lpDtoHtml(pr); }
 function lpFicha() {
   const el = document.getElementById('lpFicha'); if (!el) return;
@@ -151,7 +165,7 @@ function lpFicha() {
         ${r('P.Vta.c/IVA', pr ? plata(pr * IVA_LISTA) : '—', 'lp-gr')}
         ${a.usd ? r('USD', fmt(a.usd)) : ''}
         ${r('Cód. desc.', a.D ? esc(a.D) : '—', 'lp-gr')}
-        ${pr ? r('Descuento', `<span class="fila" style="gap:4px"><input class="in" id="lpDto" type="number" min="0" max="100" step="0.5" style="width:72px;padding:3px 6px;text-align:right" value="${lp.dto || ''}" placeholder="0" oninput="lp.dto=Number(this.value)||0;lpDtoCalc(${pr})" onfocus="this.select()"> %</span>`) : ''}
+        ${pr ? r('Descuento', `<span class="fila" style="gap:4px"><input class="in" id="lpDto" type="number" min="0" max="100" step="0.5" style="width:72px;padding:3px 6px;text-align:right" value="${lp.dto || ''}" placeholder="0" oninput="lp.dto=Number(this.value)||0;lpDtoCalc(${pr})" onfocus="this.select()"> % <button class="btn chico" style="margin-left:6px" title="Copia el texto para mandarle al cliente (precio, descuento y si tenemos)" onclick="lpCopiarTexto('${esc(cod)}')">📋 Copiar</button></span>`) : ''}
         <div id="lpDtoRes">${pr ? lpDtoHtml(pr) : ''}</div>
       </div>
       <div class="lp-caja">

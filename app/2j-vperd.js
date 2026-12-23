@@ -44,7 +44,7 @@ async function vpBorrarDoc(v, por) {
 }
 
 // ---------- a mano (Lista de precios o el panel) ----------
-function formVentaPerdida(cod, cant, id) {
+function formVentaPerdida(cod, cant, id, motivo) {
   const v = id ? S.vperd.find(x => x.id === id) : null;
   if (v) cod = v.cod;
   const a = infoArticulo(cod), st = vpStock(cod);
@@ -54,7 +54,7 @@ function formVentaPerdida(cod, cant, id) {
       <div class="campo" style="grid-column:span 2"><span class="lbl">Cliente</span><input class="in" id="vpCli" list="vpCliList" value="${esc(v ? v.cliente : '')}" oninput="vpSugCli()"><datalist id="vpCliList"></datalist></div>
       ${v ? `<div class="campo"><span class="lbl">Cantidad pedida</span><input class="in" id="vpPed" type="number" min="0" step="any" value="${v.pedida}"></div>` : ''}
       <div class="campo"><span class="lbl">Cantidad perdida</span><input class="in" id="vpCant" type="number" min="0" step="any" value="${v ? v.perdida : cant || 1}"></div>
-      <div class="campo"><span class="lbl">Motivo</span><select class="in" id="vpMot">${MOTIVOS_VP.map(m => `<option ${(v ? v.motivo : (st > 0 ? '' : 'Faltante Navicam')) === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+      <div class="campo"><span class="lbl">Motivo</span><select class="in" id="vpMot">${MOTIVOS_VP.map(m => `<option ${(v ? v.motivo : motivo || 'Faltante Navicam') === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
       <div class="campo" style="grid-column:span 2"><span class="lbl">Observación (opcional)</span><input class="in" id="vpObs" value="${esc(v ? v.obs || '' : '')}"></div></div>
     <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn pri" onclick="guardarVentaPerdida('${esc(cod)}','${v ? v.id : ''}')">Guardar</button></div>`);
   setTimeout(() => document.getElementById(v ? 'vpCant' : 'vpCli').focus(), 50);
