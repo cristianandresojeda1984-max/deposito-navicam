@@ -302,9 +302,9 @@ function pedidosCerrados() {
 }
 function vistaCerradosPd() {
   const q = normalizar(pd.qc);
-  const l = pedidosCerrados().filter(p => !q || normalizar(p.ro).includes(q)).slice(0, q ? 200 : 60);
+  const todos = pedidosCerrados(), l = todos.filter(p => !q || normalizar(p.ro).includes(q));
   return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><input class="in" style="max-width:220px" placeholder="Buscar RO" value="${esc(pd.qc)}" oninput="pd.qc=this.value;const c=document.getElementById('pdCuerpo');c.innerHTML=vistaCerradosPd();const i=c.querySelector('input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
-      <span class="muted" style="font-size:13px;margin-left:8px">${q ? '' : 'Los últimos 60. '}Para buscar por código, cliente o teléfono usá “Buscar”.</span></div>
+      <span class="muted" style="font-size:13px;margin-left:8px">${q ? l.length + ' de ' : ''}${todos.length} pedidos. Para buscar por código, cliente o teléfono usá “Buscar”.</span></div>
     ${l.length ? `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>Pedido</th><th>Tipo</th><th>Cerrado</th><th class="der">Renglones</th><th>Llegó</th><th>Clientes</th><th></th></tr>
     ${l.map(p => { const cls = [...new Set(p.l.map(x => x.cliente).filter(Boolean))]; return `<tr><td class="num"><b>${esc(p.ro)}</b></td>
       <td>${p.tipo === '1' ? '<span class="tag t-red">🚨 Máquina parada</span>' : esc(TIPOS_PD[p.tipo] || p.tipo || '—')}${p.l[0].modelo || p.l[0].chasis ? `<div class="muted" style="font-size:11px">${esc(p.l[0].modelo)} · ${esc(p.l[0].chasis)}</div>` : ''}</td>
