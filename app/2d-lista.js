@@ -114,6 +114,14 @@ function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c);
 function verFichaLista(cod) {
   lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod);
 }
+// descuento manual sobre el precio de lista (queda puesto al pasar a otro artículo)
+function lpDtoHtml(pr) {
+  const d = Number(lp.dto) || 0; if (!(d > 0) || d >= 100) return '';
+  const r = (k, v, cls) => `<div class="lp-r"><span class="lp-k">${k}</span><span class="lp-s">:</span><span class="lp-v ${cls || ''}">${v}</span></div>`;
+  const neto = pr * (1 - d / 100);
+  return r('Con ' + fmt(d, d % 1 ? 1 : 0) + '%', plata(neto), 'lp-gr ok-txt') + r('c/IVA', plata(neto * IVA_LISTA), 'lp-gr ok-txt');
+}
+function lpDtoCalc(pr) { const e = document.getElementById('lpDtoRes'); if (e) e.innerHTML = lpDtoHtml(pr); }
 function lpFicha() {
   const el = document.getElementById('lpFicha'); if (!el) return;
   const cod = lp.ficha;
@@ -143,6 +151,8 @@ function lpFicha() {
         ${r('P.Vta.c/IVA', pr ? plata(pr * IVA_LISTA) : '—', 'lp-gr')}
         ${a.usd ? r('USD', fmt(a.usd)) : ''}
         ${r('Cód. desc.', a.D ? esc(a.D) : '—', 'lp-gr')}
+        ${pr ? r('Descuento', `<span class="fila" style="gap:4px"><input class="in" id="lpDto" type="number" min="0" max="100" step="0.5" style="width:72px;padding:3px 6px;text-align:right" value="${lp.dto || ''}" placeholder="0" oninput="lp.dto=Number(this.value)||0;lpDtoCalc(${pr})" onfocus="this.select()"> %</span>`) : ''}
+        <div id="lpDtoRes">${pr ? lpDtoHtml(pr) : ''}</div>
       </div>
       <div class="lp-caja">
         ${lp.editUbic ? r('Ubicación', `<span class="fila" style="gap:4px"><input class="in" id="lpUbIn" style="width:110px;padding:4px 6px" value="${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}" onkeydown="if(event.key==='Enter')guardarUbicLista('${esc(cod)}');if(event.key==='Escape'){lp.editUbic=false;lpFicha()}"><button class="btn pri chico" onclick="guardarUbicLista('${esc(cod)}')">✓</button><button class="btn chico" onclick="lp.editUbic=false;lpFicha()">✕</button></span>`)
