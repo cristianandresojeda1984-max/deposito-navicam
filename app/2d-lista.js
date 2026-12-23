@@ -163,7 +163,8 @@ function lpFicha() {
         ${a.stockDesc ? `<div class="lp-chico" style="margin-top:4px">ya restados ${fmt(a.stockDesc, 0)} de pedidos armados</div>` : ''}
       </div>
     </div>
-    <div class="lp-caja" id="lpIveco">${ivecoCaja(cod)}</div>
+    <div class="lp-caja fila" style="justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:nowrap"><div id="lpIveco" style="flex:1;min-width:0">${ivecoCaja(cod)}</div>
+      <button class="btn" style="align-self:center" title="Registrar que un cliente lo pidió y no se vendió" onclick="formVentaPerdida('${esc(cod)}',Number((document.getElementById('lpCant') || {}).value) || 1)">📉 Agregar a venta perdida</button></div>
     ${lp.editSobre ? `<div class="lp-caja"><div class="fila" style="justify-content:space-between"><b>Sobre stock de ${esc(cod)}</b><button class="btn chico" onclick="lp.editSobre=false;lpFicha()">Cerrar</button></div>
       ${(a.sobreDet || []).map(x => `<div class="fila" style="gap:8px;margin-top:6px"><span style="min-width:150px">${esc(x.cajon)}</span>
         <span class="lp-cant"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',-1)">−</button><input class="in" type="number" min="0" id="lpSob_${esc(x.id)}" value="${x.cant}"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',1)">+</button></span>
@@ -203,7 +204,6 @@ function lpFicha() {
     <div class="lp-caja fila" style="gap:8px">
       <span class="lp-k">Cantidad</span><span class="lp-cant"><button type="button" onclick="pasoCant('lpCant',-1)" title="Menos">−</button><input class="in" id="lpCant" type="number" min="1" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();alCarritoLista('${esc(cod)}');document.getElementById('lpQ').focus()}"><button type="button" onclick="pasoCant('lpCant',1)" title="Más">+</button></span>
       <button class="btn pri" onclick="alCarritoLista('${esc(cod)}');document.getElementById('lpQ').focus()">＋ Carrito</button>
-      <button class="btn" title="Registrar que un cliente lo pidió y no se vendió" onclick="formVentaPerdida('${esc(cod)}',Number(document.getElementById('lpCant').value)||1)">📉 Venta perdida</button>
       <span class="lp-chico">o en el buscador: <b>+${enCarr ? '' : ''}3</b> y Enter${enCarr ? ` · ya hay <b>${fmt(enCarr.cant, 0)}</b> en el carrito` : ''}</span>
     </div>`;
 }
