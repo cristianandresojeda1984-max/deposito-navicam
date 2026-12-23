@@ -112,7 +112,7 @@ async function quitarDelPresu(id, i) {
   const q = JSON.parse(JSON.stringify(p)); q.items.splice(i, 1);
   q.historial.push({ fecha: ahoraTxt(), texto: `Quitado ${l.cod} (${fmtCant(l.cant)} ${esFraccionable(l.cod) ? 'h' : 'u.'})` });
   if (!await docGuardar('presupuestos', presuADoc(q), { tipo: 'Presupuesto', detalle: `${numPresu(q)}: quitado ${l.cod}` })) return;
-  Object.assign(p, q); guardar('presupuestos'); conf = null; repintarDetalle(); aviso(`Se quitó ${l.cod}`, 'ok');
+  Object.assign(p, q); guardar('presupuestos'); conf = null; repintarDetalle(); aviso(`Se quitó ${l.cod}`, 'ok'); vpDesdePresupuesto(p);
 }
 function repintarDetalle() { const p = S.presupuestos.find(x => x.id === presuSel); if (p) document.getElementById('detPresu').innerHTML = detallePresu(p); }
 function marcarItem(i, on) { const p = S.presupuestos.find(x => x.id === presuSel); conf.vend[i] = on ? p.items[i].cant : 0; repintarDetalle(); }
@@ -184,7 +184,7 @@ async function eliminarPresu(id) {
   const p = S.presupuestos.find(x => x.id === id);
   if (!confirm('¿Eliminar el presupuesto ' + numPresu(p) + ' de ' + p.clienteNombre + '? Queda en la Papelera por si hay que recuperarlo.')) return;
   if (!await docBorrar('presupuestos', id, { tipo: 'Presupuesto', detalle: numPresu(p) + ' eliminado (' + p.clienteNombre + ')' })) return;
-  S.presupuestos = S.presupuestos.filter(x => x.id !== id); guardar('presupuestos'); presuSel = null; pintar();
+  S.presupuestos = S.presupuestos.filter(x => x.id !== id); guardar('presupuestos'); presuSel = null; pintar(); vpBorrarDePresupuesto(id);
 }
 // Mostrar u ocultar la disponibilidad al cliente: se puede cambiar siempre (solo afecta lo que ve el cliente)
 async function cambiarMostrarDispo(id, si) {

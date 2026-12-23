@@ -374,5 +374,6 @@ async function guardarPresupuesto() {
   if (r.resultado && r.resultado.num) nuevo.num = r.resultado.num;
   const i = S.presupuestos.findIndex(x => x.id === nuevo.id); if (i >= 0) S.presupuestos[i] = nuevo; else S.presupuestos.push(nuevo);
   S.borrador = borradorVacio(); guardar('presupuestos', 'borrador');
+  vpDesdePresupuesto(nuevo);
   aviso((b.editandoId ? 'Cambios guardados en el presupuesto ' : 'Presupuesto guardado: N.º ') + numPresu(nuevo), 'ok'); ir('presupuestos', { sel: nuevo.id });
 }

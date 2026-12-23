@@ -17,7 +17,7 @@ const HOJAS = {
   reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO',
   portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes', papelera: 'Papelera', iveco: 'Consultas Iveco',
   ocs: 'Órdenes de compra', ivecoped: 'Pedidos Iveco',
-  pediv: 'Pedidos diarios', clibase: 'Base clientes'
+  pediv: 'Pedidos diarios', clibase: 'Base clientes', vperd: 'Ventas perdidas'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -54,6 +54,9 @@ const TABLAS = {
   // Pedidos diarios a Iveco: un renglón por fila. RO vacío = el pedido que se está armando
   pediv: [['id', 'ID'], ['ro', 'Nro PEDIDO'], ['tipo', 'Tipo'], ['cant', 'CANTIDAD', 'n'], ['cod', 'CODIGO'], ['desc', 'Descripción'], ['cliente', 'CLIENTE'], ['tel', 'TELEFONO'],
     ['vend', 'VENDEDOR'], ['fecha', 'FECHA'], ['cerrado', 'Cerrado'], ['modelo', 'Modelo'], ['chasis', 'Chasis'], ['obs', 'Obs.'], ['creado', 'Creado', 'n'], ['llego', 'Llegó'], ['entr', 'Entregado']],
+  // Ventas perdidas: lo que pidió un cliente y no teníamos (o no se vendió por precio). Valor en USD de lista
+  vperd: [['id', 'ID'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['desc', 'Descripción'], ['pedida', 'Pedida', 'n'], ['stock', 'Stock que había', 'n'],
+    ['perdida', 'Cantidad perdida', 'n'], ['usd', 'Lista USD c/u', 'n'], ['valorUsd', 'Valor perdido USD', 'n'], ['motivo', 'Motivo'], ['origen', 'Origen'], ['presuId', 'ID presupuesto'], ['por', 'Cargó'], ['obs', 'Observación'], ['creado', 'Creado', 'n']],
   ivecoped: [['id', 'Pedido|Código'], ['ro', 'Pedido'], ['cod', 'Código'], ['estado', 'Estado consulta'], ['situacion', 'Situación en Iveco'], ['pedida', 'Pedida', 'n'],
     ['despachada', 'Despachada', 'n'], ['detalle', 'Remitos / facturas'], ['estIveco', 'Estado CSPS'], ['obs', 'Observación'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n']],
   papelera: [['id', 'ID'], ['tabla', 'Tabla'], ['docId', 'ID original'], ['fecha', 'Borrado el'], ['por', 'Borrado por'], ['resumen', 'Qué era'], ['doc', 'Contenido', 'j'], ['creado', 'Creado', 'n']],
