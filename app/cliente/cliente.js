@@ -427,17 +427,27 @@ async function enviarPedido() {
   } catch (e) { V.enviando = false; pintarCarrito(); aviso('No se pudo enviar: ' + e.message, 'err'); }
 }
 const EST = { nuevo: ['Recibido', 't-amber'], preparacion: ['En preparación', 't-blue'], listo: ['Listo', 't-green'], rechazado: ['Rechazado', 't-red'] };
-async function pintarPedidos() {
-  const el = document.getElementById('pedidos'); if (!el) return;
-  const ps = C.ex.misPedidos || [];
-  el.innerHTML = `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><b style="font-size:17px">Mis pedidos</b><span class="fila" style="gap:6px"><button class="btn chico" onclick="refrescarPedidos()">↻ Actualizar</button><button class="btn chico" onclick="V.tab='lista';pintar()">← Volver a la lista</button></span></div>` +
-    (ps.length ? ps.map(p => { const e = EST[p.estado] || EST.nuevo; return `<div class="panel" style="margin-bottom:8px">
-      <div class="fila" style="justify-content:space-between"><b>Pedido ${String(p.num || '').padStart(4, '0')} · ${esc(p.fecha)}</b><span class="tag ${e[1]}">${e[0]}</span></div>
-      ${p.obs ? `<div class="muted" style="font-size:12px">Obs.: ${esc(p.obs)}</div>` : ''}
+function detallePedidoCli(p) {
+  return `${p.obs ? `<div class="muted" style="font-size:12px">Obs.: ${esc(p.obs)}</div>` : ''}
       ${esMovil() ? `<div style="margin-top:6px">${(p.items || []).map(l => `<div class="lp-ped-l"><div class="fila" style="justify-content:space-between;gap:8px"><b class="num" style="color:var(--amber)">${esc(l.cod)}</b><span class="num">${fmt(l.cant, 0)} × ${plata(l.cliente)}</span></div>
         <div>${l.desc || l.lista ? esc(l.desc) : '<span class="rojo-txt">No encontrado</span>'}</div></div>`).join('')}</div>` : `<div class="tabla-scroll" style="margin-top:6px"><table class="t"><tr><th>Código</th><th>Descripción</th><th class="der">Cant.</th><th class="der">Lista</th><th class="der">Tu precio</th></tr>${(p.items || []).map(l => `<tr><td class="num">${esc(l.cod)}</td><td>${l.desc || l.lista ? esc(l.desc) : '<span class="rojo-txt">No encontrado</span>'}</td><td class="der">${fmt(l.cant, 0)}</td><td class="der num">${plata(l.lista)}</td><td class="der num">${plata(l.cliente)}</td></tr>`).join('')}</table></div>`}
       <div class="fila" style="justify-content:flex-end;margin-top:6px;font-size:13px"><span class="muted">Lista ${plata(p.totalLista)} ·</span> <b>Tu precio ${plata(p.totalCliente)} + IVA</b></div>
-      ${p.respuesta ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--green);background:var(--panel2);font-size:13px"><b>Navicam:</b> ${esc(p.respuesta)}</div>` : ''}</div>`; }).join('') : '<div class="vacio">Todavía no enviaste pedidos.</div>');
+      ${p.respuesta ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--green);background:var(--panel2);font-size:13px"><b>Navicam:</b> ${esc(p.respuesta)}</div>` : ''}`;
+}
+const numPedCli = p => String(p.num || '').padStart(4, '0');
+// en curso: abiertos con el detalle; cerrados (listos o rechazados): un renglón que se abre con un clic
+async function pintarPedidos() {
+  const el = document.getElementById('pedidos'); if (!el) return;
+  const ps = C.ex.misPedidos || [];
+  const abiertos = ps.filter(p => !['listo', 'rechazado'].includes(p.estado)), cerrados = ps.filter(p => ['listo', 'rechazado'].includes(p.estado));
+  el.innerHTML = `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><b style="font-size:17px">Mis pedidos</b><span class="fila" style="gap:6px"><button class="btn chico" onclick="refrescarPedidos()">↻ Actualizar</button><button class="btn chico" onclick="V.tab='lista';pintar()">← Volver a la lista</button></span></div>` +
+    (!ps.length ? '<div class="vacio">Todavía no enviaste pedidos.</div>' :
+      (abiertos.length ? `<div class="muted" style="margin:4px 0 6px;font-size:13px">En curso</div>` + abiertos.map(p => { const e = EST[p.estado] || EST.nuevo; return `<div class="panel" style="margin-bottom:8px">
+      <div class="fila" style="justify-content:space-between"><b>Pedido ${numPedCli(p)} · ${esc(p.fecha)}</b><span class="tag ${e[1]}">${e[0]}</span></div>${detallePedidoCli(p)}</div>`; }).join('') : '')
+      + (cerrados.length ? `<div class="muted" style="margin:14px 0 6px;font-size:13px">Pedidos cerrados (${cerrados.length}) · tocá uno para verlo</div>` + cerrados.map(p => { const e = EST[p.estado] || EST.nuevo; return `<details class="panel ped-cerrado" style="margin-bottom:6px;padding:0">
+      <summary class="fila" style="justify-content:space-between;gap:8px;padding:10px 14px;cursor:pointer;list-style:none"><span><b>Pedido ${numPedCli(p)}</b> <span class="muted">· ${esc(p.fecha)} · ${(p.items || []).length} artículo${(p.items || []).length === 1 ? '' : 's'}</span></span>
+        <span class="fila" style="gap:8px"><span class="num" style="font-size:13px">${plata(p.totalCliente)} + IVA</span><span class="tag ${e[1]}">${e[0]}</span><span class="muted ped-flecha">▸</span></span></summary>
+      <div style="padding:0 14px 12px">${detallePedidoCli(p)}</div></details>`; }).join('') : ''));
 }
 async function refrescarPedidos() { try { aplicarExtras(await api('extras', {}, 60000)); pintarPedidos(); aviso('Actualizado', 'ok'); } catch (e) { aviso(e.message, 'err'); } }
 window.addEventListener('hashchange', () => location.reload());
