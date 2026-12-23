@@ -92,10 +92,10 @@ function pintarIvecoMasivo() {
   else {
     const pend = m.cods.filter(c => (ivc.res[c] || {}).estado === 'pendiente').length;
     cuerpo = `<div class="muted" style="font-size:13px;margin:6px 0">${pend ? (ivc.activo === false ? '<span class="rojo-txt">La PC del consultor está apagada o sin sesión de CSPS: quedan pedidas.</span>' : `⏳ Faltan ${pend} de ${m.cods.length}…`) : `✔ ${m.cods.length} consultados`}</div>
-      <div class="tabla-scroll" style="max-height:60vh;overflow:auto"><table class="t"><tr><th>Código</th><th>Descripción</th><th>Stock Iveco</th><th class="der">Lista Iveco</th><th class="der">Neto Iveco</th><th class="der">Nuestro stock</th></tr>
+      <div class="tabla-scroll" style="max-height:60vh;overflow:auto"><table class="t"><tr><th>Código</th><th>Descripción</th><th>Stock Iveco</th><th class="der">Nuestro stock</th></tr>
       ${m.cods.map(c => { const x = ivc.res[c] || {}; const a = infoArticulo(c);
         return `<tr><td class="num">${esc(c)}</td><td>${esc(x.desc || a.desc || '')}</td><td>${ivecoEstadoHtml(x, c)}</td>
-          <td class="der num">${x.estado === 'ok' ? ivecoUsd(x.lista) : ''}</td><td class="der num">${x.estado === 'ok' ? ivecoUsd(x.neto) : ''}</td><td class="der num">${fmt(stockPartes(a).total || 0, 0)}</td></tr>`; }).join('')}</table></div>
+          <td class="der num">${fmt(stockPartes(a).total || 0, 0)}</td></tr>`; }).join('')}</table></div>
       <div class="fila" style="justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn" onclick="ivc.masivo.cods=null;pintarIvecoMasivo()">‹ Otra consulta</button><button class="btn pri" onclick="cerrarIvecoMasivo()">Cerrar</button></div>`;
   }
   el.innerHTML = `<div class="panel" style="width:min(980px,100%)"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🔎 Stock Iveco</b><button class="btn chico" onclick="cerrarIvecoMasivo()">✕</button></div>${cuerpo}</div>`;
