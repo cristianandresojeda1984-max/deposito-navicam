@@ -24,12 +24,11 @@ VISTAS.pediv = function (op) {
   const ab = pdAbiertos();
   const t = (k, txt) => `<button class="btn ${pd.tab === k ? 'pri' : ''}" onclick="pd.tab='${k}';pd.rows=null;pintar()">${txt}</button>`;
   main(`<div class="cab"><div><h1>Pedidos a Iveco</h1><p>El pedido diario se arma entre todos; al cerrarlo lleva el RO, se baja el TXT para el portal y la hoja para imprimir.</p></div>
-    <div class="acciones">${t('armar', `Pedido en armado (${ab.length})`)}${t('cerrados', 'Pedidos cerrados')}${t('hist', 'Buscar')}
-      <button class="btn rojo" onclick="formMaquinaParada()">🚨 Máquina parada</button></div></div>
+    <div class="acciones">${t('armar', `Pedido en armado (${ab.length})`)}${t('cerrados', 'Pedidos cerrados')}</div></div>
     ${'Notification' in window && Notification.permission === 'default' ? `<div class="panel" style="margin-bottom:12px;padding:8px 12px"><div class="fila" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-size:13px">🔔 ¿Querés que Windows te avise cuando llegue lo que pediste${usuarioActual() ? ` (${esc(usuarioActual())})` : ''}, aunque estés en otra ventana?</span><button class="btn chico" onclick="activarNotifPd()">Activar avisos</button></div></div>` : ''}
     ${bannerPdAvisos()}
-    <div id="pdCuerpo">${pd.tab === 'cerrados' ? vistaCerradosPd() : pd.tab === 'hist' ? vistaHistPd() : vistaArmarPd()}</div>`);
-  if (pd.tab === 'hist') { const i = document.getElementById('pdQ'); if (i && !(op && op.repintar)) i.focus(); }
+    <div id="pdCuerpo">${pd.tab === 'armar' ? vistaArmarPd() : vistaCerradosPd()}</div>`);
+  if (pd.tab !== 'armar') { const i = document.getElementById('pdQc'); if (i && !(op && op.repintar)) i.focus(); }
 };
 
 // ---------- pedido en armado (cuadrícula tipo Excel) ----------
@@ -98,7 +97,42 @@ document.addEventListener('input', e => {
   if (el.dataset.c === 'cod') { const td = el.closest('tr').querySelector('.pd-desc'); const c = limpiarCodigo(el.value); if (td) td.textContent = c ? pdDesc(c) || '¿código?' : ''; }
   if (el.dataset.c === 'cliente') sugerirClientePd(el); else cerrarSugPd();
 });
-document.addEventListener('focusin', e => { const el = e.target; if (el.classList && el.classList.contains('pd-in') && el.dataset.c !== 'cliente') cerrarSugPd(); });
+document.addEventListener('focusin', e => { const el = e.target; if (el.classList && el.classList.contains('pd-in')) { ponerManijaPd(el); if (el.dataset.c !== 'cliente') cerrarSugPd(); } });
+// ---- arrastrar para copiar hacia abajo (como el cuadradito de Excel): el valor de la celda se copia a las de abajo
+let _pdArr = null;
+function ponerManijaPd(el) {
+  let m = document.getElementById('pdManija');
+  if (!m) { m = document.createElement('div'); m.id = 'pdManija'; m.className = 'pd-manija'; m.title = 'Arrastrá hacia abajo para copiar este valor'; m.addEventListener('mousedown', empezarArrPd); document.body.appendChild(m); }
+  const r = el.getBoundingClientRect(); m._el = el;
+  m.style.cssText = `display:block;left:${r.right - 5}px;top:${r.bottom - 5}px`;
+}
+function quitarManijaPd() { const m = document.getElementById('pdManija'); if (m) m.style.display = 'none'; }
+document.addEventListener('scroll', () => { const m = document.getElementById('pdManija'); if (m && m._el && document.activeElement === m._el) ponerManijaPd(m._el); else quitarManijaPd(); }, true);
+document.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('pd-in')) setTimeout(() => { if (!_pdArr && !(document.activeElement && document.activeElement.classList.contains('pd-in'))) quitarManijaPd(); }, 150); });
+function empezarArrPd(e) {
+  e.preventDefault(); const el = document.getElementById('pdManija')._el; if (!el) return;
+  const r0 = +el.dataset.r, k = +el.dataset.k;
+  pd.rows[r0][el.dataset.c] = el.value;
+  _pdArr = { r0, k, c: el.dataset.c, v: el.value, hasta: r0 };
+  document.addEventListener('mousemove', moverArrPd); document.addEventListener('mouseup', soltarArrPd);
+}
+function moverArrPd(e) {
+  const t = document.elementFromPoint(e.clientX, e.clientY); const tr = t && t.closest && t.closest('.pd-t tr[data-r]');
+  if (!tr) { const g = document.getElementById('pdGrid'); if (g) { const b = g.getBoundingClientRect(); if (e.clientY > b.bottom - 10) g.scrollTop += 20; } return; }
+  _pdArr.hasta = Math.max(_pdArr.r0, +tr.dataset.r);
+  document.querySelectorAll('.pd-in.pd-relleno').forEach(x => x.classList.remove('pd-relleno'));
+  for (let i = _pdArr.r0 + 1; i <= _pdArr.hasta; i++) { const c = celdaPd(i, _pdArr.k); if (c) c.classList.add('pd-relleno'); }
+}
+function soltarArrPd() {
+  document.removeEventListener('mousemove', moverArrPd); document.removeEventListener('mouseup', soltarArrPd);
+  const a = _pdArr; _pdArr = null; document.querySelectorAll('.pd-in.pd-relleno').forEach(x => x.classList.remove('pd-relleno'));
+  if (!a || a.hasta <= a.r0) return;
+  const idx = [];
+  for (let i = a.r0 + 1; i <= a.hasta; i++) { const r = pd.rows[i]; if (!r) continue; r[a.c] = a.v; r._sucio = true; idx.push(i);
+    if (a.c === 'cliente' && !r.tel) { const t = telDeCliente(a.v); if (t) r.tel = t; } }
+  repintarGridPd(); guardarVariasPd(idx);
+  aviso(`Copiado en ${idx.length} renglones`, 'ok');
+}
 document.addEventListener('change', e => {
   const el = e.target; if (!el.classList || !el.classList.contains('pd-in')) return;
   setTimeout(() => guardarFilaPd(+el.dataset.r), el.dataset.c === 'cliente' ? 250 : 0);
@@ -318,17 +352,29 @@ function pedidosCerrados() {
   return [...m.entries()].map(([ro, l]) => ({ ro, l, tipo: l[0].tipo || '', cerrado: l.reduce((a, x) => x.cerrado > a ? x.cerrado : a, '') || l.reduce((a, x) => x.fecha > a ? x.fecha : a, '') }))
     .sort((a, b) => pdNum(b.ro) - pdNum(a.ro) || String(b.cerrado).localeCompare(String(a.cerrado)));
 }
+// un solo buscador: RO, código, descripción, cliente, vendedor o teléfono
+function lineaCoincidePd(l, n, c, dig) {
+  return normalizar(l.ro).includes(n) || (c.length >= 4 && String(l.cod).includes(c)) || normalizar(l.cliente).includes(n) || normalizar(l.vend) === n
+    || (dig.length >= 4 && String(l.tel || '').replace(/\D/g, '').includes(dig)) || normalizar(l.tel).includes(n) || (n.length >= 3 && normalizar(l.desc || '').includes(n));
+}
 function vistaCerradosPd() {
-  const q = normalizar(pd.qc);
-  const todos = pedidosCerrados(), l = todos.filter(p => !q || normalizar(p.ro).includes(q));
-  return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><input class="in" style="max-width:220px" placeholder="Buscar RO" value="${esc(pd.qc)}" oninput="pd.qc=this.value;const c=document.getElementById('pdCuerpo');c.innerHTML=vistaCerradosPd();const i=c.querySelector('input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
-      <span class="muted" style="font-size:13px;margin-left:8px">${q ? l.length + ' de ' : ''}${todos.length} pedidos. Para buscar por código, cliente o teléfono usá “Buscar”.</span></div>
+  const n = normalizar(pd.qc), c = limpiarCodigo(pd.qc), dig = String(pd.qc).replace(/\D/g, '');
+  const todos = pedidosCerrados();
+  const l = todos.filter(p => (n.length < 2 || p.l.some(x => lineaCoincidePd(x, n, c, dig))) && (!pd.fLle || p.l.some(x => x.llego && !x.entr)));
+  const lim = 300;
+  return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
+      <input class="in" id="pdQc" style="max-width:360px" placeholder="Buscar RO, código, cliente, vendedor o teléfono" value="${esc(pd.qc)}" oninput="pd.qc=this.value;clearTimeout(window._pdqc);window._pdqc=setTimeout(()=>{const c=document.getElementById('pdCuerpo');c.innerHTML=vistaCerradosPd();const i=document.getElementById('pdQc');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)" autocomplete="off">
+      <button class="chip ${pd.fLle ? 'on' : ''}" onclick="pd.fLle=!pd.fLle;document.getElementById('pdCuerpo').innerHTML=vistaCerradosPd()">📦 Llegó y no se entregó</button>
+      <span class="muted" style="font-size:13px">${n.length >= 2 || pd.fLle ? l.length + ' de ' : ''}${todos.length} pedidos${l.length > lim ? ` · se muestran ${lim}` : ''}</span></div></div>
     ${l.length ? `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>Pedido</th><th>Tipo</th><th>Cerrado</th><th class="der">Renglones</th><th>Llegó</th><th>Clientes</th><th></th></tr>
-    ${l.map(p => { const cls = [...new Set(p.l.map(x => x.cliente).filter(Boolean))]; return `<tr><td class="num"><b>${esc(p.ro)}</b></td>
+    ${l.slice(0, lim).map(p => { const cls = [...new Set(p.l.map(x => x.cliente).filter(Boolean))];
+      const hits = n.length >= 2 && !normalizar(p.ro).includes(n) ? p.l.filter(x => lineaCoincidePd(x, n, c, dig)) : [];
+      return `<tr><td class="num"><b>${esc(p.ro)}</b></td>
       <td>${p.tipo === '1' ? '<span class="tag t-red">🚨 Máquina parada</span>' : esc(TIPOS_PD[p.tipo] || p.tipo || '—')}${p.l[0].modelo || p.l[0].chasis ? `<div class="muted" style="font-size:11px">${esc(p.l[0].modelo)} · ${esc(p.l[0].chasis)}</div>` : ''}</td>
-      <td>${pdFecha(p.cerrado)}</td><td class="der">${p.l.length}</td><td style="white-space:nowrap">${(r => !r.tot ? '<span class="muted">—</span>' : r.completo ? `<span class="tag t-green">✅ completo</span>${r.ent < r.tot ? `<div class="muted" style="font-size:11px">${r.ent} de ${r.tot} entregados</div>` : ''}` : `<b>${r.lle}</b> de ${r.tot}${r.dem ? ` <span class="tag t-red">${r.dem} demorados</span>` : ''}`)(pdResumenRO(p.l))}</td><td style="font-size:12px">${esc(cls.slice(0, 4).join(', '))}${cls.length > 4 ? ` y ${cls.length - 4} más` : ''}</td>
-      <td style="white-space:nowrap"><button class="btn chico" onclick="verPedidoPd('${esc(p.ro)}')">Ver</button> <button class="btn chico" onclick="imprimirPd('${esc(p.ro)}')">🖨 Imprimir</button> <button class="btn chico" onclick="bajarTxtPd('${esc(p.ro)}')">TXT</button>
-        ${p.cerrado === hoyISO() ? ` <button class="btn chico" onclick="reabrirPd('${esc(p.ro)}')">Reabrir</button>` : ''}</td></tr>`; }).join('')}</table></div></div>` : '<div class="vacio">No hay pedidos cerrados.</div>'}`;
+      <td>${pdFecha(p.cerrado)}</td><td class="der">${p.l.length}</td><td style="white-space:nowrap">${(r => !r.tot ? '<span class="muted">—</span>' : r.completo ? `<span class="tag t-green">✅ completo</span>${r.ent < r.tot ? `<div class="muted" style="font-size:11px">${r.ent} de ${r.tot} entregados</div>` : ''}` : `<b>${r.lle}</b> de ${r.tot}${r.dem ? ` <span class="tag t-red">${r.dem} demorados</span>` : ''}`)(pdResumenRO(p.l))}</td>
+      <td style="font-size:12px">${esc(cls.slice(0, 4).join(', '))}${cls.length > 4 ? ` y ${cls.length - 4} más` : ''}${hits.length ? `<div style="margin-top:3px">${hits.slice(0, 4).map(x => `<span class="tag t-amber">${fmtCant(x.cant)} × ${esc(x.cod || 'pedido entero')} · ${esc(x.cliente || '—')}</span>`).join(' ')}${hits.length > 4 ? ` <span class="muted">y ${hits.length - 4} más</span>` : ''}</div>` : ''}</td>
+      <td style="white-space:nowrap"><button class="btn chico" onclick="verPedidoPd('${esc(p.ro)}',false,${hits.length ? 'pd.qc' : "''"})">Ver</button> <button class="btn chico" onclick="imprimirPd('${esc(p.ro)}')">🖨 Imprimir</button> <button class="btn chico" onclick="bajarTxtPd('${esc(p.ro)}')">TXT</button>
+        ${p.cerrado === hoyISO() ? ` <button class="btn chico" onclick="reabrirPd('${esc(p.ro)}')">Reabrir</button>` : ''}</td></tr>`; }).join('')}</table></div></div>` : `<div class="vacio">${todos.length ? 'No hay pedidos con eso.' : 'No hay pedidos cerrados.'}</div>`}`;
 }
 
 // ---------- buscar (historial) ----------
@@ -513,7 +559,8 @@ function filtrarVerPd() {
   const q = normalizar(_pdVerQ), dig = String(_pdVerQ).replace(/\D/g, '');
   document.querySelectorAll('#pdVerT tr[data-t]').forEach(tr => { tr.style.display = !q || tr.dataset.t.includes(q) || (dig.length >= 4 && tr.dataset.d.includes(dig)) ? '' : 'none'; });
 }
-function verPedidoPd(ro, repintar) {
+function verPedidoPd(ro, repintar, q) {
+  if (!repintar) _pdVerQ = q || '';
   const l = lineasRO(ro).slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente)) || String(a.cod).localeCompare(String(b.cod)));
   if (!l.length) return; _pdVer = ro;
   const r = pdResumenRO(l), tipo = l[0].tipo || '';
@@ -530,7 +577,6 @@ function verPedidoPd(ro, repintar) {
     <div class="fila" style="justify-content:space-between;margin-top:12px;gap:8px">${sinEnt.length ? `<button class="btn" onclick="entregarPd('${sinEnt.join(',')}',true)">✔ Marcar entregado todo lo que llegó (${sinEnt.length})</button>` : '<span></span>'}
       <span class="fila" style="gap:8px">${pdReabrible(ro) ? `<button class="btn" onclick="cerrarModal();reabrirPd('${esc(ro)}')">Reabrir</button>` : ''}<button class="btn" onclick="_pdVer=null;cerrarModal()">Cerrar</button></span></div></div>`;
   if (repintar && !pdVerAbierto(ro)) return;
-  if (!repintar) _pdVerQ = '';
   const foco = repintar && document.activeElement && document.activeElement.id === 'pdVerQ';
   abrirModal(html, true);
   filtrarVerPd(); if (foco || !repintar) { const i = document.getElementById('pdVerQ'); if (i && foco) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
