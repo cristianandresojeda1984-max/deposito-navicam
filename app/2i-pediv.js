@@ -114,8 +114,26 @@ document.addEventListener('paste', e => {
   while (pd.rows.length < r0 + filas.length + 5) pd.rows.push({});
   filas.forEach((f, i) => { const r = pd.rows[r0 + i]; f.forEach((v, j) => { const c = PD_COLS[k0 + j]; if (c) r[c[0]] = String(v).trim(); }); r._sucio = true; });
   repintarGridPd();
-  (async () => { for (let i = 0; i < filas.length; i++) await guardarFilaPd(r0 + i, true); repintarGridPd(); })();
+  guardarVariasPd(filas.map((f, i) => r0 + i));
 });
+// lo pegado se guarda de una sola vez (antes iba renglón por renglón y con muchos tardaba)
+async function guardarVariasPd(idx) {
+  const docs = [], filas = [];
+  for (const i of idx) {
+    const r = pd.rows[i]; if (!r || !r._sucio) continue;
+    const cod = limpiarCodigo(r.cod || ''); if (!cod) continue;
+    let cant = Math.round(Number(String(r.cant || '').replace(',', '.'))); if (!(cant > 0)) cant = 1;
+    const doc = { id: r.id || 'pd' + uid(), ro: '', tipo: '', cant, cod, desc: pdDesc(cod), cliente: String(r.cliente || '').trim().toUpperCase(), tel: String(r.tel || '').trim(),
+      vend: String(r.vend || pdVendedor()).trim().toUpperCase(), fecha: r.fecha || hoyISO(), cerrado: '', modelo: '', chasis: '', obs: '', creado: r.creado || Date.now() + docs.length };
+    docs.push(doc); filas.push(r); r._sucio = false;
+  }
+  if (!docs.length) return;
+  const res = await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `Pegados ${docs.length} renglones (${pdVendedor()})` } }, `Guardando ${docs.length} renglones…`, 90000);
+  if (!res) { filas.forEach(r => r._sucio = true); aviso('No se pudieron guardar los renglones pegados: tocá Cerrar pedido o editá uno para reintentar', 'err'); return; }
+  docs.forEach((d, k) => { Object.assign(filas[k], { id: d.id, cod: d.cod, cant: d.cant, cliente: d.cliente, vend: d.vend, fecha: d.fecha, creado: d.creado });
+    const j = S.pediv.findIndex(x => x.id === d.id); if (j === -1) S.pediv.push(d); else S.pediv[j] = d; });
+  guardar('pediv'); pintarAvisoPd(); repintarGridPd(); aviso(`${docs.length} renglones guardados`, 'ok');
+}
 // sugerencias de clientes (base de clientes + clientes de la app + los que ya pidieron)
 let _pdNombres = null, _pdNombresVer = null;
 function nombresClientesPd() {
