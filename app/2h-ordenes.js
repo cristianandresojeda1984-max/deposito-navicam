@@ -52,7 +52,7 @@ async function ocGuardar(o, detalle) {
   if (!r) return false;
   const i = S.ocs.findIndex(x => x.id === o.id);
   if (i === -1) S.ocs.push(o); else S.ocs[i] = o;
-  guardar('ocs');
+  guardar('ocs'); marcarPedidos();
   return true;
 }
 function copiaOC(o) { return JSON.parse(JSON.stringify(o)); }
@@ -398,6 +398,13 @@ async function agregarRenglonesOC(id) {
 }
 
 // ---------- facturas ----------
+// lo sacado en Armar pedido (desde la última importación del stock) en pedidos que vienen de esta OC
+function sacadoParaOC(o, cod) {
+  const re = new RegExp('^OC ' + String(numOC(o)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\b|\\s|$)');
+  let n = 0;
+  (S.pedidos || []).forEach(p => (p.items || []).forEach(l => { if (l.cod === cod && re.test(String(l.obs || ''))) (l.sacado || []).forEach(x => { if (x.stockV === S.metas.stock) n += Number(x.cant) || 0; }); }));
+  return n;
+}
 function formFacturaOC(id) {
   const o = ocDe(id);
   const its = (o.items || []).filter(it => ocPend(it) > 0);
@@ -407,7 +414,7 @@ function formFacturaOC(id) {
     <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px;max-width:420px">
       <div class="campo"><span class="lbl">N° de factura (del otro sistema)</span><input class="in" id="facN" placeholder="Ej. A-0001-00012345"></div>
       <div class="campo"><span class="lbl">Fecha</span><input class="in" type="date" id="facF" value="${hoyISO()}"></div></div>
-    <div class="fila" style="justify-content:space-between;margin:10px 0 4px"><span class="muted" style="font-size:13px">Tildá lo que entra en esta factura y la cantidad.</span>
+    <div class="fila" style="justify-content:space-between;margin:10px 0 4px"><span class="muted" style="font-size:13px">Tildá lo que entra en esta factura y la cantidad. Se descuenta del stock hasta la próxima actualización (lo ya sacado en Armar pedido no se descuenta dos veces).</span>
       <span class="fila" style="gap:6px"><button class="btn chico" onclick="document.querySelectorAll('.facChk').forEach(c=>c.checked=true)">Todo</button><button class="btn chico" onclick="document.querySelectorAll('.facChk').forEach(c=>c.checked=false)">Nada</button></span></div>
     <div style="max-height:52vh;overflow:auto"><table class="t">${its.map(it => `<tr><td style="width:26px"><input type="checkbox" class="facChk" data-k="${it.k}" ${marcar(it) ? 'checked' : ''}></td>
       <td><span class="num" style="color:var(--amber)">${esc(it.cod)}</span> <span class="muted" style="font-size:12px">${esc(it.desc || infoArticulo(it.cod).desc || '')}</span></td>
@@ -424,7 +431,10 @@ async function guardarFacturaOC(id) {
     if (!c.checked) return;
     const it = itemDe(o, c.dataset.k); const q = Number(document.getElementById('facC_' + it.k).value) || 0; if (!(q > 0)) return;
     if (q > ocPend(it)) exceso.push(it.cod);
-    it.fac = (it.fac || []).concat([{ n, c: q, f }]); ren++; u += q;
+    // se descuenta del stock hasta la próxima actualización, salvo lo que ya se sacó en Armar pedido para esta OC
+    const ya = Math.max(0, sacadoParaOC(o, it.cod) - (it.fac || []).filter(x => x.sv === S.metas.stock).reduce((a, x) => a + (Number(x.c) || 0) - (Number(x.d) || 0), 0));
+    const d = Math.max(0, q - ya);
+    it.fac = (it.fac || []).concat([{ n, c: q, f, sv: S.metas.stock, d }]); ren++; u += q;
     if (it.seg && it.seg.e === 'llego') it.seg.e = '';
   });
   if (!ren) { aviso('Tildá al menos un renglón', 'err'); return; }

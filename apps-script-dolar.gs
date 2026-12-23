@@ -53,7 +53,7 @@ const TABLAS = {
   // Estado de un código dentro de un pedido a Iveco (RO…), consultado en CSPS por el Consultor de la PC de Cristian
   // Pedidos diarios a Iveco: un renglón por fila. RO vacío = el pedido que se está armando
   pediv: [['id', 'ID'], ['ro', 'Nro PEDIDO'], ['tipo', 'Tipo'], ['cant', 'CANTIDAD', 'n'], ['cod', 'CODIGO'], ['desc', 'Descripción'], ['cliente', 'CLIENTE'], ['tel', 'TELEFONO'],
-    ['vend', 'VENDEDOR'], ['fecha', 'FECHA'], ['cerrado', 'Cerrado'], ['modelo', 'Modelo'], ['chasis', 'Chasis'], ['obs', 'Obs.'], ['creado', 'Creado', 'n']],
+    ['vend', 'VENDEDOR'], ['fecha', 'FECHA'], ['cerrado', 'Cerrado'], ['modelo', 'Modelo'], ['chasis', 'Chasis'], ['obs', 'Obs.'], ['creado', 'Creado', 'n'], ['llego', 'Llegó'], ['entr', 'Entregado']],
   ivecoped: [['id', 'Pedido|Código'], ['ro', 'Pedido'], ['cod', 'Código'], ['estado', 'Estado consulta'], ['situacion', 'Situación en Iveco'], ['pedida', 'Pedida', 'n'],
     ['despachada', 'Despachada', 'n'], ['detalle', 'Remitos / facturas'], ['estIveco', 'Estado CSPS'], ['obs', 'Observación'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n']],
   papelera: [['id', 'ID'], ['tabla', 'Tabla'], ['docId', 'ID original'], ['fecha', 'Borrado el'], ['por', 'Borrado por'], ['resumen', 'Qué era'], ['doc', 'Contenido', 'j'], ['creado', 'Creado', 'n']],

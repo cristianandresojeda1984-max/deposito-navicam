@@ -4,7 +4,7 @@
 // Máquina parada: pedido chico aparte, con su propio RO, modelo y chasis (sin TXT ni hoja automática).
 const TIPOS_PD = { '5': 'Normal', '1': 'Máquina parada', '0': 'VOR', '2': 'Urgente', '4': 'Planned' };
 const PD_SIN_TXT = ['1', '0'];     // máquina parada y VOR se cargan a mano en el portal
-const pd = { tab: 'armar', blancos: 10, rows: null, q: '', qc: '', vend: '', sug: null };
+const pd = { tab: 'armar', blancos: 10, rows: null, q: '', qc: '', vend: '', sug: null, fLle: false };
 
 function pdAbiertos() { return S.pediv.filter(l => !l.ro).sort((a, b) => (a.creado || 0) - (b.creado || 0)); }
 function pdNum(ro) { const m = String(ro || '').toUpperCase().match(/^RO(\d+)$/); return m ? Number(m[1]) : 0; }
@@ -26,6 +26,7 @@ VISTAS.pediv = function (op) {
   main(`<div class="cab"><div><h1>Pedidos a Iveco</h1><p>El pedido diario se arma entre todos; al cerrarlo lleva el RO, se baja el TXT para el portal y la hoja para imprimir.</p></div>
     <div class="acciones">${t('armar', `Pedido en armado (${ab.length})`)}${t('cerrados', 'Pedidos cerrados')}${t('hist', 'Buscar')}
       <button class="btn rojo" onclick="formMaquinaParada()">🚨 Máquina parada</button></div></div>
+    ${'Notification' in window && Notification.permission === 'default' ? `<div class="panel" style="margin-bottom:12px;padding:8px 12px"><div class="fila" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-size:13px">🔔 ¿Querés que Windows te avise cuando llegue lo que pediste${usuarioActual() ? ` (${esc(usuarioActual())})` : ''}, aunque estés en otra ventana?</span><button class="btn chico" onclick="activarNotifPd()">Activar avisos</button></div></div>` : ''}
     ${bannerPdAvisos()}
     <div id="pdCuerpo">${pd.tab === 'cerrados' ? vistaCerradosPd() : pd.tab === 'hist' ? vistaHistPd() : vistaArmarPd()}</div>`);
   if (pd.tab === 'hist') { const i = document.getElementById('pdQ'); if (i && !(op && op.repintar)) i.focus(); }
@@ -304,77 +305,211 @@ function vistaCerradosPd() {
   const l = pedidosCerrados().filter(p => !q || normalizar(p.ro).includes(q)).slice(0, q ? 200 : 60);
   return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><input class="in" style="max-width:220px" placeholder="Buscar RO" value="${esc(pd.qc)}" oninput="pd.qc=this.value;const c=document.getElementById('pdCuerpo');c.innerHTML=vistaCerradosPd();const i=c.querySelector('input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
       <span class="muted" style="font-size:13px;margin-left:8px">${q ? '' : 'Los últimos 60. '}Para buscar por código, cliente o teléfono usá “Buscar”.</span></div>
-    ${l.length ? `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>Pedido</th><th>Tipo</th><th>Cerrado</th><th class="der">Renglones</th><th>Clientes</th><th></th></tr>
+    ${l.length ? `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>Pedido</th><th>Tipo</th><th>Cerrado</th><th class="der">Renglones</th><th>Llegó</th><th>Clientes</th><th></th></tr>
     ${l.map(p => { const cls = [...new Set(p.l.map(x => x.cliente).filter(Boolean))]; return `<tr><td class="num"><b>${esc(p.ro)}</b></td>
       <td>${p.tipo === '1' ? '<span class="tag t-red">🚨 Máquina parada</span>' : esc(TIPOS_PD[p.tipo] || p.tipo || '—')}${p.l[0].modelo || p.l[0].chasis ? `<div class="muted" style="font-size:11px">${esc(p.l[0].modelo)} · ${esc(p.l[0].chasis)}</div>` : ''}</td>
-      <td>${pdFecha(p.cerrado)}</td><td class="der">${p.l.length}</td><td style="font-size:12px">${esc(cls.slice(0, 4).join(', '))}${cls.length > 4 ? ` y ${cls.length - 4} más` : ''}</td>
+      <td>${pdFecha(p.cerrado)}</td><td class="der">${p.l.length}</td><td style="white-space:nowrap">${(r => !r.tot ? '<span class="muted">—</span>' : r.completo ? `<span class="tag t-green">✅ completo</span>${r.ent < r.tot ? `<div class="muted" style="font-size:11px">${r.ent} de ${r.tot} entregados</div>` : ''}` : `<b>${r.lle}</b> de ${r.tot}${r.dem ? ` <span class="tag t-red">${r.dem} demorados</span>` : ''}`)(pdResumenRO(p.l))}</td><td style="font-size:12px">${esc(cls.slice(0, 4).join(', '))}${cls.length > 4 ? ` y ${cls.length - 4} más` : ''}</td>
       <td style="white-space:nowrap"><button class="btn chico" onclick="verPedidoPd('${esc(p.ro)}')">Ver</button> <button class="btn chico" onclick="imprimirPd('${esc(p.ro)}')">🖨 Imprimir</button> <button class="btn chico" onclick="bajarTxtPd('${esc(p.ro)}')">TXT</button>
         ${p.cerrado === hoyISO() ? ` <button class="btn chico" onclick="reabrirPd('${esc(p.ro)}')">Reabrir</button>` : ''}</td></tr>`; }).join('')}</table></div></div>` : '<div class="vacio">No hay pedidos cerrados.</div>'}`;
 }
-function verPedidoPd(ro) { pd.tab = 'hist'; pd.q = ro; pintar(); }
 
 // ---------- buscar (historial) ----------
 function buscarPd(q) {
   const n = normalizar(q), c = limpiarCodigo(q), dig = String(q).replace(/\D/g, '');
+  if (pd.fLle && n.length < 2) return S.pediv.filter(l => l.ro && l.llego && !l.entr).sort((a, b) => String(a.llego).localeCompare(String(b.llego)) || String(a.cliente).localeCompare(String(b.cliente)));
   if (n.length < 2) return [];
-  return S.pediv.filter(l => l.ro && (normalizar(l.ro) === n || (c.length >= 4 && String(l.cod).includes(c)) || normalizar(l.cliente).includes(n) || normalizar(l.vend) === n
+  return S.pediv.filter(l => l.ro && (!pd.fLle || (l.llego && !l.entr)) && (normalizar(l.ro) === n || (c.length >= 4 && String(l.cod).includes(c)) || normalizar(l.cliente).includes(n) || normalizar(l.vend) === n
     || (dig.length >= 4 && String(l.tel || '').replace(/\D/g, '').includes(dig)) || normalizar(l.tel).includes(n)))
     .sort((a, b) => String(b.fecha || b.cerrado).localeCompare(String(a.fecha || a.cerrado)) || pdNum(b.ro) - pdNum(a.ro));
 }
 function vistaHistPd() {
   return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
     <input class="in" id="pdQ" style="max-width:300px" placeholder="Código, teléfono, cliente, vendedor o RO" value="${esc(pd.q)}" oninput="pd.q=this.value;clearTimeout(window._pdq);window._pdq=setTimeout(repintarHistPd,250)">
+    <button class="chip ${pd.fLle ? 'on' : ''}" onclick="pd.fLle=!pd.fLle;repintarHistPd();this.classList.toggle('on',pd.fLle)">📦 Llegó y no se entregó</button>
     <button class="btn" onclick="ivecoHistPd(true)">🔎 Volver a consultar en Iveco</button></div></div><div id="pdRes">${resHistPd()}</div>`;
 }
 function repintarHistPd() { const el = document.getElementById('pdRes'); if (el) { el.innerHTML = resHistPd(); ivecoHistPd(); } }
 function resHistPd() {
-  if (normalizar(pd.q).length < 2) return '<div class="vacio">Escribí un código, un teléfono, un cliente, un vendedor o un N° de pedido (RO).</div>';
+  if (normalizar(pd.q).length < 2 && !pd.fLle) return '<div class="vacio">Escribí un código, un teléfono, un cliente, un vendedor o un N° de pedido (RO).</div>';
   const l = buscarPd(pd.q);
-  if (!l.length) return '<div class="vacio">No hay pedidos con eso.</div>';
+  if (!l.length) return `<div class="vacio">${pd.fLle ? 'No hay nada que haya llegado sin entregar' + (normalizar(pd.q).length >= 2 ? ' con eso' : '') + '.' : 'No hay pedidos con eso.'}</div>`;
   return `<div class="muted" style="margin-bottom:6px">${l.length} renglones${l.length > 300 ? ' (se muestran 300)' : ''}</div><div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t">
-    <tr><th>Pedido</th><th>Fecha</th><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado en Iveco</th></tr>
-    ${l.slice(0, 300).map(x => { const pdI = ocPed[normRO(x.ro) + '|' + x.cod]; return `<tr><td class="num"><b>${esc(x.ro)}</b>${x.tipo === '1' ? ' <span class="tag t-red">MP</span>' : ''}</td><td>${pdFecha(x.fecha)}</td><td class="der">${fmtCant(x.cant)}</td>
+    <tr><th>Pedido</th><th>Fecha</th><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado</th><th title="El cliente lo retiró">Entregado</th></tr>
+    ${l.slice(0, 300).map(x => { return `<tr><td class="num"><b>${esc(x.ro)}</b>${x.tipo === '1' ? ' <span class="tag t-red">MP</span>' : ''}</td><td>${pdFecha(x.fecha)}</td><td class="der">${fmtCant(x.cant)}</td>
       <td>${x.cod ? `<span class="num" style="color:var(--amber)">${esc(x.cod)}</span><div class="muted" style="font-size:11px">${esc(x.desc || pdDesc(x.cod))}</div>` : '<span class="muted" style="font-size:12px">Pedido entero</span>'}</td><td>${esc(x.cliente || '—')}${x.modelo ? `<div class="muted" style="font-size:11px">${esc(x.modelo)} · ${esc(x.chasis)}</div>` : ''}</td>
-      <td>${esc(x.tel || '')}</td><td>${esc(x.vend || '')}</td><td style="font-size:12px;min-width:160px">${esRO(x.ro) && x.cod ? (pdI ? textoPedIveco(pdI, true) : '<span class="muted">—</span>') : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</table></div></div>`;
+      <td>${esc(x.tel || '')}</td><td>${esc(x.vend || '')}</td><td style="font-size:12px;min-width:160px">${estadoPdHtml(x, true)}</td><td style="text-align:center">${x.cod ? `<input type="checkbox" ${x.entr ? 'checked' : ''} onchange="entregarPd('${x.id}',this.checked)">` : ''}</td></tr>`; }).join('')}</table></div></div>`;
 }
 // estado en Iveco de lo que se está viendo (máx. 150 renglones; si hay respuesta de menos de 2 horas, no va a Iveco)
 function ivecoHistPd(forzar) {
-  const its = buscarPd(pd.q).slice(0, 150).filter(x => esRO(x.ro) && x.cod).map(x => ({ cod: x.cod, ped: x.ro }));
+  const its = buscarPd(pd.q).slice(0, 150).filter(x => esRO(x.ro) && x.cod && !x.llego && !x.entr).map(x => ({ cod: x.cod, ped: x.ro }));
   if (!its.length) return;
   ocIvecoSeguir(its, () => { if (vista === 'pediv' && pd.tab === 'hist') { const el = document.getElementById('pdRes'); if (el) el.innerHTML = resHistPd(); } }, { soloPed: true, forzar: !!forzar, silencioso: !forzar });
 }
 
-// ================== aviso: llegó stock de algo pedido ==================
+// ================== seguimiento: pendiente → despachado → llegó → entregado ==================
+// "Llegó" lo marca la app sola cuando sube el stock del código después de cerrado el pedido (queda guardado en la planilla).
+// "Entregado" es opcional: se tilda cuando el cliente lo retira, para cerrar el ciclo.
+function pdDesde(d) { return new Date(Date.now() - d * 86400000).toISOString().slice(0, 10); }
+function pdDiasDemora() { return Number(S.ajustes.pdDemora) || 10; }
+function pdImportado(l) { return !l.creado && /^g/.test(String(l.id)); }
+// renglones con seguimiento: los de los últimos 120 días (del historial importado, solo las últimas 2 semanas)
+function pdSeguido(l) {
+  if (!l.ro || !l.cod) return false; if (l.llego || l.entr) return true;
+  const c = String(l.cerrado || l.fecha || ''); if (c < pdDesde(120)) return false;
+  return !(pdImportado(l) && c < pdDesde(14));
+}
+function pdDemorado(l) { return pdSeguido(l) && !l.llego && !l.entr && diasEntre(l.cerrado || l.fecha, hoyISO()) > pdDiasDemora(); }
+function estadoPdHtml(l, conIveco) {
+  if (l.entr) return `<span class="tag t-gris">✔ Entregado ${fechaCorta(l.entr)}</span>`;
+  if (l.llego) return `<span class="tag t-green">📦 Llegó ${fechaCorta(l.llego)}</span>`;
+  const iv = esRO(l.ro) && l.cod ? ocPed[normRO(l.ro) + '|' + l.cod] : null;
+  const dem = pdDemorado(l) ? ' <span class="tag t-red">Demorado</span>' : '';
+  if (conIveco && iv) return textoPedIveco(iv, true) + dem;
+  return (pdSeguido(l) ? '<span class="muted">Pendiente</span>' : '<span class="muted">—</span>') + dem;
+}
+function pdEsMio(l) {
+  const u = normalizar(usuarioActual()), v = normalizar(l.vend); if (!u || !v) return false;
+  return u === v || u.split(' ')[0] === v || v.split(' ')[0] === u;
+}
+function pdVisto(k) { return !!(S.pdVistos || {})[k]; }
+function pdLlegadosSinVer() { const d = pdDesde(30); return S.pediv.filter(l => l.llego && !l.entr && l.llego >= d && !pdVisto(l.id)); }
+function pdResumenRO(l) {
+  const s = l.filter(pdSeguido); const lle = s.filter(x => x.llego || x.entr).length;
+  return { tot: s.length, lle, ent: s.filter(x => x.entr).length, dem: s.filter(pdDemorado).length, completo: s.length > 0 && lle === s.length, ult: s.reduce((a, x) => (x.llego || x.entr) > a ? (x.llego || x.entr) : a, '') };
+}
+function pdCompletosSinVer() {
+  const d = pdDesde(30); const m = new Map();
+  S.pediv.forEach(l => { if (l.ro && (l.llego || l.entr)) { if (!m.has(l.ro)) m.set(l.ro, 1); } });
+  return [...m.keys()].map(ro => ({ ro, r: pdResumenRO(lineasRO(ro)) })).filter(x => x.r.completo && x.r.ult >= d && !pdVisto('ro:' + x.ro)).sort((a, b) => pdNum(b.ro) - pdNum(a.ro));
+}
+
+// al cambiar el stock (Excel nuevo o bajado de la planilla): ¿llegó algo de lo pedido?
 function pdAntesDeStock(filasNuevas) {
   try {
     if (!S.stock.length || !S.pediv.length) return;
-    const desde = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
-    const ya = S.pdAvisados || {};
-    const esperan = new Map();
-    S.pediv.forEach(l => { if (l.ro && !ya[l.id] && String(l.cerrado || l.fecha || '') >= desde) { if (!esperan.has(l.cod)) esperan.set(l.cod, []); esperan.get(l.cod).push(l); } });
+    const desde = pdDesde(120), esperan = new Map();
+    S.pediv.forEach(l => { if (l.ro && l.cod && !l.llego && !l.entr && String(l.cerrado || l.fecha || '') >= desde) { if (!esperan.has(l.cod)) esperan.set(l.cod, []); esperan.get(l.cod).push(l); } });
     if (!esperan.size) return;
     const num = v => { const n = parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
     const nuevo = new Map(); filasNuevas.forEach(r => { if (esperan.has(r[0])) nuevo.set(r[0], num(r[2])); });
-    const av = (S.pdAvisos || []).slice(); let n = 0;
+    const hoy = hoyISO(), docs = [];
     esperan.forEach((l, cod) => {
       const antes = stockIdx.has(cod) ? num(stockIdx.get(cod)[2]) : 0, ahora = nuevo.get(cod) || 0;
       if (!(ahora > antes && ahora > 0)) return;
-      l.forEach(x => { ya[x.id] = 1; av.push({ id: x.id, ro: x.ro, cod, cant: x.cant, cliente: x.cliente, tel: x.tel, vend: x.vend, mp: x.tipo === '1', ahora, fecha: hoyISO() }); n++; });
+      // lo que subió alcanza para los pedidos más viejos primero (por lo menos el primero)
+      let resto = ahora - antes;
+      l.sort((a, b) => String(a.cerrado || a.fecha).localeCompare(String(b.cerrado || b.fecha)) || (a.creado || 0) - (b.creado || 0))
+        .forEach((x, k) => { const c = Number(x.cant) || 1; if (k === 0 || c <= resto) { docs.push(Object.assign({}, x, { llego: hoy })); resto -= c; } });
     });
-    if (n) { S.pdAvisos = av.slice(-300); S.pdAvisados = ya; guardar('pdAvisos', 'pdAvisados'); setTimeout(() => aviso(`📦 Llegaron ${n} artículos pedidos a Iveco para clientes. Mirá el aviso en Inicio.`, 'ok'), 1200); }
+    if (!docs.length) return;
+    docs.forEach(d => { const k = S.pediv.findIndex(x => x.id === d.id); if (k !== -1) S.pediv[k] = d; }); guardar('pediv');
+    setTimeout(async () => {
+      await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `Llegaron ${docs.length} renglones pedidos (subió el stock): ${docs.slice(0, 8).map(d => d.cod).join(', ')}${docs.length > 8 ? '…' : ''}` } });
+      const comp = [...new Set(docs.map(d => d.ro))].filter(ro => pdResumenRO(lineasRO(ro)).completo);
+      aviso(`📦 Llegaron ${docs.length} artículos pedidos a Iveco para clientes${comp.length ? ` · ✅ completo: ${comp.join(', ')}` : ''}`, 'ok');
+      pdNotificar(); pintarAvisoPd(); if (vista === 'pediv' || vista === 'inicio') pintar();
+    }, 1500);
   } catch (e) { console.warn('Aviso de pedidos diarios', e); }
 }
-function bannerPdAvisos() {
-  const l = S.pdAvisos || []; if (!l.length) return '';
-  const por = new Map(); l.forEach(a => { const k = a.cliente || '(sin cliente)'; if (!por.has(k)) por.set(k, []); por.get(k).push(a); });
-  return `<div class="panel" style="margin-bottom:14px;border-color:var(--green)"><div class="fila" style="justify-content:space-between"><b>📦 Llegaron ${l.length} artículos pedidos a Iveco para clientes</b>
-      <button class="btn chico" onclick="vistoPdAvisos()">✓ Visto todo</button></div>
-    ${[...por.entries()].map(([cli, a]) => `<div class="fila" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap"><div style="font-size:13px">
-      <b>${esc(cli)}</b>${a[0].tel ? ` · ${esc(a[0].tel)}` : ''}${a.some(x => x.mp) ? ' <span class="tag t-red">MP</span>' : ''}
-      <div class="muted" style="font-size:12px">${a.map(x => `${fmtCant(x.cant)} × ${esc(x.cod)} (${esc(x.ro)}, pidió ${esc(x.vend || '—')}) · hay ${fmtCant(x.ahora)}`).join(' · ')}</div></div>
-      <button class="btn chico" onclick="vistoPdAvisos('${esc(a.map(x => x.id).join(','))}')">✓ Visto</button></div>`).join('')}</div>`;
+
+// ---------- avisos en pantalla ----------
+function grupoAvisoPd(a) {
+  const por = new Map(); a.forEach(x => { const k = x.cliente || '(sin cliente)'; if (!por.has(k)) por.set(k, []); por.get(k).push(x); });
+  return [...por.entries()].map(([cli, l]) => `<div class="fila" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap"><div style="font-size:13px">
+      <b>${esc(cli)}</b>${l[0].tel ? ` · ${esc(l[0].tel)}` : ''}${l.some(x => x.tipo === '1') ? ' <span class="tag t-red">MP</span>' : ''}
+      <div class="muted" style="font-size:12px">${l.map(x => `${fmtCant(x.cant)} × ${esc(x.cod)} ${esc((x.desc || pdDesc(x.cod)).slice(0, 30))} (${esc(x.ro)}, pidió ${esc(x.vend || '—')})`).join(' · ')}</div></div>
+    <span class="fila" style="gap:6px"><button class="btn chico" title="El cliente ya lo retiró" onclick="entregarPd('${l.map(x => x.id).join(',')}',true)">✔ Entregado</button><button class="btn chico" onclick="vistoPd('${l.map(x => x.id).join(',')}')">✓ Visto</button></span></div>`).join('');
 }
-function vistoPdAvisos(ids) { if (ids) { const s = new Set(ids.split(',')); S.pdAvisos = (S.pdAvisos || []).filter(a => !s.has(a.id)); } else S.pdAvisos = []; guardar('pdAvisos'); pintar(); }
+function bannerPdAvisos() {
+  const l = pdLlegadosSinVer(), comp = pdCompletosSinVer();
+  const mios = l.filter(pdEsMio), otros = l.filter(x => !pdEsMio(x));
+  let h = '';
+  if (mios.length) h += `<div class="panel" style="margin-bottom:14px;border:2px solid var(--green)"><div class="fila" style="justify-content:space-between"><b>📦 Llegó lo que pediste (${mios.length}) · avisale al cliente</b>
+      <button class="btn chico" onclick="vistoPd('${mios.map(x => x.id).join(',')}')">✓ Visto todo</button></div>${grupoAvisoPd(mios)}</div>`;
+  if (comp.length) h += `<div class="panel" style="margin-bottom:14px;border-color:var(--green)">${comp.map(c => `<div class="fila" style="justify-content:space-between;gap:8px;padding:3px 0"><span>✅ <b>El pedido ${esc(c.ro)} llegó completo</b> <span class="muted" style="font-size:12px">(${c.r.tot} renglones)</span></span>
+      <span class="fila" style="gap:6px"><button class="btn chico" onclick="verPedidoPd('${esc(c.ro)}')">Ver</button><button class="btn chico" onclick="vistoPd('ro:${esc(c.ro)}')">✓ Visto</button></span></div>`).join('')}</div>`;
+  if (otros.length) h += `<div class="panel" style="margin-bottom:14px;border-color:var(--green)"><div class="fila" style="justify-content:space-between"><b>📦 Llegaron ${otros.length} artículos pedidos a Iveco para clientes</b>
+      <button class="btn chico" onclick="vistoPd('${otros.map(x => x.id).join(',')}')">✓ Visto todo</button></div>${grupoAvisoPd(otros)}</div>`;
+  return h;
+}
+function vistoPd(ids) {
+  S.pdVistos = S.pdVistos || {}; String(ids).split(',').filter(Boolean).forEach(k => S.pdVistos[k] = 1);
+  // no dejar crecer para siempre: se olvidan los de renglones que ya no están en los avisos
+  const keys = Object.keys(S.pdVistos); if (keys.length > 3000) { const vivos = new Set(S.pediv.filter(l => l.llego && l.llego >= pdDesde(40)).map(l => l.id)); keys.forEach(k => { if (!k.startsWith('ro:') && !vivos.has(k)) delete S.pdVistos[k]; }); }
+  guardar('pdVistos'); pintarAvisoPd(); pintar();
+}
+// numerito en el menú: lo que llegó de lo que pidió el que usa esta PC
+function pintarAvisoPd() {
+  const b = document.querySelector('.nav[data-v=pediv]'); if (!b) return;
+  const n = pdLlegadosSinVer().filter(pdEsMio).length;
+  b.classList.toggle('nav-alerta', n > 0);
+  let s = b.querySelector('.badge-nav');
+  if (!n) { if (s) s.remove(); b.title = ''; return; }
+  if (!s) { s = document.createElement('span'); s.className = 'badge-nav'; b.appendChild(s); }
+  s.textContent = n; b.title = `Llegó${n > 1 ? 'ron' : ''} ${n} artículo${n > 1 ? 's' : ''} que pediste`;
+}
+// cartel de Windows para el vendedor (con la app abierta, aunque esté minimizada)
+function pdPuedeNotificar() { return 'Notification' in window && Notification.permission === 'granted'; }
+async function activarNotifPd() {
+  if (!('Notification' in window)) { aviso('Este navegador no permite avisos de Windows', 'err'); return; }
+  const r = await Notification.requestPermission();
+  if (r === 'granted') { aviso('Listo: cuando llegue lo que pediste te aparece un aviso de Windows', 'ok'); new Notification('Navicam · Pedidos a Iveco', { body: 'Así se ven los avisos de lo que llega.', icon: 'icon-192.png' }); }
+  else aviso('Chrome no dio permiso. Se puede habilitar con el candadito de la barra de direcciones → Notificaciones.', 'err');
+  pintar();
+}
+function pdNotificar() {
+  try {
+    const nuevos = pdLlegadosSinVer().filter(l => pdEsMio(l) && !(S.pdNotif || {})[l.id] && l.llego >= pdDesde(3));
+    if (!nuevos.length) return;
+    S.pdNotif = S.pdNotif || {}; nuevos.forEach(l => S.pdNotif[l.id] = 1);
+    const ks = Object.keys(S.pdNotif); if (ks.length > 2000) ks.slice(0, ks.length - 1500).forEach(k => delete S.pdNotif[k]);
+    guardar('pdNotif');
+    if (!pdPuedeNotificar()) return;
+    const cls = [...new Set(nuevos.map(l => l.cliente || 'sin cliente'))];
+    const n = new Notification(`📦 Llegó lo que pediste (${nuevos.length})`, { body: cls.slice(0, 4).map(c => c + ': ' + nuevos.filter(l => (l.cliente || 'sin cliente') === c).map(l => fmtCant(l.cant) + ' × ' + l.cod).join(', ')).join('\n') + (cls.length > 4 ? `\ny ${cls.length - 4} clientes más` : ''), tag: 'pediv-llego', icon: 'icon-192.png', requireInteraction: true });
+    n.onclick = () => { window.focus(); ir('pediv'); n.close(); };
+  } catch (e) { console.warn('Notificación', e); }
+}
+
+// ---------- entregado (opcional) ----------
+async function entregarPd(ids, valor) {
+  const s = new Set(String(ids).split(',').filter(Boolean)); const hoy = hoyISO();
+  const docs = S.pediv.filter(l => s.has(l.id) && (valor ? !l.entr : l.entr)).map(l => Object.assign({}, l, { entr: valor ? hoy : '' }));
+  if (!docs.length) return;
+  if (!await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `${valor ? 'Entregado' : 'Desmarcado entregado'}: ${docs.map(d => d.cant + ' × ' + d.cod + ' ' + (d.cliente || '')).slice(0, 6).join(' · ')}${docs.length > 6 ? '…' : ''}` } }, 'Guardando…', 60000)) { pintar(); return; }
+  docs.forEach(d => { const k = S.pediv.findIndex(x => x.id === d.id); if (k !== -1) S.pediv[k] = d; }); guardar('pediv');
+  pintarAvisoPd(); pintar(); if (_pdVer && pdVerAbierto(_pdVer)) verPedidoPd(_pdVer, true);
+}
+
+// ---------- ver un pedido ----------
+let _pdVer = null;
+function verPedidoPd(ro, repintar) {
+  const l = lineasRO(ro).slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente)) || String(a.cod).localeCompare(String(b.cod)));
+  if (!l.length) return; _pdVer = ro;
+  const r = pdResumenRO(l), tipo = l[0].tipo || '';
+  const sinEnt = l.filter(x => (x.llego) && !x.entr).map(x => x.id);
+  const html = `<div data-pdver="${esc(ro)}"><div class="fila" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Pedido ${esc(ro)} <span class="muted" style="font-size:14px;font-weight:normal">${tipo === '1' ? '🚨 Máquina parada' : esc(TIPOS_PD[tipo] || tipo || '')} · cerrado el ${pdFecha(l[0].cerrado || l[0].fecha)}</span></h3>
+      <span class="fila" style="gap:6px"><button class="btn chico" onclick="imprimirPd('${esc(ro)}')">🖨 Imprimir</button><button class="btn chico" onclick="bajarTxtPd('${esc(ro)}')">TXT</button><button class="btn chico" onclick="ivecoVerPd(true)">🔎 Consultar en Iveco</button></span></div>
+    ${l[0].modelo || l[0].chasis ? `<div style="margin-top:4px"><b>Modelo:</b> ${esc(l[0].modelo)} · <b>Chasis:</b> ${esc(l[0].chasis)}</div>` : ''}
+    <div style="margin:10px 0;font-size:15px">${r.tot ? `${r.completo ? '✅ ' : ''}<b>${r.lle} de ${r.tot}</b> llegaron${r.ent ? ` · ${r.ent} entregados` : ''}${r.dem ? ` · <span class="rojo-txt">${r.dem} demorados</span>` : ''}` : '<span class="muted">Pedido anterior al seguimiento: solo el estado en Iveco.</span>'}</div>
+    <div style="max-height:58vh;overflow:auto"><table class="t"><tr><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado</th><th title="El cliente lo retiró">Entregado</th></tr>
+    ${l.map(x => `<tr><td class="der">${fmtCant(x.cant)}</td><td>${x.cod ? `<span class="num" style="color:var(--amber)">${esc(x.cod)}</span><div class="muted" style="font-size:11px">${esc(x.desc || pdDesc(x.cod))}</div>` : '<span class="muted">Pedido entero</span>'}</td>
+      <td>${esc(x.cliente || '—')}</td><td>${esc(x.tel || '')}</td><td>${esc(x.vend || '')}</td><td style="font-size:12px;min-width:150px">${estadoPdHtml(x, true)}</td>
+      <td style="text-align:center">${x.cod ? `<input type="checkbox" ${x.entr ? 'checked' : ''} onchange="entregarPd('${x.id}',this.checked)">` : ''}</td></tr>`).join('')}</table></div>
+    <div class="fila" style="justify-content:space-between;margin-top:12px;gap:8px">${sinEnt.length ? `<button class="btn" onclick="entregarPd('${sinEnt.join(',')}',true)">✔ Marcar entregado todo lo que llegó (${sinEnt.length})</button>` : '<span></span>'}
+      <span class="fila" style="gap:8px">${pdReabrible(ro) ? `<button class="btn" onclick="cerrarModal();reabrirPd('${esc(ro)}')">Reabrir</button>` : ''}<button class="btn" onclick="_pdVer=null;cerrarModal()">Cerrar</button></span></div></div>`;
+  if (repintar && !pdVerAbierto(ro)) return;
+  abrirModal(html, true);
+  if (!repintar) ivecoVerPd(false);
+}
+function pdVerAbierto(ro) { const e = document.querySelector('#modal.on #modalCaja [data-pdver]'); return !!e && e.dataset.pdver === ro; }
+function pdReabrible(ro) { const l = lineasRO(ro); return l.length && (l[0].cerrado || '') === hoyISO(); }
+function ivecoVerPd(forzar) {
+  const ro = _pdVer; if (!ro) return;
+  const its = lineasRO(ro).filter(x => esRO(x.ro) && x.cod && !x.llego && !x.entr).map(x => ({ cod: x.cod, ped: x.ro }));
+  if (!its.length) { if (forzar) aviso('No queda nada pendiente de llegar en este pedido', ''); return; }
+  ocIvecoSeguir(its, () => { if (pdVerAbierto(ro)) verPedidoPd(ro, true); }, { soloPed: true, forzar: !!forzar, silencioso: !forzar });
+}
 
 // ================== importar el Excel "Gestiones" (Pedidos diarios + Base de datos clientes) ==================
 function impGestiones(ev) { leerExcel(ev, importarGestiones); }
