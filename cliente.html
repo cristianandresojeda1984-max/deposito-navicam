@@ -302,6 +302,12 @@ table.tsel th[data-c]{cursor:s-resize}
 .pd-sug div.on,.pd-sug div:hover{background:#1c2740}
 .aviso-linea{color:var(--amber);font-size:13px;margin:4px 0}
 
+.escaner{position:fixed;inset:0;background:#000;z-index:200;display:flex;flex-direction:column}
+.escaner video{flex:1;width:100%;object-fit:cover;min-height:0}
+.esc-marco{position:absolute;left:8%;right:8%;top:32%;height:22%;border:3px solid var(--amber);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
+.esc-pie{padding:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#0b1220;color:#fff;font-size:15px}
+.btn-cam{font-size:20px;padding:0 12px;flex-shrink:0}
+
 body{background:var(--bg)}
 #app{display:block;max-width:1250px;margin:0 auto;padding:10px 12px}
 #carga{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--muted);z-index:50;font-size:15px}

@@ -46,7 +46,8 @@ function diaCumple(c) { const p = String(c || '').split('-'); return p.length >=
 let qDeposito = '';
 VISTAS.deposito = function () {
   main(`<div class="cab"><div><h1>Depósito</h1><p>Buscá por código, descripción o ubicación. Stock, precio, sobre stock y anotaciones.</p></div></div>
-    <input class="in" id="qDep" placeholder="🔍 Código, descripción o ubicación…" value="${esc(qDeposito)}" oninput="qDeposito=this.value;listaDeposito()" style="font-size:16px;padding:12px 14px;margin-bottom:14px">
+    <div class="fila" style="gap:8px;flex-wrap:nowrap;margin-bottom:14px"><input class="in" id="qDep" placeholder="🔍 Código, descripción o ubicación…" value="${esc(qDeposito)}" oninput="qDeposito=this.value;listaDeposito()" style="font-size:16px;padding:12px 14px;flex:1;min-width:0">
+      ${esTactil() ? `<button class="btn btn-cam" title="Leer el código de barras con la cámara" onclick="abrirEscaner(c=>{qDeposito=c;const i=document.getElementById('qDep');if(i)i.value=c;listaDeposito();})">📷</button>` : ''}</div>
     <div id="listaDep"></div>`);
   document.getElementById('qDep').focus();
   listaDeposito();

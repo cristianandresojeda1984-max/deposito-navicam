@@ -58,7 +58,8 @@ VISTAS.lista = function (o) {
   main(`<div class="lp-cab" id="lpCab"></div>
     <div class="lp-cuerpo">
       <div class="lp-izq">
-        <input class="in" id="lpQ" autocomplete="off" placeholder="Código, descripción o ubicación…" oninput="lp.q=this.value;lp.sel=0;lpResultados()" onkeydown="teclaLista(event)">
+        <div class="fila" style="gap:6px;flex-wrap:nowrap"><input class="in" id="lpQ" autocomplete="off" ${esTactil() && !lp.abc ? 'inputmode="tel"' : ''} placeholder="Código, descripción o ubicación…" oninput="lp.q=this.value;lp.sel=0;lpResultados()" onkeydown="teclaLista(event)" style="flex:1;min-width:0">
+          ${esTactil() ? `<button class="btn btn-cam" id="lpAbc" title="Cambiar entre teclado de números y de letras" onclick="lpTeclado()">${lp.abc ? '123' : 'ABC'}</button><button class="btn btn-cam" title="Leer el código de barras con la cámara" onclick="abrirEscaner(c=>{verFichaLista(c);})">📷</button>` : ''}</div>
         <div id="lpRes" class="lp-res"></div>
         <div id="lpFicha"></div>
         <div class="lp-pie">Enter: ver ficha &nbsp;·&nbsp; ↑↓: elegir &nbsp;·&nbsp; +N Enter: agregar N al carrito &nbsp;·&nbsp; Esc: limpiar</div>
@@ -94,6 +95,12 @@ function lpResultados() {
   }).join('');
   const act = el.querySelector('.act'); if (act) act.scrollIntoView({ block: 'nearest' });
 }
+// en el teléfono el buscador abre con teclado de números; ABC pasa a letras (vuelve a números en la búsqueda siguiente)
+function lpTeclado() {
+  lp.abc = !lp.abc; const i = document.getElementById('lpQ'), b = document.getElementById('lpAbc');
+  if (i) { if (lp.abc) i.removeAttribute('inputmode'); else i.setAttribute('inputmode', 'tel'); i.blur(); setTimeout(() => i.focus(), 60); }
+  if (b) b.textContent = lp.abc ? '123' : 'ABC';
+}
 function teclaLista(ev) {
   if (ev.key === 'ArrowDown') { ev.preventDefault(); if (lp.sel < lp.res.length - 1) { lp.sel++; lpResultados(); } }
   else if (ev.key === 'ArrowUp') { ev.preventDefault(); if (lp.sel > 0) { lp.sel--; lpResultados(); } }
@@ -109,7 +116,7 @@ function teclaLista(ev) {
     elegirLista(lp.sel);
   } else if (ev.key === 'Escape') limpiarBusqLista();
 }
-function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (i) { i.value = ''; i.focus(); } lpResultados(); }
+function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (lp.abc) { lp.abc = false; if (i) i.setAttribute('inputmode', 'tel'); const b = document.getElementById('lpAbc'); if (b) b.textContent = 'ABC'; } if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
   lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod); sustAuto(cod);
