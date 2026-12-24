@@ -1103,7 +1103,7 @@ function ivecoSustRespuestas(d) {
       const dn = (it.deNota || []).map(cod).filter(x => x && x !== c && suc.indexOf(x) === -1 && ant.indexOf(x) === -1);
       const doc = { id: c, estado: it.ok ? 'ok' : 'error', sucesores: suc.join(', '), antecesores: ant.join(', '), deNota: dn.join(', '), nota: String(it.nota || '').slice(0, 300), obs: String(it.obs || '').slice(0, 160), pedido: '', respondido: ahora };
       if (iS[c] === undefined) { iS[c] = sust.length; sust.push(doc); } else sust[iS[c]] = doc;
-      if (it.ok) { suc.forEach(n => sumar(c, n)); dn.forEach(n => sumar(c, n)); ant.forEach(v => sumar(v, c)); }
+      if (it.ok) { suc.forEach(n => sumar(c, n)); ant.forEach(v => sumar(v, c)); }   // lo de la nota no se graba: se muestra la nota
     });
     escribirTabla('ivecosust', sust.map(x => docAFila('ivecosust', x)));
     if (nuevos.length) {

@@ -114,7 +114,7 @@ async function sustPedir(cods) {
 // ¿lo que trajo Iveco ya está en los reemplazos de la app? (si no, hay que sincronizar)
 function sustFaltaEnApp(x) {
   const l = c => String(c || '').split(/\s*,\s*/).filter(Boolean);
-  return l(x.sucesores).concat(l(x.deNota)).some(n => !reemplazosDe(x.cod).includes(n)) || l(x.antecesores).some(v => !reemplazosDe(v).includes(x.cod));
+  return l(x.sucesores).some(n => !reemplazosDe(x.cod).includes(n)) || l(x.antecesores).some(v => !reemplazosDe(v).includes(x.cod));
 }
 async function sustSeguir(cods, alPintar) {
   cods = cods.filter(c => c && c.length >= 4 && !ivs.siguiendo.has(c)); if (!cods.length) return;
@@ -141,7 +141,8 @@ function sustLineaHtml(cod) {
   if (!x) return '';
   if (x.estado === 'pendiente') return `<div class="lp-chico" style="margin-top:4px">⏳ Buscando reemplazos en Iveco…</div>`;
   if (x.estado === 'error') return `<div class="lp-chico" style="margin-top:4px">Iveco: ${esc(x.obs || 'no se pudo consultar')}</div>`;
-  const hay = x.sucesores || x.deNota;
-  return `<div class="lp-chico" style="margin-top:4px">${hay ? '✓ Según Iveco' + (x.deNota ? ` (de la nota: ${esc(x.deNota)})` : '') : 'Iveco: sin sustituciones'}${x.respondido ? ' · ' + horaCorta(x.respondido) : ''}</div>
-    ${x.nota ? `<div class="lp-chico" style="margin-top:2px;color:var(--amber)">Nota de Iveco: ${esc(x.nota)}</div>` : ''}`;
+  // la nota se muestra tal cual; los códigos que tenga se pueden tocar para abrir su ficha
+  const nota = x.nota ? esc(x.nota).replace(/\b([0-9]{7,10})\b/g, (m, c) => c === cod ? c : `<a href="#" class="lp-link" onclick="verFichaLista('${c}');return false">${c}</a>`) : '';
+  return `<div class="lp-chico" style="margin-top:4px">${x.sucesores ? '✓ Reemplazos según Iveco' : 'Iveco: no tiene código nuevo'}${x.respondido ? ' · ' + horaCorta(x.respondido) : ''}</div>
+    ${nota ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--amber);background:var(--panel2);font-size:13px"><b>Nota de Iveco:</b> ${nota}</div>` : ''}`;
 }
