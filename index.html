@@ -321,8 +321,11 @@ table.tsel th[data-c]{cursor:s-resize}
   .lp-pie{display:none}
   .modo-lista #main{padding:6px 8px}
   .lp-izq,.lp-der{min-width:0}
-  .lp-ivfila{flex-wrap:wrap!important}.lp-ivfila>#lpIveco{flex-basis:100%}
+  .lp-ivfila{flex-wrap:wrap!important}.lp-ivfila>#lpIveco{flex:1 1 100%!important}
 }
+
+.lp-casita{position:fixed;right:16px;bottom:18px;width:58px;height:58px;border-radius:50%;border:0;background:var(--amber);color:#0b1220;font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.45);z-index:50;cursor:pointer}
+@media (max-width:700px){.modo-lista #main{padding-bottom:90px}}
 
 </style>
 <script src="lib/xlsx.full.min.js"></script>
@@ -363,7 +366,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-24 10:28</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-24 10:29</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2065,7 +2068,8 @@ VISTAS.lista = function (o) {
         <div class="lp-pie">Enter: ver ficha &nbsp;·&nbsp; ↑↓: elegir &nbsp;·&nbsp; +N Enter: agregar N al carrito &nbsp;·&nbsp; Esc: limpiar</div>
       </div>
       <div class="lp-der" id="lpCarrito"></div>
-    </div>`);
+    </div>
+    ${esTactil() ? '<button class="lp-casita" title="Volver a buscar" onclick="lpInicio()">🏠</button>' : ''}`);
   lpCabecera(); lpResultados(); lpFicha(); lpCarrito();
   document.getElementById('lpQ').focus();
 };
@@ -2079,6 +2083,8 @@ function lpCabecera() {
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
 async function instalarLista() { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; lpCabecera(); }
+// 🏠 en el teléfono: vuelve arriba, limpia la ficha y deja el buscador listo para otra consulta
+function lpInicio() { cerrarEscaner(); lp.ficha = null; lpFicha(); window.scrollTo({ top: 0, behavior: 'smooth' }); const m = document.getElementById('main'); if (m) m.scrollTop = 0; limpiarBusqLista(); }
 function escribiendoCant() { return /^\s*\+/.test(lp.q); }
 function lpResultados() {
   const el = document.getElementById('lpRes'); if (!el) return;
@@ -6754,7 +6760,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-24 10:28';
+const VERSION_APP = '2026-12-24 10:29';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

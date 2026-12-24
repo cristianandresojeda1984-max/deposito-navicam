@@ -12,7 +12,8 @@ print('index.html', len(h), v)
 # Lista de precios instalable aparte (su propio ícono en el teléfono): lista.html = la misma app en modo lista
 hl = (h.replace('<link rel="manifest" href="manifest.webmanifest">', '<link rel="manifest" href="lista.webmanifest">')
         .replace('<title>Navicam · Repuestos Rosario</title>', '<title>Lista de precios · Navicam</title><meta name="apple-mobile-web-app-title" content="Lista Navicam">')
-        .replace('<link rel="apple-touch-icon" href="icons/icono-192.png">', '<link rel="apple-touch-icon" href="icons/lista-192.png">'))
+        .replace('<link rel="apple-touch-icon" href="icons/icono-192.png">', '<link rel="apple-touch-icon" href="icons/lista-192.png">')
+        .replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">'))
 assert 'lista.webmanifest' in hl and 'lista-192.png' in hl
 (r / 'lista.html').write_text(hl)
 print('lista.html', len(hl))

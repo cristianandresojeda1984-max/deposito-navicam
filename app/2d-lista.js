@@ -66,7 +66,8 @@ VISTAS.lista = function (o) {
         <div class="lp-pie">Enter: ver ficha &nbsp;·&nbsp; ↑↓: elegir &nbsp;·&nbsp; +N Enter: agregar N al carrito &nbsp;·&nbsp; Esc: limpiar</div>
       </div>
       <div class="lp-der" id="lpCarrito"></div>
-    </div>`);
+    </div>
+    ${esTactil() ? '<button class="lp-casita" title="Volver a buscar" onclick="lpInicio()">🏠</button>' : ''}`);
   lpCabecera(); lpResultados(); lpFicha(); lpCarrito();
   document.getElementById('lpQ').focus();
 };
@@ -80,6 +81,8 @@ function lpCabecera() {
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
 async function instalarLista() { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; lpCabecera(); }
+// 🏠 en el teléfono: vuelve arriba, limpia la ficha y deja el buscador listo para otra consulta
+function lpInicio() { cerrarEscaner(); lp.ficha = null; lpFicha(); window.scrollTo({ top: 0, behavior: 'smooth' }); const m = document.getElementById('main'); if (m) m.scrollTop = 0; limpiarBusqLista(); }
 function escribiendoCant() { return /^\s*\+/.test(lp.q); }
 function lpResultados() {
   const el = document.getElementById('lpRes'); if (!el) return;

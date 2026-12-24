@@ -320,8 +320,11 @@ table.tsel th[data-c]{cursor:s-resize}
   .lp-pie{display:none}
   .modo-lista #main{padding:6px 8px}
   .lp-izq,.lp-der{min-width:0}
-  .lp-ivfila{flex-wrap:wrap!important}.lp-ivfila>#lpIveco{flex-basis:100%}
+  .lp-ivfila{flex-wrap:wrap!important}.lp-ivfila>#lpIveco{flex:1 1 100%!important}
 }
+
+.lp-casita{position:fixed;right:16px;bottom:18px;width:58px;height:58px;border-radius:50%;border:0;background:var(--amber);color:#0b1220;font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.45);z-index:50;cursor:pointer}
+@media (max-width:700px){.modo-lista #main{padding-bottom:90px}}
 
 body{background:var(--bg)}
 #app{display:block;max-width:1250px;margin:0 auto;padding:10px 12px}
