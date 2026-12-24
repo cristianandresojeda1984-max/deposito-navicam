@@ -112,7 +112,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod);
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod); sustAuto(cod);
 }
 // descuento manual sobre el precio de lista (queda puesto al pasar a otro artículo)
 function lpDtoHtml(pr) {
@@ -196,6 +196,7 @@ function lpFicha() {
           : `<button class="btn chico" style="margin-top:4px" onclick="lp.editReem=true;lpFicha();document.getElementById('lpReemIn').focus()">${reems.length ? '✎ Editar reemplazos' : '＋ Cargar'}</button>`}
       </span></div>
       ${deQuien.length ? r('Reemplaza a', deQuien.map(linkCod).join(', ')) : ''}
+      ${sustLineaHtml(cod)}
     </div>
     ${nxDe.length && !nxs.length && !lp.editNx ? `<div class="lp-caja">${r('NEXPRO de', nxDe.map(c => `${linkCod(c)} <span class="lp-chico">${esc(infoArticulo(c).desc || '')}</span>`).join('<br>'))}</div>` : `<div class="lp-caja">
       <div class="lp-r" style="align-items:flex-start"><span class="lp-k">NEXPRO</span><span class="lp-s">:</span><span class="lp-v" style="flex:1">

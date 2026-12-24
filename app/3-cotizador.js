@@ -194,7 +194,7 @@ function agregarAlBorrador(cod, cant) {
   const b = B(); cant = leerCant(cant, cod);
   const ya = b.items.find(l => l.cod === cod || baseDe(l).cod === cod || l.reemplazaA === cod);
   if (ya) { ya.cant = Math.round((ya.cant + cant) * 100) / 100; calcularLinea(ya, b.dolar); }
-  else b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar));
+  else { b.items.push(lineaNueva(cod, cant, cliente(b.clienteId), b.dolar)); sustAuto(cod, () => { if (vista === 'cotizador' && !document.activeElement.matches('input,textarea,select')) pintar(); }); }
   guardar('borrador');
   if (vista === 'cotizador') pintar(); else aviso(`${cod} agregado al presupuesto (${b.items.length} ítems)`, 'ok');
   if (reemplazosDe(cod).length && !(ya && ya.reemplazaA)) aviso(`${cod} tiene reemplazo cargado: ${textoReemplazos(cod)}. Tocá “Usar” en el renglón.`);

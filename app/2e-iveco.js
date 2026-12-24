@@ -101,3 +101,47 @@ function pintarIvecoMasivo() {
   el.innerHTML = `<div class="panel" style="width:min(980px,100%)"><div class="fila" style="justify-content:space-between"><b style="font-size:16px">🔎 Stock Iveco</b><button class="btn chico" onclick="cerrarIvecoMasivo()">✕</button></div>${cuerpo}</div>`;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ivc.masivo) cerrarIvecoMasivo(); });
+
+// ============ Reemplazos según Iveco (Consulta General de Referencia → Sustituciones y Notas Texto) ============
+// Se consulta una sola vez por código: el Consultor CSPS lo lee y el servidor graba solo los reemplazos.
+const ivs = { res: {}, siguiendo: new Set() };
+async function sustPedir(cods) {
+  const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ accion: 'ivecoSust', cods }) }, 25000);
+  const d = await r.json(); if (!d.ok) throw new Error(d.error || 'error del servidor');
+  (d.items || []).forEach(x => { ivs.res[x.cod] = x; }); return d;
+}
+// ¿lo que trajo Iveco ya está en los reemplazos de la app? (si no, hay que sincronizar)
+function sustFaltaEnApp(x) {
+  const l = c => String(c || '').split(/\s*,\s*/).filter(Boolean);
+  return l(x.sucesores).concat(l(x.deNota)).some(n => !reemplazosDe(x.cod).includes(n)) || l(x.antecesores).some(v => !reemplazosDe(v).includes(x.cod));
+}
+async function sustSeguir(cods, alPintar) {
+  cods = cods.filter(c => c && c.length >= 4 && !ivs.siguiendo.has(c)); if (!cods.length) return;
+  cods.forEach(c => ivs.siguiendo.add(c));
+  try {
+    const fin = Date.now() + 240000; let sincro = false;
+    while (Date.now() < fin) {
+      let d; try { d = await sustPedir(cods); } catch (e) { break; }
+      if (!sincro && d.items.some(x => x.estado === 'ok' && sustFaltaEnApp(x))) { sincro = true; try { await sincronizar(); } catch (e) {} }
+      alPintar();
+      if (!d.items.some(x => x.estado === 'pendiente') || !d.activo) break;
+      await esperar(6000);
+    }
+  } finally { cods.forEach(c => ivs.siguiendo.delete(c)); alPintar(); }
+}
+function sustAuto(cod, alPintar) {
+  if (!/^[A-Z0-9]{4,}$/i.test(cod || '') || esFraccionable(cod)) return;
+  const x = ivs.res[cod]; if (x && x.estado !== 'pendiente') return;
+  sustSeguir([cod], alPintar || sustPintarFicha);
+}
+function sustPintarFicha() { if (vista === 'lista' && lp.ficha && !lp.editReem && !(document.activeElement && document.getElementById('lpFicha') && document.getElementById('lpFicha').contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON')) lpFicha(); }
+function sustLineaHtml(cod) {
+  const x = ivs.res[cod];
+  if (!x) return '';
+  if (x.estado === 'pendiente') return `<div class="lp-chico" style="margin-top:4px">⏳ Buscando reemplazos en Iveco…</div>`;
+  if (x.estado === 'error') return `<div class="lp-chico" style="margin-top:4px">Iveco: ${esc(x.obs || 'no se pudo consultar')}</div>`;
+  const hay = x.sucesores || x.deNota;
+  return `<div class="lp-chico" style="margin-top:4px">${hay ? '✓ Según Iveco' + (x.deNota ? ` (de la nota: ${esc(x.deNota)})` : '') : 'Iveco: sin sustituciones'}${x.respondido ? ' · ' + horaCorta(x.respondido) : ''}</div>
+    ${x.nota ? `<div class="lp-chico" style="margin-top:2px;color:var(--amber)">Nota de Iveco: ${esc(x.nota)}</div>` : ''}`;
+}
