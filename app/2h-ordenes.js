@@ -65,9 +65,9 @@ VISTAS.ordenes = function (op) {
   const nPend = S.ocs.reduce((a, o) => a + (o.anulada ? 0 : (o.items || []).filter(it => ocPend(it) > 0).length), 0);
   const t = (k, txt) => `<button class="btn ${oc.tab === k || (k === 'lista' && oc.tab === 'oc') ? 'pri' : ''}" onclick="oc.tab='${k}';pintar()">${txt}</button>`;
   main(`<div class="cab"><div><h1>Órdenes de compra</h1><p>Lo que pidió cada cliente, qué se facturó y qué falta. ${n} abiertas o parciales.</p></div>
-    <div class="acciones">${t('lista', 'Órdenes')}${t('pend', `Pendientes (${nPend})`)}${t('cod', 'Buscar código')}<button class="btn verde" onclick="formNuevaOC()">＋ Nueva OC</button></div></div>
+    <div class="acciones">${t('lista', 'Órdenes')}${t('pend', `Pendientes (${nPend})`)}${t('comp', '📦 Completar órdenes')}${t('cod', 'Buscar código')}<button class="btn verde" onclick="formNuevaOC()">＋ Nueva OC</button></div></div>
     ${bannerOcAvisos()}
-    <div id="ocCuerpo">${oc.tab === 'oc' ? vistaOC(ocDe(oc.abierta)) : oc.tab === 'pend' ? vistaPendOC() : oc.tab === 'cod' ? vistaCodOC() : vistaListaOC()}</div>`);
+    <div id="ocCuerpo">${oc.tab === 'oc' ? vistaOC(ocDe(oc.abierta)) : oc.tab === 'pend' ? vistaPendOC() : oc.tab === 'comp' ? vistaCompletarOC() : oc.tab === 'cod' ? vistaCodOC() : vistaListaOC()}</div>`);
   if (oc.tab === 'cod') { const i = document.getElementById('ocCodQ'); if (i && !op.repintar) i.focus(); }
 };
 

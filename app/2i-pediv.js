@@ -546,10 +546,10 @@ function pdNotificar() {
 // ---------- entregado (opcional) ----------
 async function entregarPd(ids, valor) {
   const s = new Set(String(ids).split(',').filter(Boolean)); const hoy = hoyISO();
-  const docs = S.pediv.filter(l => s.has(l.id) && (valor ? !l.entr : l.entr)).map(l => Object.assign({}, l, { entr: valor ? hoy : '' }));
+  const docs = S.pediv.filter(l => s.has(l.id) && (valor ? !l.entr : l.entr)).map(l => Object.assign({}, l, { entr: valor ? hoy : '', entrSv: valor ? S.metas.stock : '' }));   // entregado: se descuenta del stock hasta la próxima actualización
   if (!docs.length) return;
   if (!await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `${valor ? 'Entregado' : 'Desmarcado entregado'}: ${docs.map(d => d.cant + ' × ' + d.cod + ' ' + (d.cliente || '')).slice(0, 6).join(' · ')}${docs.length > 6 ? '…' : ''}` } }, 'Guardando…', 60000)) { pintar(); return; }
-  docs.forEach(d => { const k = S.pediv.findIndex(x => x.id === d.id); if (k !== -1) S.pediv[k] = d; }); guardar('pediv');
+  docs.forEach(d => { const k = S.pediv.findIndex(x => x.id === d.id); if (k !== -1) S.pediv[k] = d; }); guardar('pediv'); marcarPedidos();
   pintarAvisoPd(); pintar(); if (_pdVer && pdVerAbierto(_pdVer)) verPedidoPd(_pdVer, true);
 }
 

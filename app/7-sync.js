@@ -112,7 +112,7 @@ function aplicarTabla(t, docs) {
   else if (t === 'pedidoscli') S.pedidosCli = docs.slice();
   else if (t === 'sugcli') S.sugCli = docs.slice();
   else if (t === 'vperd') S.vperd = docs.map(d => Object.assign({}, d, { pedida: Number(d.pedida) || 0, perdida: Number(d.perdida) || 0, usd: Number(d.usd) || 0, valorUsd: Number(d.valorUsd) || 0 }));
-  else if (t === 'pediv') { S.pediv = docs.map(d => Object.assign({}, d, { cant: Number(d.cant) || 0 })); setTimeout(() => { pdNotificar(); pintarAvisoPd(); }, 500); }
+  else if (t === 'pediv') { S.pediv = docs.map(d => Object.assign({}, d, { cant: Number(d.cant) || 0 })); marcarPedidos(); setTimeout(() => { pdNotificar(); pintarAvisoPd(); }, 500); }
   else if (t === 'ocs') { S.ocs = docs.map(d => Object.assign({}, d, { items: Array.isArray(d.items) ? d.items : [], historial: Array.isArray(d.historial) ? d.historial : [] })); marcarPedidos(); }
   else if (t === 'equivnx') { S.equivNx = {}; docs.forEach(d => { if (d.nexpro) S.equivNx[d.id] = d.nexpro; }); }
   else if (t === 'nombres') { S.nombres = {}; docs.forEach(d => { if (d.desc) S.nombres[d.id] = d; }); }

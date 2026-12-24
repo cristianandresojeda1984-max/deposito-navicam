@@ -53,7 +53,7 @@ const TABLAS = {
   // Estado de un código dentro de un pedido a Iveco (RO…), consultado en CSPS por el Consultor de la PC de Cristian
   // Pedidos diarios a Iveco: un renglón por fila. RO vacío = el pedido que se está armando
   pediv: [['id', 'ID'], ['ro', 'Nro PEDIDO'], ['tipo', 'Tipo'], ['cant', 'CANTIDAD', 'n'], ['cod', 'CODIGO'], ['desc', 'Descripción'], ['cliente', 'CLIENTE'], ['tel', 'TELEFONO'],
-    ['vend', 'VENDEDOR'], ['fecha', 'FECHA'], ['cerrado', 'Cerrado'], ['modelo', 'Modelo'], ['chasis', 'Chasis'], ['obs', 'Obs.'], ['creado', 'Creado', 'n'], ['llego', 'Llegó'], ['entr', 'Entregado']],
+    ['vend', 'VENDEDOR'], ['fecha', 'FECHA'], ['cerrado', 'Cerrado'], ['modelo', 'Modelo'], ['chasis', 'Chasis'], ['obs', 'Obs.'], ['creado', 'Creado', 'n'], ['llego', 'Llegó'], ['entr', 'Entregado'], ['entrSv', 'Versión stock al entregar', 'n']],
   // Ventas perdidas: lo que pidió un cliente y no teníamos (o no se vendió por precio). Valor en USD de lista
   vperd: [['id', 'ID'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['desc', 'Descripción'], ['pedida', 'Pedida', 'n'], ['stock', 'Stock que había', 'n'],
     ['perdida', 'Cantidad perdida', 'n'], ['usd', 'Lista USD c/u', 'n'], ['valorUsd', 'Valor perdido USD', 'n'], ['motivo', 'Motivo'], ['origen', 'Origen'], ['presuId', 'ID presupuesto'], ['por', 'Cargó'], ['obs', 'Observación'], ['creado', 'Creado', 'n']],

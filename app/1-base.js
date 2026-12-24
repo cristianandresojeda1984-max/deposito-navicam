@@ -36,10 +36,10 @@ function dbBorrarTodo() {
 
 // ============ Estado ============
 const CLAVES = ['dolar', 'stock', 'precios', 'sobre', 'cajones', 'notas', 'ubicCambios', 'reposicionado', 'pedidoNegocio', 'promos',
-  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx', 'portales', 'pedidosCli', 'sugCli', 'ocs', 'ocAvisos', 'pediv', 'cliBase', 'pdAvisos', 'pdAvisados', 'pdVistos', 'pdNotif', 'vperd'];
+  'clientes', 'presupuestos', 'motivos', 'registro', 'ajustes', 'contador', 'borrador', 'archivos', 'agenda', 'avisados', 'versionDatos', 'nexpro', 'reemplazos', 'metas', 'propios', 'pedidos', 'sugerencias', 'nombres', 'equivNx', 'portales', 'pedidosCli', 'sugCli', 'ocs', 'ocAvisos', 'pediv', 'cliBase', 'pdAvisos', 'pdAvisados', 'pdVistos', 'pdNotif', 'vperd', 'ocPrimero'];
 const S = {
   dolar: 1520, stock: [], precios: {}, sobre: [], cajones: [], notas: {}, ubicCambios: {}, reposicionado: {}, pedidoNegocio: {}, promos: {},
-  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}, portales: [], pedidosCli: [], sugCli: [], ocs: [], ocAvisos: [], pediv: [], cliBase: [], pdAvisos: [], pdAvisados: {}, pdVistos: {}, pdNotif: {}, vperd: []
+  clientes: [], presupuestos: [], motivos: [], registro: [], ajustes: {}, contador: 0, borrador: null, archivos: {}, agenda: [], avisados: {}, versionDatos: 1, nexpro: {}, reemplazos: {}, metas: {}, propios: {}, pedidos: [], sugerencias: [], nombres: {}, equivNx: {}, portales: [], pedidosCli: [], sugCli: [], ocs: [], ocAvisos: [], pediv: [], cliBase: [], pdAvisos: [], pdAvisados: {}, pdVistos: {}, pdNotif: {}, vperd: [], ocPrimero: []
 };
 const MOTIVOS_BASE = ['Precio', 'Plazo de entrega', 'Sin stock', 'Lo compró en otro lado', 'Otro'];
 const CATEGORIAS = [
@@ -223,6 +223,8 @@ function descuentoPedidos(cod) {
     (S.pedidos || []).forEach(p => (p.items || []).forEach(l => (l.sacado || []).forEach(x => {
       if (x.stockV === S.metas.stock) _desc.set(l.cod, (_desc.get(l.cod) || 0) + (Number(x.cant) || 0));
     })));
+    // renglones de Pedidos a Iveco marcados "Entregado" desde la última importación del stock
+    (S.pediv || []).forEach(l => { if (l.entr && l.cod && Number(l.entrSv) === Number(S.metas.stock)) _desc.set(l.cod, (_desc.get(l.cod) || 0) + (Number(l.cant) || 0)); });
     // facturas de órdenes de compra registradas desde la última importación del stock
     (S.ocs || []).forEach(o => { if (!o.anulada) (o.items || []).forEach(it => (it.fac || []).forEach(f => {
       if (f.sv && f.sv === S.metas.stock) { const d = f.d === undefined || f.d === null ? Number(f.c) || 0 : Number(f.d) || 0; if (d > 0) _desc.set(it.cod, (_desc.get(it.cod) || 0) + d); }
