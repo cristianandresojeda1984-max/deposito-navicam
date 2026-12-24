@@ -105,9 +105,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && ivc.masivo
 // ============ Reemplazos según Iveco (Consulta General de Referencia → Sustituciones y Notas Texto) ============
 // Se consulta una sola vez por código: el Consultor CSPS lo lee y el servidor graba solo los reemplazos.
 const ivs = { res: {}, siguiendo: new Set() };
-async function sustPedir(cods) {
+async function sustPedir(cods, forzar) {
   const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ accion: 'ivecoSust', cods }) }, 25000);
+    body: JSON.stringify({ accion: 'ivecoSust', cods, forzar: !!forzar }) }, 25000);
   const d = await r.json(); if (!d.ok) throw new Error(d.error || 'error del servidor');
   (d.items || []).forEach(x => { ivs.res[x.cod] = x; }); return d;
 }
@@ -116,13 +116,13 @@ function sustFaltaEnApp(x) {
   const l = c => String(c || '').split(/\s*,\s*/).filter(Boolean);
   return l(x.sucesores).some(n => !reemplazosDe(x.cod).includes(n)) || l(x.antecesores).some(v => !reemplazosDe(v).includes(x.cod));
 }
-async function sustSeguir(cods, alPintar) {
+async function sustSeguir(cods, alPintar, forzar) {
   cods = cods.filter(c => c && c.length >= 4 && !ivs.siguiendo.has(c)); if (!cods.length) return;
   cods.forEach(c => ivs.siguiendo.add(c));
   try {
     const fin = Date.now() + 240000; let sincro = false;
     while (Date.now() < fin) {
-      let d; try { d = await sustPedir(cods); } catch (e) { break; }
+      let d; try { d = await sustPedir(cods, forzar); forzar = false; } catch (e) { break; }
       if (!sincro && d.items.some(x => x.estado === 'ok' && sustFaltaEnApp(x))) { sincro = true; try { await sincronizar(); } catch (e) {} }
       alPintar();
       if (!d.items.some(x => x.estado === 'pendiente') || !d.activo) break;
@@ -135,14 +135,16 @@ function sustAuto(cod, alPintar) {
   const x = ivs.res[cod]; if (x && x.estado !== 'pendiente') return;
   sustSeguir([cod], alPintar || sustPintarFicha);
 }
+// "Volver a buscar": pide de nuevo a Iveco (lo ya grabado queda; si hay algo nuevo se agrega)
+function sustFicha(cod) { ivs.res[cod] = Object.assign({}, ivs.res[cod] || {}, { cod, estado: 'pendiente' }); lpFicha(); sustSeguir([cod], sustPintarFicha, true); }
 function sustPintarFicha() { if (vista === 'lista' && lp.ficha && !lp.editReem && !(document.activeElement && document.getElementById('lpFicha') && document.getElementById('lpFicha').contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON')) lpFicha(); }
 function sustLineaHtml(cod) {
   const x = ivs.res[cod];
   if (!x) return '';
   if (x.estado === 'pendiente') return `<div class="lp-chico" style="margin-top:4px">⏳ Buscando reemplazos en Iveco…</div>`;
-  if (x.estado === 'error') return `<div class="lp-chico" style="margin-top:4px">Iveco: ${esc(x.obs || 'no se pudo consultar')}</div>`;
+  if (x.estado === 'error') return `<div class="lp-chico" style="margin-top:4px">Iveco: ${esc(x.obs || 'no se pudo consultar')} <button class="btn chico" style="margin-left:6px" onclick="sustFicha('${esc(cod)}')">↻ Volver a buscar</button></div>`;
   // la nota se muestra tal cual; los códigos que tenga se pueden tocar para abrir su ficha
   const nota = x.nota ? esc(x.nota).replace(/\b([0-9]{7,10})\b/g, (m, c) => c === cod ? c : `<a href="#" class="lp-link" onclick="verFichaLista('${c}');return false">${c}</a>`) : '';
-  return `<div class="lp-chico" style="margin-top:4px">${x.sucesores ? '✓ Reemplazos según Iveco' : 'Iveco: no tiene código nuevo'}${x.respondido ? ' · ' + horaCorta(x.respondido) : ''}</div>
+  return `<div class="lp-chico" style="margin-top:4px">${x.sucesores ? '✓ Reemplazos según Iveco' : 'Iveco: no tiene código nuevo'}${x.respondido ? ' · ' + horaCorta(x.respondido) : ''} <button class="btn chico" style="margin-left:6px" onclick="sustFicha('${esc(cod)}')">↻ Volver a buscar en Iveco</button></div>
     ${nota ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--amber);background:var(--panel2);font-size:13px"><b>Nota de Iveco:</b> ${nota}</div>` : ''}`;
 }
