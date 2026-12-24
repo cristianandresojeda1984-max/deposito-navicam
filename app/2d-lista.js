@@ -75,7 +75,7 @@ function lpCabecera() {
   el.innerHTML = `<div class="lp-titulo"><b>Lista de precios</b></div>
     <div class="fila" style="gap:10px;flex-wrap:nowrap">
       <span class="lp-sw"><button class="${lpEstilo === 'oscuro' ? 'on' : ''}" onclick="cambiarEstiloLista('oscuro')" title="Fondo oscuro">Oscuro</button><button class="${lpEstilo === 'claro' ? 'on' : ''}" onclick="cambiarEstiloLista('claro')" title="Fondo claro, letras oscuras">Claro</button></span>
-      <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Consulta masiva Iveco</button>
+      <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 ${esTactil() && innerWidth < 700 ? 'Iveco masivo' : 'Consulta masiva Iveco'}</button>
       ${typeof pedidoInstalar !== 'undefined' && pedidoInstalar && !appInstalada() ? '<button class="btn chico pri" onclick="instalarLista()" title="Instalar la lista con su propio ícono">⬇ Instalar</button>' : ''}
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
@@ -187,7 +187,7 @@ function lpFicha() {
         ${a.stockDesc ? `<div class="lp-chico" style="margin-top:4px">ya restados ${fmt(a.stockDesc, 0)} de pedidos armados</div>` : ''}
       </div>
     </div>
-    <div class="lp-caja fila" style="justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:nowrap"><div id="lpIveco" style="flex:1;min-width:0">${ivecoCaja(cod)}</div>
+    <div class="lp-caja fila lp-ivfila" style="justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:nowrap"><div id="lpIveco" style="flex:1;min-width:0">${ivecoCaja(cod)}</div>
       <button class="btn" style="align-self:center" title="Registrar que un cliente lo pidió y no se vendió" onclick="formVentaPerdida('${esc(cod)}',Number((document.getElementById('lpCant') || {}).value) || 1)">📉 Agregar a venta perdida</button></div>
     ${lp.editSobre ? `<div class="lp-caja"><div class="fila" style="justify-content:space-between"><b>Sobre stock de ${esc(cod)}</b><button class="btn chico" onclick="lp.editSobre=false;lpFicha()">Cerrar</button></div>
       ${(a.sobreDet || []).map(x => `<div class="fila" style="gap:8px;margin-top:6px"><span style="white-space:nowrap">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))}</span>

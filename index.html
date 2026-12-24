@@ -309,6 +309,21 @@ table.tsel th[data-c]{cursor:s-resize}
 .esc-pie{padding:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#0b1220;color:#fff;font-size:15px}
 .btn-cam{font-size:20px;padding:0 12px;flex-shrink:0}
 
+/* Lista de precios en el teléfono: todo dentro del ancho de la pantalla */
+.modo-lista,.modo-lista body{overflow-x:hidden}
+@media (max-width:700px){
+  .lp-cab{flex-wrap:wrap}
+  .lp-cab>.fila{flex-wrap:wrap!important;gap:6px!important;width:100%;justify-content:space-between}
+  .lp-cab .lp-titulo{width:100%}
+  .lp-cab .lp-sw button{padding:4px 8px;font-size:12px}
+  .lp-cab .btn.chico{font-size:12px;padding:4px 8px}
+  .lp-cab .muted{font-size:12px}
+  .lp-pie{display:none}
+  .modo-lista #main{padding:6px 8px}
+  .lp-izq,.lp-der{min-width:0}
+  .lp-ivfila{flex-wrap:wrap!important}.lp-ivfila>#lpIveco{flex-basis:100%}
+}
+
 </style>
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
@@ -348,7 +363,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-24 10:23</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-24 10:28</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2059,7 +2074,7 @@ function lpCabecera() {
   el.innerHTML = `<div class="lp-titulo"><b>Lista de precios</b></div>
     <div class="fila" style="gap:10px;flex-wrap:nowrap">
       <span class="lp-sw"><button class="${lpEstilo === 'oscuro' ? 'on' : ''}" onclick="cambiarEstiloLista('oscuro')" title="Fondo oscuro">Oscuro</button><button class="${lpEstilo === 'claro' ? 'on' : ''}" onclick="cambiarEstiloLista('claro')" title="Fondo claro, letras oscuras">Claro</button></span>
-      <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Consulta masiva Iveco</button>
+      <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 ${esTactil() && innerWidth < 700 ? 'Iveco masivo' : 'Consulta masiva Iveco'}</button>
       ${typeof pedidoInstalar !== 'undefined' && pedidoInstalar && !appInstalada() ? '<button class="btn chico pri" onclick="instalarLista()" title="Instalar la lista con su propio ícono">⬇ Instalar</button>' : ''}
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
@@ -2171,7 +2186,7 @@ function lpFicha() {
         ${a.stockDesc ? `<div class="lp-chico" style="margin-top:4px">ya restados ${fmt(a.stockDesc, 0)} de pedidos armados</div>` : ''}
       </div>
     </div>
-    <div class="lp-caja fila" style="justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:nowrap"><div id="lpIveco" style="flex:1;min-width:0">${ivecoCaja(cod)}</div>
+    <div class="lp-caja fila lp-ivfila" style="justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:nowrap"><div id="lpIveco" style="flex:1;min-width:0">${ivecoCaja(cod)}</div>
       <button class="btn" style="align-self:center" title="Registrar que un cliente lo pidió y no se vendió" onclick="formVentaPerdida('${esc(cod)}',Number((document.getElementById('lpCant') || {}).value) || 1)">📉 Agregar a venta perdida</button></div>
     ${lp.editSobre ? `<div class="lp-caja"><div class="fila" style="justify-content:space-between"><b>Sobre stock de ${esc(cod)}</b><button class="btn chico" onclick="lp.editSobre=false;lpFicha()">Cerrar</button></div>
       ${(a.sobreDet || []).map(x => `<div class="fila" style="gap:8px;margin-top:6px"><span style="white-space:nowrap">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))}</span>
@@ -6739,7 +6754,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-24 10:23';
+const VERSION_APP = '2026-12-24 10:28';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

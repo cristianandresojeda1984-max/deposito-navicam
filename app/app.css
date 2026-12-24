@@ -295,3 +295,18 @@ table.tsel th[data-c]{cursor:s-resize}
 .esc-marco{position:absolute;left:8%;right:8%;top:32%;height:22%;border:3px solid var(--amber);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
 .esc-pie{padding:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#0b1220;color:#fff;font-size:15px}
 .btn-cam{font-size:20px;padding:0 12px;flex-shrink:0}
+
+/* Lista de precios en el teléfono: todo dentro del ancho de la pantalla */
+.modo-lista,.modo-lista body{overflow-x:hidden}
+@media (max-width:700px){
+  .lp-cab{flex-wrap:wrap}
+  .lp-cab>.fila{flex-wrap:wrap!important;gap:6px!important;width:100%;justify-content:space-between}
+  .lp-cab .lp-titulo{width:100%}
+  .lp-cab .lp-sw button{padding:4px 8px;font-size:12px}
+  .lp-cab .btn.chico{font-size:12px;padding:4px 8px}
+  .lp-cab .muted{font-size:12px}
+  .lp-pie{display:none}
+  .modo-lista #main{padding:6px 8px}
+  .lp-izq,.lp-der{min-width:0}
+  .lp-ivfila{flex-wrap:wrap!important}.lp-ivfila>#lpIveco{flex-basis:100%}
+}

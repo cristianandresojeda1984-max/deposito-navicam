@@ -308,6 +308,21 @@ table.tsel th[data-c]{cursor:s-resize}
 .esc-pie{padding:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#0b1220;color:#fff;font-size:15px}
 .btn-cam{font-size:20px;padding:0 12px;flex-shrink:0}
 
+/* Lista de precios en el teléfono: todo dentro del ancho de la pantalla */
+.modo-lista,.modo-lista body{overflow-x:hidden}
+@media (max-width:700px){
+  .lp-cab{flex-wrap:wrap}
+  .lp-cab>.fila{flex-wrap:wrap!important;gap:6px!important;width:100%;justify-content:space-between}
+  .lp-cab .lp-titulo{width:100%}
+  .lp-cab .lp-sw button{padding:4px 8px;font-size:12px}
+  .lp-cab .btn.chico{font-size:12px;padding:4px 8px}
+  .lp-cab .muted{font-size:12px}
+  .lp-pie{display:none}
+  .modo-lista #main{padding:6px 8px}
+  .lp-izq,.lp-der{min-width:0}
+  .lp-ivfila{flex-wrap:wrap!important}.lp-ivfila>#lpIveco{flex-basis:100%}
+}
+
 body{background:var(--bg)}
 #app{display:block;max-width:1250px;margin:0 auto;padding:10px 12px}
 #carga{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--muted);z-index:50;font-size:15px}
