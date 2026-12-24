@@ -9,6 +9,14 @@ h = h.replace('/*CSS*/', (s / 'app.css').read_text()).replace('/*JS*/', js).repl
 (r / 'version.txt').write_text(v + '\n')
 print('index.html', len(h), v)
 
+# Lista de precios instalable aparte (su propio ícono en el teléfono): lista.html = la misma app en modo lista
+hl = (h.replace('<link rel="manifest" href="manifest.webmanifest">', '<link rel="manifest" href="lista.webmanifest">')
+        .replace('<title>Navicam · Repuestos Rosario</title>', '<title>Lista de precios · Navicam</title><meta name="apple-mobile-web-app-title" content="Lista Navicam">')
+        .replace('<link rel="apple-touch-icon" href="icons/icono-192.png">', '<link rel="apple-touch-icon" href="icons/lista-192.png">'))
+assert 'lista.webmanifest' in hl and 'lista-192.png' in hl
+(r / 'lista.html').write_text(hl)
+print('lista.html', len(hl))
+
 # Lista de precios para clientes (link propio): cliente.html
 hc = (s / 'cliente' / 'cliente.html').read_text()
 hc = hc.replace('/*CSS*/', (s / 'app.css').read_text()).replace('/*JS*/', (s / 'cliente' / 'cliente.js').read_text())

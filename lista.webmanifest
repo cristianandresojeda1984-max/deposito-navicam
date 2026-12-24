@@ -1,0 +1,30 @@
+{
+  "name": "Lista de precios · Navicam",
+  "short_name": "Lista Navicam",
+  "description": "Lista de precios y stock del depósito Navicam",
+  "start_url": "lista.html",
+  "scope": "lista.html",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "icons/lista-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/lista-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/lista-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "lista.html"
+}

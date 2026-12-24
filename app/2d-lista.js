@@ -1,13 +1,14 @@
 // ============ Lista de precios: ventana aparte (index.html?lista=1), tipo terminal de consulta ============
 // Buscar por código, descripción o ubicación → Enter abre la ficha y limpia el campo. Cantidad + Enter → al carrito.
 // El carrito se pasa al cotizador o a Armar pedido de la ventana principal.
-const MODO_LISTA = (() => { try { return new URLSearchParams(location.search).has('lista'); } catch (e) { return false; } })();
+const MODO_LISTA = (() => { try { return new URLSearchParams(location.search).has('lista') || /lista\.html$/.test(location.pathname); } catch (e) { return false; } })();
+const RAIZ_APP = location.pathname.replace(/lista\.html$/, '');   // la ventana principal (index) aunque estemos en lista.html
 if (MODO_LISTA) document.documentElement.classList.add('modo-lista');
 const IVA_LISTA = 1.21;
 const lp = { q: '', sel: 0, res: [], ficha: null, editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false };
 
 function abrirListaPrecios() {
-  let u = location.pathname + '?lista=1';
+  let u = RAIZ_APP + '?lista=1';
   try { const api = new URLSearchParams(location.search).get('api'); if (api) u += '&api=' + encodeURIComponent(api); } catch (e) {}
   const w = window.open(u, 'navicam_lista', 'width=1150,height=760');
   if (w) w.focus(); else location.href = u;
@@ -75,8 +76,10 @@ function lpCabecera() {
     <div class="fila" style="gap:10px;flex-wrap:nowrap">
       <span class="lp-sw"><button class="${lpEstilo === 'oscuro' ? 'on' : ''}" onclick="cambiarEstiloLista('oscuro')" title="Fondo oscuro">Oscuro</button><button class="${lpEstilo === 'claro' ? 'on' : ''}" onclick="cambiarEstiloLista('claro')" title="Fondo claro, letras oscuras">Claro</button></span>
       <button class="btn chico" onclick="abrirIvecoMasivo()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Consulta masiva Iveco</button>
+      ${typeof pedidoInstalar !== 'undefined' && pedidoInstalar && !appInstalada() ? '<button class="btn chico pri" onclick="instalarLista()" title="Instalar la lista con su propio ícono">⬇ Instalar</button>' : ''}
       <span class="muted">Dólar <b class="lp-dol">$ ${fmt(S.dolar, S.dolar % 1 ? 2 : 0)}</b></span><button class="btnAct" onclick="actualizarTodo(this)" title="Actualizar">↻</button></div>`;
 }
+async function instalarLista() { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; lpCabecera(); }
 function escribiendoCant() { return /^\s*\+/.test(lp.q); }
 function lpResultados() {
   const el = document.getElementById('lpRes'); if (!el) return;
@@ -298,7 +301,7 @@ function pasarCarrito(destino) {
   let ok = false;
   try { if (op && !op.closed && typeof op.recibirCarrito === 'function') { op.focus(); op.setTimeout(() => op.recibirCarrito(msg), 50); ok = true; } } catch (e) {}
   if (!ok) {
-    let u = location.pathname + '?carrito=1';
+    let u = RAIZ_APP + '?carrito=1';
     try { const api = new URLSearchParams(location.search).get('api'); if (api) u += '&api=' + encodeURIComponent(api); } catch (e) {}
     window.open(u, '_blank');
   }
