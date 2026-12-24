@@ -1027,6 +1027,21 @@ function ivecoConsulta(cods, por, completo, forzar) {
       return o;
     }) };
 }
+// ── Mantener abierta la sesión de CSPS del Consultor ──
+// Un disparador de tiempo (cada 15 min) pide el stock de un código si no hubo consultas en ese rato:
+// el Consultor la atiende como cualquier otra y así CSPS no cierra la sesión por inactividad.
+const IVECO_COD_LATIDO = '504367239';
+function latidoIveco() {
+  const ult = leerDocs('iveco').reduce((a, x) => Math.max(a, Number(x.respondido) || 0, Number(x.pedido) || 0), 0);
+  if (Date.now() - ult < 14 * 60 * 1000) return;   // hubo consultas hace poco: no hace falta
+  ivecoConsulta([IVECO_COD_LATIDO], 'Mantener sesión CSPS', false, true);
+}
+// Ejecutar UNA vez desde el editor para dejar programado el latido
+function instalarLatidoIveco() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'latidoIveco').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('latidoIveco').timeBased().everyMinutes(15).create();
+  return 'Latido de CSPS programado cada 15 minutos';
+}
 function ivecoPuente(d) {
   // El programa se identifica con su clave; la primera vez queda registrada (se puede borrar en Propiedades del script)
   const P = props(), guardado = P.getProperty('IVECO_TOKEN'), tk = String(d.token || '');
