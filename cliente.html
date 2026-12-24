@@ -560,8 +560,34 @@ function txtStock(a) { return C.info.verStock ? (a.cant > 0 ? `<span class="ok-t
 function verFicha(c) {
   if (c !== V.ficha) IV.pedidos.clear();
   V.ficha = c; V.sug = false; if (V.tab !== 'lista') { V.tab = 'lista'; pintar(); }
-  if (esMovil()) { abrirHoja('ficha'); const h = document.getElementById('ficha'); if (h) h.scrollTop = 0; return; }
-  limpiar(); pintarFicha();
+  if (esMovil()) { abrirHoja('ficha'); const h = document.getElementById('ficha'); if (h) h.scrollTop = 0; sustCli(c); return; }
+  limpiar(); pintarFicha(); sustCli(c);
+}
+// ---- reemplazos según Iveco (se consulta una vez por código; lo que aparece queda grabado para todos)
+const SU = { res: {}, corriendo: new Set() };
+async function sustCli(c, forzar) {
+  if (!/^[A-Z0-9]{4,}$/i.test(c || '') || SU.corriendo.has(c)) return;
+  const x = SU.res[c]; if (x && x.estado !== 'pendiente' && !forzar) return;
+  SU.corriendo.add(c);
+  try {
+    const fin = Date.now() + 240000;
+    while (Date.now() < fin) {
+      let d; try { d = await api('sust', { cods: [c], forzar: !!forzar }, 25000); forzar = false; } catch (e) { break; }
+      const it = (d.items || [])[0]; if (!it) break;
+      SU.res[c] = it;
+      if (it.estado === 'ok' && it.sucesores) { const ya = reemplazosDe(c); const n = lista(it.sucesores).filter(x => !ya.includes(x)); if (n.length) { C.ex.reemplazos = C.ex.reemplazos || {}; C.ex.reemplazos[c] = ya.concat(n).join(', '); } }
+      if (V.ficha === c && !(document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName))) pintarFicha();
+      if (it.estado !== 'pendiente' || !d.activo) break;
+      await new Promise(r => setTimeout(r, 6000));
+    }
+  } finally { SU.corriendo.delete(c); }
+}
+function sustCliHtml(c) {
+  const x = SU.res[c]; if (!x) return '';
+  if (x.estado === 'pendiente') return '<div class="lp-chico" style="margin-top:4px">⏳ Buscando reemplazos en Iveco…</div>';
+  const nota = x.nota ? esc(x.nota).replace(/\b([0-9]{7,10})\b/g, (m, k) => k === c ? k : `<a href="#" class="lp-link" onclick="verFicha('${k}');return false">${k}</a>`) : '';
+  return `<div class="lp-chico" style="margin-top:4px">${x.estado === 'error' ? 'Iveco: ' + esc(x.obs || 'no se pudo consultar') : x.sucesores ? '✓ Reemplazos según Iveco' : 'Iveco: no tiene código nuevo'} <button class="btn chico" style="margin-left:6px" onclick="sustCli('${esc(c)}',true)">↻ Volver a buscar en Iveco</button></div>
+    ${nota ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--amber);background:var(--panel2);font-size:13px"><b>Nota de Iveco:</b> ${nota}</div>` : ''}`;
 }
 function pintarFicha() {
   const el = document.getElementById('ficha'); if (!el) return;
@@ -584,8 +610,9 @@ function pintarFicha() {
       <div class="lp-caja">${r('Tu precio', a.lista ? plata(a.cliente) : '—', 'lp-gr ok-txt')}${r('Tu precio c/IVA', a.lista ? plata(a.cliente * IVA) : '—', 'lp-gr')}
         ${r('Stock', C.info.verStock ? fmt(a.cant || 0, 0) : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'))}</div></div>` : '<div class="lp-caja">Este código no está en nuestra lista. Podés pedirlo igual y te lo cotizamos.</div>'}
 
-    ${ree.length || nxs.length || nxDe.length ? `<div class="lp-caja">
+    ${ree.length || nxs.length || nxDe.length || SU.res[c] ? `<div class="lp-caja">
       ${ree.length ? r('Reemplazo', ree.map(f => `${link(f.cod)} <span class="lp-chico">${esc(art(f.cod).desc)}</span>`).join('<br>')) : ''}
+      ${sustCliHtml(c)}
       ${nxs.length ? r('NEXPRO', nxs.map(x => `${link(x)} <span class="lp-chico">${esc(art(x).desc)} · ${plata(art(x).cliente)}</span>`).join('<br>')) : ''}
       ${nxDe.length ? r('NEXPRO de', nxDe.map(link).join(', ')) : ''}</div>` : ''}
     ${nota ? `<div class="lp-caja">${r('Nota Navicam', esc(nota))}</div>` : ''}

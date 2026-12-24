@@ -914,8 +914,9 @@ function portal(d) {
       notas: mapa('notas', 'texto'), propios: leerDocs('articulos').map(a => [a.id, a.desc || '', Number(a.precio) || 0]),
       misNotas: (function () { const o = {}; leerDocs('notascli').filter(x => x.clienteId === po.id).forEach(x => { if (x.texto) o[x.cod] = x.texto; }); return o; })(),
       misPedidos: leerDocs('pedidoscli').filter(x => x.clienteId === po.id).sort((a, b) => (b.creado || 0) - (a.creado || 0)).slice(0, 50)
-        .map(x => ({ num: x.num, fecha: x.fecha, estado: x.estado, obs: x.obs, items: x.items, totalLista: x.totalLista, totalCliente: x.totalCliente, respuesta: x.respuesta })) };
+        .map(x => ({ num: x.num, fecha: x.fecha, estado: x.estado, obs: x.obs, items: x.items, totalLista: x.totalLista, totalCliente: x.totalCliente, respuesta: x.respuesta, cargadoPor: x.cargadoPor || '' })) };
   }
+  if (sub === 'sust') return ivecoSustConsulta(d.cods, !!d.forzar);   // reemplazos según Iveco: lo que se encuentra queda grabado para todos
   if (sub === 'iveco') {
     if (!po.verIveco) return { ok: false, error: 'Consulta de stock Iveco no habilitada' };
     return ivecoConsulta(d.cods, ctx.nombre, false);
