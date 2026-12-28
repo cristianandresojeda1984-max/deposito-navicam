@@ -999,7 +999,7 @@ function precioClienteServidor(c, dt, ctx, dolar) {
 // STOCK IVECO: la app pide códigos; el Consultor CSPS (en la PC de Cristian, con la sesión de Iveco)
 // los consulta y sube la respuesta. Cada respuesta vale 2 horas.
 // ─────────────────────────────────────────────
-const IVECO_VALIDEZ = 2 * 3600 * 1000, IVECO_MAX = 20, IVECO_LATIDO_OK = 90 * 1000;
+const IVECO_VALIDEZ = 2 * 3600 * 1000, IVECO_MAX = 20, IVECO_LATIDO_OK = 4 * 60 * 1000;   // la búsqueda de última compra puede tardar: no dar por apagado al Consultor antes
 function ivecoLatido() { return Number(props().getProperty('IVECO_LATIDO') || 0); }
 function ivecoConsulta(cods, por, completo, forzar) {
   const lista = [...new Set((Array.isArray(cods) ? cods : [cods]).map(c => cod(c)).filter(c => c && c.length >= 2))].slice(0, IVECO_MAX);
@@ -1101,7 +1101,7 @@ function ivecoCompraConsulta(cods, forzar) {
     items: lista.map(c => { const x = todos[c] || { estado: 'pendiente' }; return { cod: c, estado: x.estado, fecha: x.fecha || '', pedido: x.pedido_n || '', cant: x.cant === '' ? null : x.cant, neto: x.neto === '' ? null : x.neto, bruto: x.bruto === '' ? null : x.bruto, dto: x.dto === '' ? null : x.dto, obs: x.obs || '', respondido: x.respondido || null }; }) };
 }
 function ivecoCompraPendientes() {
-  return leerDocs('ivecocompra').filter(x => x.estado === 'pendiente').sort((a, b) => (a.pedido || 0) - (b.pedido || 0)).slice(0, 3).map(x => x.id);
+  return leerDocs('ivecocompra').filter(x => x.estado === 'pendiente').sort((a, b) => (a.pedido || 0) - (b.pedido || 0)).slice(0, 1).map(x => x.id);   // de a una: es la consulta más larga
 }
 function ivecoCompraRespuestas(d) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
