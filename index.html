@@ -372,7 +372,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 09:37</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 10:01</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2034,6 +2034,9 @@ function buscarLista(qTxt, max = 30) {
   const q = normalizar(qTxt); if (q.length < 2) return [];
   const out = []; const vistos = new Set(); const add = c => { if (c && !vistos.has(c)) { vistos.add(c); out.push(c); } };
   const exacto = limpiarCodigo(qTxt); if (existeArticulo(exacto)) add(exacto);
+  // código viejo que ya no está en la lista pero tiene un reemplazo guardado: se muestra igual, con su reemplazo al lado
+  else if (exacto.length >= 4 && (S.reemplazos[exacto] || reemplazadoPor(exacto).length)) add(exacto);
+  if (S.reemplazos[exacto]) reemplazosFinales(exacto).forEach(f => add(f.cod));
   const palabras = q.split(/\s+/);
   for (const r of S.stock) {
     if (out.length >= max) break;
@@ -6921,7 +6924,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-28 09:37';
+const VERSION_APP = '2026-12-28 10:01';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

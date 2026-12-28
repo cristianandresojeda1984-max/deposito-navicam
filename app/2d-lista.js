@@ -24,6 +24,9 @@ function buscarLista(qTxt, max = 30) {
   const q = normalizar(qTxt); if (q.length < 2) return [];
   const out = []; const vistos = new Set(); const add = c => { if (c && !vistos.has(c)) { vistos.add(c); out.push(c); } };
   const exacto = limpiarCodigo(qTxt); if (existeArticulo(exacto)) add(exacto);
+  // código viejo que ya no está en la lista pero tiene un reemplazo guardado: se muestra igual, con su reemplazo al lado
+  else if (exacto.length >= 4 && (S.reemplazos[exacto] || reemplazadoPor(exacto).length)) add(exacto);
+  if (S.reemplazos[exacto]) reemplazosFinales(exacto).forEach(f => add(f.cod));
   const palabras = q.split(/\s+/);
   for (const r of S.stock) {
     if (out.length >= max) break;
