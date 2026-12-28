@@ -327,6 +327,10 @@ table.tsel th[data-c]{cursor:s-resize}
 .lp-casita{position:fixed;right:16px;bottom:18px;width:58px;height:58px;border-radius:50%;border:0;background:var(--amber);color:#0b1220;font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.45);z-index:50;cursor:pointer}
 @media (max-width:700px){.modo-lista #main{padding-bottom:90px}}
 
+.lp-sto{position:absolute;right:14px;top:12px;font-size:14px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.lp-sto b{color:var(--amber);font-size:16px;margin-left:4px}
+@media (max-width:700px){.lp-sto{position:static;display:inline-block;margin-bottom:6px}}
+
 </style>
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
@@ -366,7 +370,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-24 11:42</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 09:03</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2129,7 +2133,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (lp.abc) { lp.abc = false; if (i) i.setAttribute('inputmode', 'tel'); const b = document.getElementById('lpAbc'); if (b) b.textContent = 'ABC'; } if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod); sustAuto(cod);
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod); sustAuto(cod); compraAuto(cod);
 }
 // descuento manual sobre el precio de lista (queda puesto al pasar a otro artículo)
 function lpDtoHtml(pr) {
@@ -2166,7 +2170,8 @@ function lpFicha() {
   const cajones = (a.sobreDet || []).filter(x => x.cant > 0).map(x => esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón ')) + ': ' + x.cant).join(' · ');
   const etq = etiquetasArticulo(a);
   el.innerHTML = `
-    <div class="lp-caja lp-enc">
+    <div class="lp-caja lp-enc" style="position:relative">
+      ${stockSantoTome(cod) !== null ? `<div class="lp-sto" title="Stock en el depósito de Santo Tomé (del último Excel con las dos sucursales)"><span class="lp-k">Stock Santo Tomé</span> <b>${fmt(stockSantoTome(cod), 0)}</b></div>` : ''}
       <div class="lp-r"><span class="lp-k">Artículo</span><span class="lp-s">:</span><span class="lp-v lp-cod">${esc(cod)}</span></div>
       ${lp.editNombre ? `<div class="lp-descg fila" style="gap:6px;flex-wrap:wrap"><input class="in" id="lpNomIn" style="flex:1;min-width:200px" value="${esc(a.desc)}" onkeydown="if(event.key==='Enter')guardarNombreLista('${esc(cod)}');if(event.key==='Escape'){lp.editNombre=false;lpFicha()}">
           <button class="btn pri chico" onclick="guardarNombreLista('${esc(cod)}')">Guardar</button><button class="btn chico" onclick="lp.editNombre=false;lpFicha()">Cancelar</button>
@@ -2184,6 +2189,7 @@ function lpFicha() {
         ${r('Cód. desc.', a.D ? esc(a.D) : '—', 'lp-gr')}
         ${pr ? r('Descuento', `<span class="fila" style="gap:4px"><input class="in" id="lpDto" type="number" min="0" max="100" step="0.5" style="width:72px;padding:3px 6px;text-align:right" value="${lp.dto || ''}" placeholder="0" oninput="lp.dto=Number(this.value)||0;lpDtoCalc(${pr})" onfocus="this.select()"> % <button class="btn chico" style="margin-left:6px" title="Copia el texto para mandarle al cliente (precio, descuento y si tenemos)" onclick="lpCopiarTexto('${esc(cod)}')">📋 Copiar</button></span>`) : ''}
         <div id="lpDtoRes">${pr ? lpDtoHtml(pr) : ''}</div>
+        ${r('Últ. compra', `<span id="lpCompra">${compraHtml(cod)}</span>`)}
       </div>
       <div class="lp-caja">
         ${lp.editUbic ? r('Ubicación', `<span class="fila" style="gap:4px"><input class="in" id="lpUbIn" style="width:110px;padding:4px 6px" value="${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}" onkeydown="if(event.key==='Enter')guardarUbicLista('${esc(cod)}');if(event.key==='Escape'){lp.editUbic=false;lpFicha()}"><button class="btn pri chico" onclick="guardarUbicLista('${esc(cod)}')">✓</button><button class="btn chico" onclick="lp.editUbic=false;lpFicha()">✕</button></span>`)
@@ -2583,6 +2589,49 @@ function sustLineaHtml(cod) {
   const nota = x.nota ? esc(x.nota).replace(/\b([0-9]{7,10})\b/g, (m, c) => c === cod ? c : `<a href="#" class="lp-link" onclick="verFichaLista('${c}');return false">${c}</a>`) : '';
   return `<div class="lp-chico" style="margin-top:4px">${x.sucesores ? '✓ Reemplazos según Iveco' : 'Iveco: no tiene código nuevo'}${x.respondido ? ' · ' + horaCorta(x.respondido) : ''} <button class="btn chico" style="margin-left:6px" onclick="sustFicha('${esc(cod)}')">↻ Volver a buscar en Iveco</button></div>
     ${nota ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--amber);background:var(--panel2);font-size:13px"><b>Nota de Iveco:</b> ${nota}</div>` : ''}`;
+}
+
+// ============ Stock de Santo Tomé (del Excel con las dos sucursales) ============
+let _hayST = null, _haySTv = null;
+function stockSantoTome(cod) {
+  if (_haySTv !== S.stock) { _haySTv = S.stock; _hayST = S.stock.some(r => r[5] !== undefined && r[5] !== '' && r[5] !== null); }
+  if (!_hayST) return null;
+  const r = stockIdx.get(cod); const n = r ? parseFloat(r[5]) : 0;
+  return isNaN(n) ? 0 : n;
+}
+
+// ============ Última compra a Iveco (Líneas de Pedidos de CSPS, por el Consultor) ============
+const ivcCompra = { res: {}, siguiendo: new Set() };
+async function compraPedir(cods, forzar) {
+  const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ accion: 'ivecoCompra', cods, forzar: !!forzar }) }, 25000);
+  const d = await r.json(); if (!d.ok) throw new Error(d.error || 'error del servidor');
+  (d.items || []).forEach(x => { ivcCompra.res[x.cod] = x; }); return d;
+}
+async function compraSeguir(cod, forzar) {
+  if (ivcCompra.siguiendo.has(cod)) return; ivcCompra.siguiendo.add(cod);
+  try {
+    const fin = Date.now() + 300000;
+    while (Date.now() < fin) {
+      let d; try { d = await compraPedir([cod], forzar); forzar = false; } catch (e) { break; }
+      compraPintar(cod);
+      const x = d.items[0]; if (!x || x.estado !== 'pendiente' || !d.activo) break;
+      await esperar(6000);
+    }
+  } finally { ivcCompra.siguiendo.delete(cod); compraPintar(cod); }
+}
+function compraAuto(cod) { if (!/^[A-Z0-9]{4,}$/i.test(cod || '') || esFraccionable(cod) || S.propios[cod]) return; const x = ivcCompra.res[cod]; if (x && x.estado !== 'pendiente') return; compraSeguir(cod); }
+function compraOtraVez(cod) { ivcCompra.res[cod] = Object.assign({}, ivcCompra.res[cod] || {}, { estado: 'pendiente' }); compraPintar(cod); compraSeguir(cod, true); }
+function compraPintar(cod) { const e = document.getElementById('lpCompra'); if (e && lp.ficha === cod) e.innerHTML = compraHtml(cod); }
+function compraHtml(cod) {
+  const x = ivcCompra.res[cod];
+  const otra = `<button class="btn chico" style="margin-left:6px" title="Volver a buscar en CSPS" onclick="compraOtraVez('${esc(cod)}')">↻</button>`;
+  if (!x || (x.estado === 'pendiente' && !x.neto)) return '<span class="lp-chico">⏳ Buscando en CSPS…</span>';
+  if (x.estado === 'error') return `<span class="lp-chico">${esc(x.obs || 'No se pudo consultar')}</span>${otra}`;
+  if (x.neto === null || x.neto === undefined || x.neto === '') return `<span class="lp-chico">${esc(x.obs || 'Sin compras facturadas')}</span>${otra}`;
+  const lista = Number(infoArticulo(cod).usd) || 0, neto = Number(x.neto);
+  const dto = lista > 0 ? (1 - neto / lista) * 100 : (Number(x.dto) || null);
+  return `<b>USD ${fmt(neto)}</b>${dto !== null && dto !== undefined ? ` · <b>${fmt(dto, 1)}%</b> dto` : ''}${x.cant ? ` · ${fmtCant(x.cant)} u.` : ''}${x.fecha ? ` · ${esc(x.fecha)}` : ''}${x.pedido ? ` <span class="lp-chico">(${esc(x.pedido)})</span>` : ''}${x.estado === 'pendiente' ? ' <span class="lp-chico">⏳</span>' : ''}${otra}`;
 }
 
 // ============ Selección tipo Excel en tablas ============
@@ -5927,22 +5976,28 @@ function impStock(ev) {
     const deps = new Map();
     wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e || e.col.deposito === undefined) return;
       for (let i = e.fila + 1; i < r.length; i++) { const d = String(r[i][e.col.deposito] ?? '').trim(); if (d && limpiarCodigo(r[i][e.col.codigo]).length >= 2) deps.set(d, (deps.get(d) || 0) + 1); } });
-    let elegido = '';
+    let elegido = '', santoTome = '';
     if (deps.size > 1) {
       const lista = [...deps.entries()].sort((a, b) => b[1] - a[1]);
       elegido = (lista.find(([d]) => /rosario/i.test(d)) || lista[0])[0];
-      if (!confirm(`El Excel trae ${deps.size} depósitos:\n\n${lista.map(([d, n]) => (d === elegido ? '✔ ' : '✘ ') + d + ' (' + fmt(n, 0) + ' renglones)').join('\n')}\n\nSe carga solo “${elegido}” y se ignoran los demás. ¿Seguir?`)) return;
+      santoTome = (lista.find(([d]) => d !== elegido && /santo\s*tom|sto\.?\s*tom|santa\s*fe/i.test(d)) || [''])[0];
+      if (!confirm(`El Excel trae ${deps.size} depósitos:\n\n${lista.map(([d, n]) => (d === elegido ? '✔ ' : d === santoTome ? '➕ ' : '✘ ') + d + ' (' + fmt(n, 0) + ' renglones)').join('\n')}\n\nSe carga “${elegido}”${santoTome ? ` y de “${santoTome}” solo el stock (se ve como “Stock Santo Tomé”)` : ''}; los demás se ignoran. ¿Seguir?`)) return;
     }
+    const sto = new Map();   // stock de Santo Tomé por código
     wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e || e.col.stock === undefined) return; const c = e.col;
       for (let i = e.fila + 1; i < r.length; i++) {
         const cod = limpiarCodigo(r[i][c.codigo]); if (cod.length < 2) continue;   // salta el renglón TOTAL
-        if (elegido && c.deposito !== undefined && String(r[i][c.deposito] ?? '').trim() !== elegido) { ignorados++; continue; }
+        const dep = c.deposito !== undefined ? String(r[i][c.deposito] ?? '').trim() : '';
+        if (santoTome && dep === santoTome) { sto.set(cod, (sto.get(cod) || 0) + (parseFloat(String(r[i][c.stock]).replace(',', '.')) || 0));
+          if (!por.has(cod)) por.set(cod, { cod, desc: c.descripcion !== undefined ? String(r[i][c.descripcion]).trim() : '', stock: 0, ubics: [], dudosas: [], precio: 0, veces: 0, soloST: true });
+          continue; }
+        if (elegido && c.deposito !== undefined && dep !== elegido) { ignorados++; continue; }
         renglones++;
         const cant = parseFloat(String(r[i][c.stock]).replace(',', '.')) || 0;
         const [ub, dudosa] = c.ubicacion !== undefined ? convertirUbic(r[i][c.ubicacion]) : ['', false];
         const pr = c.precio !== undefined ? parseFloat(r[i][c.precio]) || 0 : 0;
         const desc = c.descripcion !== undefined ? String(r[i][c.descripcion]).trim() : '';
-        const a = por.get(cod) || { cod, desc, stock: 0, ubics: [], dudosas: [], precio: 0, veces: 0 };
+        const a = por.get(cod) || { cod, desc, stock: 0, ubics: [], dudosas: [], precio: 0, veces: 0 }; a.soloST = false;
         a.stock += cant; a.veces++; if (!a.desc) a.desc = desc; if (pr > a.precio) a.precio = pr;
         if (ub && !a.ubics.includes(ub)) { a.ubics.push(ub); if (dudosa) a.dudosas.push([ub, String(r[i][c.ubicacion]).trim()]); }
         por.set(cod, a);
@@ -5957,7 +6012,7 @@ function impStock(ev) {
       a.dudosas.filter(d => a.ubics.includes(d[0])).forEach(d => dudosas.push(`${a.cod}: “${d[1]}” → ${a.ubics.join(' / ')}`));
       let usdSist = '';
       if (!precioListaIveco(a.cod)) { if (a.precio > 0) { usdSist = Math.round(a.precio / dolar * 10000) / 10000; conPrecioSist++; } else sinPrecio++; }
-      return [a.cod, a.desc, String(Math.round(a.stock * 100) / 100), a.ubics.join(' / ') || '-', usdSist];
+      return [a.cod, a.desc, String(Math.round(a.stock * 100) / 100), a.ubics.join(' / ') || '-', usdSist, santoTome ? String(Math.round((sto.get(a.cod) || 0) * 100) / 100) : ''];
     });
     const r = await remoto({ tipo: 'subirDatos', tipoDatos: 'stock', archivo: nombre, contenido: JSON.stringify(out) }, `Subiendo stock (${fmt(out.length, 0)} artículos)…`, 120000);
     if (!r) return;
@@ -5967,7 +6022,7 @@ function impStock(ev) {
     guardar('stock', 'ubicCambios', 'metas', 'archivos'); indexarStock();
     abrirModal(`<h3 style="margin-top:0">Stock cargado y compartido</h3>
       <p>${fmt(out.length, 0)} artículos (${fmt(renglones, 0)} renglones) de ${esc(nombre)}.</p>
-      ${elegido ? `<p>Solo el depósito <b>${esc(elegido)}</b>. Se ignoraron ${fmt(ignorados, 0)} renglones de otras sucursales.</p>` : ''}
+      ${elegido ? `<p>Depósito <b>${esc(elegido)}</b>${santoTome ? ` y el stock de <b>${esc(santoTome)}</b> (${fmt(sto.size, 0)} códigos, se ve como “Stock Santo Tomé”)` : ''}. Se ignoraron ${fmt(ignorados, 0)} renglones de otras sucursales.</p>` : ''}
       <ul><li>${fmt(repetidos, 0)} códigos venían repetidos: se sumó el stock.</li>
         <li>${fmt(conPrecioSist, 0)} artículos sin precio de lista Iveco toman el <b>precio del sistema</b>, pasado a dólares a $ ${fmt(dolar, 2)}.</li>
         ${sinPrecio ? `<li>${fmt(sinPrecio, 0)} artículos no tienen precio ni en la lista ni en el Excel.</li>` : ''}
@@ -6863,7 +6918,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-24 11:42';
+const VERSION_APP = '2026-12-28 09:03';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

@@ -17,7 +17,7 @@ const HOJAS = {
   reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO',
   portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes', papelera: 'Papelera', iveco: 'Consultas Iveco',
   ocs: 'Órdenes de compra', ivecoped: 'Pedidos Iveco',
-  pediv: 'Pedidos diarios', clibase: 'Base clientes', vperd: 'Ventas perdidas', ivecosust: 'Sustituciones Iveco'
+  pediv: 'Pedidos diarios', clibase: 'Base clientes', vperd: 'Ventas perdidas', ivecosust: 'Sustituciones Iveco', ivecocompra: 'Ultimas compras Iveco'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -58,6 +58,8 @@ const TABLAS = {
   vperd: [['id', 'ID'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['desc', 'Descripción'], ['pedida', 'Pedida', 'n'], ['stock', 'Stock que había', 'n'],
     ['perdida', 'Cantidad perdida', 'n'], ['usd', 'Lista USD c/u', 'n'], ['valorUsd', 'Valor perdido USD', 'n'], ['motivo', 'Motivo'], ['origen', 'Origen'], ['presuId', 'ID presupuesto'], ['por', 'Cargó'], ['obs', 'Observación'], ['creado', 'Creado', 'n']],
   // Sustituciones de Iveco (Consulta General de Referencia): se consulta una sola vez por código
+  // Última compra a Iveco de cada código (Líneas de Pedidos de CSPS): vale un día
+  ivecocompra: [['id', 'Código'], ['estado', 'Estado'], ['fecha', 'Fecha factura'], ['pedido_n', 'Pedido'], ['cant', 'Cantidad', 'n'], ['neto', 'Neto USD', 'n'], ['bruto', 'Bruto USD', 'n'], ['dto', 'Dto CSPS %', 'n'], ['obs', 'Obs.'], ['pedido', 'Pedido el', 'n'], ['respondido', 'Respondido', 'n']],
   ivecosust: [['id', 'Código'], ['estado', 'Estado'], ['sucesores', 'Sucesor (código nuevo)'], ['antecesores', 'Antecesor (código viejo)'], ['deNota', 'Reemplazo según nota'], ['nota', 'Nota de Iveco'], ['obs', 'Obs.'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n']],
   ivecoped: [['id', 'Pedido|Código'], ['ro', 'Pedido'], ['cod', 'Código'], ['estado', 'Estado consulta'], ['situacion', 'Situación en Iveco'], ['pedida', 'Pedida', 'n'],
     ['despachada', 'Despachada', 'n'], ['detalle', 'Remitos / facturas'], ['estIveco', 'Estado CSPS'], ['obs', 'Observación'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n']],
@@ -68,7 +70,7 @@ const TABLAS = {
 };
 
 const ENC = {
-  stock: ['Codigo', 'Descripcion', 'Ubicacion', 'Stock', 'Precio sistema USD'],
+  stock: ['Codigo', 'Descripcion', 'Ubicacion', 'Stock', 'Precio sistema USD', 'Stock Santo Tomé'],
   precios: ['Codigo', 'Precio USD', 'Descuento', 'Descripcion'],
   sobre: ['Cajon', 'Codigo', 'Cantidad', 'Ubicacion'],
   cajones: ['Cajon'],
@@ -419,7 +421,7 @@ function metasTodas() {
   return m;
 }
 function filaGrande(tipo, r) {
-  if (tipo === 'stock') return [cod(r[0]), String(r[1] || '').trim(), String(r[3] === '' ? '-' : r[3]), String(r[2] || '').trim() || '-', Number(r[4]) > 0 ? Number(r[4]) : ''];
+  if (tipo === 'stock') return [cod(r[0]), String(r[1] || '').trim(), String(r[3] === '' ? '-' : r[3]), String(r[2] || '').trim() || '-', Number(r[4]) > 0 ? Number(r[4]) : '', r[5] === '' || r[5] === null || r[5] === undefined ? '' : Number(r[5]) || 0];
   if (tipo === 'precios') return [cod(r[0]), Number(r[1]) || 0, String(r[3] || '').trim(), String(r[2] || '').trim() || '-'];
   if (tipo === 'repos') return [cod(r[0]), String(r[1] || '').trim()];
   if (tipo === 'clibase') return r.slice(0, 6).map(x => String(x === null || x === undefined ? '' : x).trim());
@@ -485,6 +487,10 @@ function doPost(e) {
   if (pre.accion === 'iveco') {
     if (!autorizado(pre)) return salida({ ok: false, error: 'clave', protegida: true });
     try { return salida(ivecoConsulta(pre.cods, 'Navicam' + (pre.quien ? ' · ' + String(pre.quien).slice(0, 30) : ''), true, !!pre.forzar)); } catch (err) { return salida({ ok: false, error: String(err) }); }
+  }
+  if (pre.accion === 'ivecoCompra') {
+    if (!autorizado(pre)) return salida({ ok: false, error: 'clave', protegida: true });
+    try { return salida(ivecoCompraConsulta(pre.cods, !!pre.forzar)); } catch (err) { return salida({ ok: false, error: String(err) }); }
   }
   if (pre.accion === 'ivecoSust') {
     if (!autorizado(pre)) return salida({ ok: false, error: 'clave', protegida: true });
@@ -702,7 +708,8 @@ function aplicarOperacion(op) {
       escribirTabla('stock', datos.map(r => {
         const st = parseFloat(r[2]);
         const usd = parseFloat(r[4]);   // precio del sistema de gestión pasado a USD (solo lo que no tiene precio de lista Iveco)
-        return [txt(cod(r[0])), txt(r[1]), txt(r[3]), isNaN(st) ? txt(r[2]) : st, isNaN(usd) || usd <= 0 ? '' : usd];
+        const sto = parseFloat(r[5]);   // stock del depósito de Santo Tomé (si el Excel trae las dos sucursales)
+        return [txt(cod(r[0])), txt(r[1]), txt(r[3]), isNaN(st) ? txt(r[2]) : st, isNaN(usd) || usd <= 0 ? '' : usd, isNaN(sto) ? '' : sto];
       }));
       hoja('stock').getRange(1, 1, 1, ENC.stock.length).setValues([ENC.stock]);   // encabezado con la columna del precio del sistema
       escribirTabla('ultimo', datos.map(r => [txt(cod(r[0])), txt(delExcel[cod(r[0])])]));
@@ -1064,9 +1071,51 @@ function ivecoPuente(d) {
   }
   if (d.sub === 'respuestasPed') return ivecoPedRespuestas(d);
   if (d.sub === 'respuestasSust') return ivecoSustRespuestas(d);
+  if (d.sub === 'respuestasCompra') return ivecoCompraRespuestas(d);
   // pendientes: los más viejos primero
   const pend = leerDocs('iveco').filter(x => x.estado === 'pendiente').sort((a, b) => (a.pedido || 0) - (b.pedido || 0)).slice(0, IVECO_MAX).map(x => x.id);
-  return { ok: true, pendientes: pend, pedidos: ivecoPedPendientes(), sust: ivecoSustPendientes() };
+  return { ok: true, pendientes: pend, pedidos: ivecoPedPendientes(), sust: ivecoSustPendientes(), compras: ivecoCompraPendientes() };
+}
+
+// ── Última compra a Iveco (precio neto, descuento, cantidad y fecha) ──
+const IVECO_COMPRA_VALIDA = 24 * 3600 * 1000;
+function ivecoCompraConsulta(cods, forzar) {
+  const lista = [...new Set((Array.isArray(cods) ? cods : [cods]).map(c => cod(c)).filter(c => c && c.length >= 4))].slice(0, 20);
+  const todos = {}; leerDocs('ivecocompra').forEach(x => { todos[x.id] = x; });
+  const ahora = Date.now();
+  const nuevos = lista.filter(c => {
+    const x = todos[c]; if (!x) return true;
+    if (x.estado === 'pendiente') return (ahora - (x.pedido || 0)) > 30 * 60 * 1000;
+    if (x.estado === 'error') return (ahora - (x.respondido || 0)) > 3600 * 1000;
+    return forzar || (ahora - (x.respondido || 0)) > IVECO_COMPRA_VALIDA;
+  });
+  if (nuevos.length) {
+    const lock = LockService.getScriptLock();
+    if (lock.tryLock(6000)) {
+      try { nuevos.forEach(c => { const d = Object.assign({}, todos[c] || { id: c }, { id: c, estado: 'pendiente', pedido: ahora }); guardarDocServidor('ivecocompra', d); todos[c] = Object.assign({}, todos[c] || {}, d, { _viejo: todos[c] && todos[c].estado === 'ok' }); }); }
+      finally { lock.releaseLock(); }
+    }
+  }
+  const lat = ivecoLatido();
+  return { ok: true, activo: (Date.now() - lat) < IVECO_LATIDO_OK,
+    items: lista.map(c => { const x = todos[c] || { estado: 'pendiente' }; return { cod: c, estado: x.estado, fecha: x.fecha || '', pedido: x.pedido_n || '', cant: x.cant === '' ? null : x.cant, neto: x.neto === '' ? null : x.neto, bruto: x.bruto === '' ? null : x.bruto, dto: x.dto === '' ? null : x.dto, obs: x.obs || '', respondido: x.respondido || null }; }) };
+}
+function ivecoCompraPendientes() {
+  return leerDocs('ivecocompra').filter(x => x.estado === 'pendiente').sort((a, b) => (a.pedido || 0) - (b.pedido || 0)).slice(0, 3).map(x => x.id);
+}
+function ivecoCompraRespuestas(d) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const l = leerDocs('ivecocompra'), ix = {}; l.forEach((x, i) => { ix[x.id] = i; });
+    const ahora = Date.now(), n = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '' : Number(v);
+    (d.items || []).slice(0, 10).forEach(it => {
+      const c = cod(it.cod); if (!c) return;
+      const doc = { id: c, estado: it.ok ? 'ok' : 'error', fecha: String(it.fecha || ''), pedido_n: String(it.pedido || ''), cant: n(it.cant), neto: n(it.neto), bruto: n(it.bruto), dto: n(it.dto), obs: String(it.obs || '').slice(0, 200), pedido: '', respondido: ahora };
+      if (ix[c] === undefined) { ix[c] = l.length; l.push(doc); } else l[ix[c]] = doc;
+    });
+    escribirTabla('ivecocompra', l.map(x => docAFila('ivecocompra', x)));
+  } finally { lock.releaseLock(); }
+  return { ok: true };
 }
 
 // ── Sustituciones (reemplazos) según Iveco ──

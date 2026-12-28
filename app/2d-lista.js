@@ -125,7 +125,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (lp.abc) { lp.abc = false; if (i) i.setAttribute('inputmode', 'tel'); const b = document.getElementById('lpAbc'); if (b) b.textContent = 'ABC'; } if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod); sustAuto(cod);
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod); sustAuto(cod); compraAuto(cod);
 }
 // descuento manual sobre el precio de lista (queda puesto al pasar a otro artículo)
 function lpDtoHtml(pr) {
@@ -162,7 +162,8 @@ function lpFicha() {
   const cajones = (a.sobreDet || []).filter(x => x.cant > 0).map(x => esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón ')) + ': ' + x.cant).join(' · ');
   const etq = etiquetasArticulo(a);
   el.innerHTML = `
-    <div class="lp-caja lp-enc">
+    <div class="lp-caja lp-enc" style="position:relative">
+      ${stockSantoTome(cod) !== null ? `<div class="lp-sto" title="Stock en el depósito de Santo Tomé (del último Excel con las dos sucursales)"><span class="lp-k">Stock Santo Tomé</span> <b>${fmt(stockSantoTome(cod), 0)}</b></div>` : ''}
       <div class="lp-r"><span class="lp-k">Artículo</span><span class="lp-s">:</span><span class="lp-v lp-cod">${esc(cod)}</span></div>
       ${lp.editNombre ? `<div class="lp-descg fila" style="gap:6px;flex-wrap:wrap"><input class="in" id="lpNomIn" style="flex:1;min-width:200px" value="${esc(a.desc)}" onkeydown="if(event.key==='Enter')guardarNombreLista('${esc(cod)}');if(event.key==='Escape'){lp.editNombre=false;lpFicha()}">
           <button class="btn pri chico" onclick="guardarNombreLista('${esc(cod)}')">Guardar</button><button class="btn chico" onclick="lp.editNombre=false;lpFicha()">Cancelar</button>
@@ -180,6 +181,7 @@ function lpFicha() {
         ${r('Cód. desc.', a.D ? esc(a.D) : '—', 'lp-gr')}
         ${pr ? r('Descuento', `<span class="fila" style="gap:4px"><input class="in" id="lpDto" type="number" min="0" max="100" step="0.5" style="width:72px;padding:3px 6px;text-align:right" value="${lp.dto || ''}" placeholder="0" oninput="lp.dto=Number(this.value)||0;lpDtoCalc(${pr})" onfocus="this.select()"> % <button class="btn chico" style="margin-left:6px" title="Copia el texto para mandarle al cliente (precio, descuento y si tenemos)" onclick="lpCopiarTexto('${esc(cod)}')">📋 Copiar</button></span>`) : ''}
         <div id="lpDtoRes">${pr ? lpDtoHtml(pr) : ''}</div>
+        ${r('Últ. compra', `<span id="lpCompra">${compraHtml(cod)}</span>`)}
       </div>
       <div class="lp-caja">
         ${lp.editUbic ? r('Ubicación', `<span class="fila" style="gap:4px"><input class="in" id="lpUbIn" style="width:110px;padding:4px 6px" value="${esc(a.ubic && a.ubic !== '-' ? a.ubic : '')}" onkeydown="if(event.key==='Enter')guardarUbicLista('${esc(cod)}');if(event.key==='Escape'){lp.editUbic=false;lpFicha()}"><button class="btn pri chico" onclick="guardarUbicLista('${esc(cod)}')">✓</button><button class="btn chico" onclick="lp.editUbic=false;lpFicha()">✕</button></span>`)

@@ -148,3 +148,46 @@ function sustLineaHtml(cod) {
   return `<div class="lp-chico" style="margin-top:4px">${x.sucesores ? '✓ Reemplazos según Iveco' : 'Iveco: no tiene código nuevo'}${x.respondido ? ' · ' + horaCorta(x.respondido) : ''} <button class="btn chico" style="margin-left:6px" onclick="sustFicha('${esc(cod)}')">↻ Volver a buscar en Iveco</button></div>
     ${nota ? `<div style="margin-top:6px;padding:6px 10px;border-left:3px solid var(--amber);background:var(--panel2);font-size:13px"><b>Nota de Iveco:</b> ${nota}</div>` : ''}`;
 }
+
+// ============ Stock de Santo Tomé (del Excel con las dos sucursales) ============
+let _hayST = null, _haySTv = null;
+function stockSantoTome(cod) {
+  if (_haySTv !== S.stock) { _haySTv = S.stock; _hayST = S.stock.some(r => r[5] !== undefined && r[5] !== '' && r[5] !== null); }
+  if (!_hayST) return null;
+  const r = stockIdx.get(cod); const n = r ? parseFloat(r[5]) : 0;
+  return isNaN(n) ? 0 : n;
+}
+
+// ============ Última compra a Iveco (Líneas de Pedidos de CSPS, por el Consultor) ============
+const ivcCompra = { res: {}, siguiendo: new Set() };
+async function compraPedir(cods, forzar) {
+  const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ accion: 'ivecoCompra', cods, forzar: !!forzar }) }, 25000);
+  const d = await r.json(); if (!d.ok) throw new Error(d.error || 'error del servidor');
+  (d.items || []).forEach(x => { ivcCompra.res[x.cod] = x; }); return d;
+}
+async function compraSeguir(cod, forzar) {
+  if (ivcCompra.siguiendo.has(cod)) return; ivcCompra.siguiendo.add(cod);
+  try {
+    const fin = Date.now() + 300000;
+    while (Date.now() < fin) {
+      let d; try { d = await compraPedir([cod], forzar); forzar = false; } catch (e) { break; }
+      compraPintar(cod);
+      const x = d.items[0]; if (!x || x.estado !== 'pendiente' || !d.activo) break;
+      await esperar(6000);
+    }
+  } finally { ivcCompra.siguiendo.delete(cod); compraPintar(cod); }
+}
+function compraAuto(cod) { if (!/^[A-Z0-9]{4,}$/i.test(cod || '') || esFraccionable(cod) || S.propios[cod]) return; const x = ivcCompra.res[cod]; if (x && x.estado !== 'pendiente') return; compraSeguir(cod); }
+function compraOtraVez(cod) { ivcCompra.res[cod] = Object.assign({}, ivcCompra.res[cod] || {}, { estado: 'pendiente' }); compraPintar(cod); compraSeguir(cod, true); }
+function compraPintar(cod) { const e = document.getElementById('lpCompra'); if (e && lp.ficha === cod) e.innerHTML = compraHtml(cod); }
+function compraHtml(cod) {
+  const x = ivcCompra.res[cod];
+  const otra = `<button class="btn chico" style="margin-left:6px" title="Volver a buscar en CSPS" onclick="compraOtraVez('${esc(cod)}')">↻</button>`;
+  if (!x || (x.estado === 'pendiente' && !x.neto)) return '<span class="lp-chico">⏳ Buscando en CSPS…</span>';
+  if (x.estado === 'error') return `<span class="lp-chico">${esc(x.obs || 'No se pudo consultar')}</span>${otra}`;
+  if (x.neto === null || x.neto === undefined || x.neto === '') return `<span class="lp-chico">${esc(x.obs || 'Sin compras facturadas')}</span>${otra}`;
+  const lista = Number(infoArticulo(cod).usd) || 0, neto = Number(x.neto);
+  const dto = lista > 0 ? (1 - neto / lista) * 100 : (Number(x.dto) || null);
+  return `<b>USD ${fmt(neto)}</b>${dto !== null && dto !== undefined ? ` · <b>${fmt(dto, 1)}%</b> dto` : ''}${x.cant ? ` · ${fmtCant(x.cant)} u.` : ''}${x.fecha ? ` · ${esc(x.fecha)}` : ''}${x.pedido ? ` <span class="lp-chico">(${esc(x.pedido)})</span>` : ''}${x.estado === 'pendiente' ? ' <span class="lp-chico">⏳</span>' : ''}${otra}`;
+}

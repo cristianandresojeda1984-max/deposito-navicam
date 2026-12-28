@@ -165,22 +165,28 @@ function impStock(ev) {
     const deps = new Map();
     wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e || e.col.deposito === undefined) return;
       for (let i = e.fila + 1; i < r.length; i++) { const d = String(r[i][e.col.deposito] ?? '').trim(); if (d && limpiarCodigo(r[i][e.col.codigo]).length >= 2) deps.set(d, (deps.get(d) || 0) + 1); } });
-    let elegido = '';
+    let elegido = '', santoTome = '';
     if (deps.size > 1) {
       const lista = [...deps.entries()].sort((a, b) => b[1] - a[1]);
       elegido = (lista.find(([d]) => /rosario/i.test(d)) || lista[0])[0];
-      if (!confirm(`El Excel trae ${deps.size} depósitos:\n\n${lista.map(([d, n]) => (d === elegido ? '✔ ' : '✘ ') + d + ' (' + fmt(n, 0) + ' renglones)').join('\n')}\n\nSe carga solo “${elegido}” y se ignoran los demás. ¿Seguir?`)) return;
+      santoTome = (lista.find(([d]) => d !== elegido && /santo\s*tom|sto\.?\s*tom|santa\s*fe/i.test(d)) || [''])[0];
+      if (!confirm(`El Excel trae ${deps.size} depósitos:\n\n${lista.map(([d, n]) => (d === elegido ? '✔ ' : d === santoTome ? '➕ ' : '✘ ') + d + ' (' + fmt(n, 0) + ' renglones)').join('\n')}\n\nSe carga “${elegido}”${santoTome ? ` y de “${santoTome}” solo el stock (se ve como “Stock Santo Tomé”)` : ''}; los demás se ignoran. ¿Seguir?`)) return;
     }
+    const sto = new Map();   // stock de Santo Tomé por código
     wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e || e.col.stock === undefined) return; const c = e.col;
       for (let i = e.fila + 1; i < r.length; i++) {
         const cod = limpiarCodigo(r[i][c.codigo]); if (cod.length < 2) continue;   // salta el renglón TOTAL
-        if (elegido && c.deposito !== undefined && String(r[i][c.deposito] ?? '').trim() !== elegido) { ignorados++; continue; }
+        const dep = c.deposito !== undefined ? String(r[i][c.deposito] ?? '').trim() : '';
+        if (santoTome && dep === santoTome) { sto.set(cod, (sto.get(cod) || 0) + (parseFloat(String(r[i][c.stock]).replace(',', '.')) || 0));
+          if (!por.has(cod)) por.set(cod, { cod, desc: c.descripcion !== undefined ? String(r[i][c.descripcion]).trim() : '', stock: 0, ubics: [], dudosas: [], precio: 0, veces: 0, soloST: true });
+          continue; }
+        if (elegido && c.deposito !== undefined && dep !== elegido) { ignorados++; continue; }
         renglones++;
         const cant = parseFloat(String(r[i][c.stock]).replace(',', '.')) || 0;
         const [ub, dudosa] = c.ubicacion !== undefined ? convertirUbic(r[i][c.ubicacion]) : ['', false];
         const pr = c.precio !== undefined ? parseFloat(r[i][c.precio]) || 0 : 0;
         const desc = c.descripcion !== undefined ? String(r[i][c.descripcion]).trim() : '';
-        const a = por.get(cod) || { cod, desc, stock: 0, ubics: [], dudosas: [], precio: 0, veces: 0 };
+        const a = por.get(cod) || { cod, desc, stock: 0, ubics: [], dudosas: [], precio: 0, veces: 0 }; a.soloST = false;
         a.stock += cant; a.veces++; if (!a.desc) a.desc = desc; if (pr > a.precio) a.precio = pr;
         if (ub && !a.ubics.includes(ub)) { a.ubics.push(ub); if (dudosa) a.dudosas.push([ub, String(r[i][c.ubicacion]).trim()]); }
         por.set(cod, a);
@@ -195,7 +201,7 @@ function impStock(ev) {
       a.dudosas.filter(d => a.ubics.includes(d[0])).forEach(d => dudosas.push(`${a.cod}: “${d[1]}” → ${a.ubics.join(' / ')}`));
       let usdSist = '';
       if (!precioListaIveco(a.cod)) { if (a.precio > 0) { usdSist = Math.round(a.precio / dolar * 10000) / 10000; conPrecioSist++; } else sinPrecio++; }
-      return [a.cod, a.desc, String(Math.round(a.stock * 100) / 100), a.ubics.join(' / ') || '-', usdSist];
+      return [a.cod, a.desc, String(Math.round(a.stock * 100) / 100), a.ubics.join(' / ') || '-', usdSist, santoTome ? String(Math.round((sto.get(a.cod) || 0) * 100) / 100) : ''];
     });
     const r = await remoto({ tipo: 'subirDatos', tipoDatos: 'stock', archivo: nombre, contenido: JSON.stringify(out) }, `Subiendo stock (${fmt(out.length, 0)} artículos)…`, 120000);
     if (!r) return;
@@ -205,7 +211,7 @@ function impStock(ev) {
     guardar('stock', 'ubicCambios', 'metas', 'archivos'); indexarStock();
     abrirModal(`<h3 style="margin-top:0">Stock cargado y compartido</h3>
       <p>${fmt(out.length, 0)} artículos (${fmt(renglones, 0)} renglones) de ${esc(nombre)}.</p>
-      ${elegido ? `<p>Solo el depósito <b>${esc(elegido)}</b>. Se ignoraron ${fmt(ignorados, 0)} renglones de otras sucursales.</p>` : ''}
+      ${elegido ? `<p>Depósito <b>${esc(elegido)}</b>${santoTome ? ` y el stock de <b>${esc(santoTome)}</b> (${fmt(sto.size, 0)} códigos, se ve como “Stock Santo Tomé”)` : ''}. Se ignoraron ${fmt(ignorados, 0)} renglones de otras sucursales.</p>` : ''}
       <ul><li>${fmt(repetidos, 0)} códigos venían repetidos: se sumó el stock.</li>
         <li>${fmt(conPrecioSist, 0)} artículos sin precio de lista Iveco toman el <b>precio del sistema</b>, pasado a dólares a $ ${fmt(dolar, 2)}.</li>
         ${sinPrecio ? `<li>${fmt(sinPrecio, 0)} artículos no tienen precio ni en la lista ni en el Excel.</li>` : ''}
