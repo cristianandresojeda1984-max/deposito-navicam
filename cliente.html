@@ -449,7 +449,7 @@ async function arrancar() {
     const [pr, nx, st, ex] = await Promise.all([bajarTabla('precios', C.info.metas.precios), bajarTabla('nexpro', C.info.metas.nexpro), bajarTabla('stock', C.info.metas.stock), api('extras', {}, 60000)]);
     pr.forEach(r => { C.P.set(limpiarCodigo(r[0]), { usd: Number(r[1]) || 0, desc: r[2] || '', D: String(r[3] || '').trim() }); });   // [código, USD, descripción, D]
     nx.forEach(r => { const c = limpiarCodigo(r[1]); if (!C.NX.has(c)) C.NX.set(c, { desc: r[2] || '', usd: Number(r[3]) || 0, D: String(r[4] || '').trim() }); });
-    st.forEach(r => { C.ST.set(limpiarCodigo(r[0]), { desc: r[1] || '', cant: r[2], usdSist: Number(r[3]) || 0, hay: !!r[4] }); });
+    st.forEach(r => { C.ST.set(limpiarCodigo(r[0]), { desc: r[1] || '', cant: r[2], usdSist: Number(r[3]) || 0, hay: !!r[4], sto: C.info.verSto && r.length > 5 ? Number(r[5]) || 0 : null }); });
     aplicarExtras(ex);
     C.todos = [...new Set([...C.ST.keys(), ...C.P.keys(), ...C.NX.keys(), ...C.PR.keys()])];
     document.getElementById('carga').style.display = 'none';
@@ -470,7 +470,7 @@ function art(cod) {
   const desc = (C.ex.nombres || {})[cod] || (st && st.desc) || (p && p.desc) || (nx && nx.desc) || (pr && pr.desc) || '';
   let lst = (usdLista || usdSist) * C.info.dolar; if (!lst && pr && pr.precio) lst = pr.precio;
   const pct = D ? (C.info.escala[D] !== undefined ? C.info.escala[D] : 0) : C.info.sinD;
-  return { cod, desc, D, pct, lista: lst, cliente: lst * (1 - pct / 100), cant: st ? st.cant : (C.info.verStock ? 0 : null), hay: st ? st.hay : false, existe: !!(p || nx || st || pr) };
+  return { cod, desc, D, pct, lista: lst, cliente: lst * (1 - pct / 100), cant: st ? st.cant : (C.info.verStock ? 0 : null), hay: st ? st.hay : false, sto: st && st.sto !== undefined ? st.sto : null, existe: !!(p || nx || st || pr) };
 }
 function reemplazosDe(c) { return lista((C.ex.reemplazos || {})[c]).filter(x => x !== c); }
 function finales(cod) {
@@ -586,7 +586,8 @@ function tecla(ev) {
   } else if (ev.key === 'Escape') limpiar();
 }
 function limpiar() { V.q = ''; V.sel = 0; const q = document.getElementById('q'); if (q) { q.value = ''; if (!esMovil()) q.focus(); else q.blur(); } pintarRes(); }
-function txtStock(a) { return C.info.verStock ? (a.cant > 0 ? `<span class="ok-txt">Stock ${fmt(a.cant, 0)}</span>` : '<span class="rojo-txt">Sin stock</span>') : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'); }
+function txtStock(a) { return (C.info.verStock ? (a.cant > 0 ? `<span class="ok-txt">Stock ${fmt(a.cant, 0)}</span>` : '<span class="rojo-txt">Sin stock</span>') : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>')) + (a.sto > 0 ? ` <span class="muted">· Santo Tomé ${C.info.verStock ? fmt(a.sto, 0) : '✔'}</span>` : ''); }
+function txtSto(a) { return C.info.verStock ? fmt(a.sto || 0, 0) : (a.sto > 0 ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'); }
 function verFicha(c) {
   if (c !== V.ficha) IV.pedidos.clear();
   V.ficha = c; V.sug = false; if (V.tab !== 'lista') { V.tab = 'lista'; pintar(); }
@@ -638,7 +639,8 @@ function pintarFicha() {
       <div class="lp-caja">${r('Lista', a.lista ? plata(a.lista) : 'Consultar', 'lp-gr')}${r('Lista c/IVA', a.lista ? plata(a.lista * IVA) : '—')}
         ${r('Tu descuento', fmt(a.pct, 0) + ' %' + (a.D ? ` <span class="lp-chico">(código ${esc(a.D)})</span>` : ''))}</div>
       <div class="lp-caja">${r('Tu precio', a.lista ? plata(a.cliente) : '—', 'lp-gr ok-txt')}${r('Tu precio c/IVA', a.lista ? plata(a.cliente * IVA) : '—', 'lp-gr')}
-        ${r('Stock', C.info.verStock ? fmt(a.cant || 0, 0) : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'))}</div></div>` : '<div class="lp-caja">Este código no está en nuestra lista. Podés pedirlo igual y te lo cotizamos.</div>'}
+        ${r(C.info.verSto ? 'Stock Rosario' : 'Stock', C.info.verStock ? fmt(a.cant || 0, 0) : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'))}
+        ${C.info.verSto ? r('Stock Santo Tomé', txtSto(a)) : ''}</div></div>` : '<div class="lp-caja">Este código no está en nuestra lista. Podés pedirlo igual y te lo cotizamos.</div>'}
 
     ${ree.length || nxs.length || nxDe.length || SU.res[c] ? `<div class="lp-caja">
       ${ree.length ? r('Reemplazo', ree.map(f => `${link(f.cod)} <span class="lp-chico">${esc(art(f.cod).desc)}</span>`).join('<br>')) : ''}

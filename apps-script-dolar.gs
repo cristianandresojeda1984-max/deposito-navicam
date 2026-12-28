@@ -41,7 +41,7 @@ const TABLAS = {
   // Descripciones editadas en la app: tienen prioridad sobre la del sistema y no se pisan al cargar el Excel
   // Equivalencias NEXPRO editables en la app (se cargaron una vez desde la hoja NEXPRO de la lista de precios)
   // Listas de precios para clientes: cada cliente entra con su link (token) y ve solo lo suyo
-  portales: [['id', 'ID cliente'], ['nombre', 'Cliente'], ['token', 'Clave del link'], ['activo', 'Activo', 'b'], ['verStock', 'Ve cantidades', 'b'], ['sinD', '% sin código de descuento', 'n'], ['creado', 'Creado', 'n'], ['verIveco', 'Consulta stock Iveco', 'b']],
+  portales: [['id', 'ID cliente'], ['nombre', 'Cliente'], ['token', 'Clave del link'], ['activo', 'Activo', 'b'], ['verStock', 'Ve cantidades', 'b'], ['sinD', '% sin código de descuento', 'n'], ['creado', 'Creado', 'n'], ['verIveco', 'Consulta stock Iveco', 'b'], ['verSto', 'Ve stock Santo Tomé', 'b']],
   pedidoscli: [['id', 'ID'], ['num', 'N°', 'n'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['estado', 'Estado'], ['obs', 'Observaciones / OC'], ['items', 'Ítems', 'j'],
     ['totalLista', 'Total lista sin IVA', 'n'], ['totalCliente', 'Total cliente sin IVA', 'n'], ['respuesta', 'Respuesta'], ['creado', 'Creado', 'n'], ['leido', 'Leído', 'b'], ['leidoPor', 'Abierto por'], ['leidoEn', 'Abierto el'], ['cargadoPor', 'Cargado por']],
   sugcli: [['id', 'ID'], ['fecha', 'Fecha'], ['clienteId', 'ID cliente'], ['clienteNombre', 'Cliente'], ['cod', 'Código'], ['sugerido', 'Sugiere'], ['comentario', 'Comentario'], ['estado', 'Estado'], ['creado', 'Creado', 'n']],
@@ -899,8 +899,10 @@ function portal(d) {
   const ctx = { po: po, cli: cli, escala: escala, sinD: sinD, nombre: cli.nombre || po.nombre };
   const sub = d.sub;
   if (sub === 'info') {
-    return { ok: true, cliente: ctx.nombre, verStock: !!po.verStock, verIveco: !!po.verIveco, escala: escala, sinD: sinD, dolar: leerDolar().dolar,
-      metas: { precios: leerMeta('precios'), stock: leerMeta('stock'), nexpro: leerMeta('nexpro') } };
+    // la versión del stock cambia si se le activa o desactiva ver cantidades o Santo Tomé: así vuelve a bajarlo
+    const ms = leerMeta('stock'); const metaSt = ms ? Object.assign({}, ms, { version: String(ms.version) + (po.verStock ? 'c' : '') + (po.verSto ? 's' : '') }) : ms;
+    return { ok: true, cliente: ctx.nombre, verStock: !!po.verStock, verIveco: !!po.verIveco, verSto: !!po.verSto, escala: escala, sinD: sinD, dolar: leerDolar().dolar,
+      metas: { precios: leerMeta('precios'), stock: metaSt, nexpro: leerMeta('nexpro') } };
   }
   if (sub === 'pagina') {
     // precios y NEXPRO tal cual (son precios de lista); stock sin ubicaciones y, si no ve cantidades, solo hay / no hay
@@ -911,7 +913,7 @@ function portal(d) {
     if (desde < total) {
       const n = Math.min(cuantos, total - desde);
       filas = h.getRange(2 + desde, 1, n, ENC[tipo].length).getValues().filter(r => r.some(c => c !== '' && c !== null)).map(r => filaGrande(tipo, r));
-      if (tipo === 'stock') filas = filas.map(r => { const st = parseFloat(r[2]) || 0; return [r[0], r[1], po.verStock ? st : null, r[4], st > 0 ? 1 : 0]; });
+      if (tipo === 'stock') filas = filas.map(r => { const st = parseFloat(r[2]) || 0; const sto = parseFloat(r[5]) || 0; return [r[0], r[1], po.verStock ? st : null, r[4], st > 0 ? 1 : 0].concat(po.verSto ? [po.verStock ? sto : (sto > 0 ? 1 : 0)] : []); });   // Santo Tomé solo a los habilitados
     }
     return { ok: true, meta: leerMeta(tipo), total: total, desde: desde, filas: filas };
   }
