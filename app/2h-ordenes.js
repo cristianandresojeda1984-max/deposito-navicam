@@ -85,7 +85,7 @@ function ocCoincide(o, q) {
 function ocFiltradas() {
   return S.ocs.filter(o => {
     const e = ocEstado(o);
-    if (oc.est === 'pendientes' && !['abierta', 'parcial'].includes(e)) return false;
+    if (oc.est === 'pendientes' && !['abierta', 'parcial', 'historica'].includes(e)) return false;   // las históricas se ven (en gris), pero no cuentan como deuda
     if (!['pendientes', 'todas'].includes(oc.est) && e !== oc.est) return false;
     if (oc.cli && o.clienteNombre !== oc.cli) return false;
     if (oc.mp && !o.mp) return false;
@@ -116,7 +116,7 @@ function vistaListaOC() {
   return `<div class="panel" style="margin-bottom:12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
       <input class="in" id="ocQ" style="max-width:300px" placeholder="Buscar OC, cliente, código o N° de factura" value="${esc(oc.q)}" oninput="oc.q=this.value;repintarListaOC()">
       <select class="in" style="max-width:220px" onchange="oc.cli=this.value;repintarListaOC()"><option value="">Todos los clientes</option>${cls.map(c => `<option ${c === oc.cli ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <select class="in" style="max-width:200px" onchange="oc.est=this.value;repintarListaOC()">${[['pendientes', 'Abiertas y parciales'], ['abierta', 'Abiertas'], ['parcial', 'Parciales'], ['completa', 'Completas'], ['historica', 'Históricas'], ['anulada', 'Anuladas'], ['todas', 'Todas']].map(([k, v]) => `<option value="${k}" ${k === oc.est ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select class="in" style="max-width:200px" onchange="oc.est=this.value;repintarListaOC()">${[['pendientes', 'Abiertas, parciales e históricas'], ['abierta', 'Abiertas'], ['parcial', 'Parciales'], ['completa', 'Completas'], ['historica', 'Históricas'], ['anulada', 'Anuladas'], ['todas', 'Todas']].map(([k, v]) => `<option value="${k}" ${k === oc.est ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <label class="fila" style="gap:4px;font-size:13px"><input type="checkbox" ${oc.mp ? 'checked' : ''} onchange="oc.mp=this.checked;repintarListaOC()"> Solo máquina parada</label></div></div>
     <div id="ocLista">${tablaListaOC()}</div>`;
 }
