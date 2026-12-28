@@ -17,7 +17,7 @@ const HOJAS = {
   reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO',
   portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes', papelera: 'Papelera', iveco: 'Consultas Iveco',
   ocs: 'Órdenes de compra', ivecoped: 'Pedidos Iveco',
-  pediv: 'Pedidos diarios', clibase: 'Base clientes', vperd: 'Ventas perdidas', ivecosust: 'Sustituciones Iveco', ivecocompra: 'Ultimas compras Iveco'
+  pediv: 'Pedidos diarios', clibase: 'Base clientes', vperd: 'Ventas perdidas', ivecosust: 'Sustituciones Iveco', ivecocompra: 'Ultimas compras Iveco', reservas: 'Reservas'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -57,6 +57,8 @@ const TABLAS = {
   // Ventas perdidas: lo que pidió un cliente y no teníamos (o no se vendió por precio). Valor en USD de lista
   vperd: [['id', 'ID'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['desc', 'Descripción'], ['pedida', 'Pedida', 'n'], ['stock', 'Stock que había', 'n'],
     ['perdida', 'Cantidad perdida', 'n'], ['usd', 'Lista USD c/u', 'n'], ['valorUsd', 'Valor perdido USD', 'n'], ['motivo', 'Motivo'], ['origen', 'Origen'], ['presuId', 'ID presupuesto'], ['por', 'Cargó'], ['obs', 'Observación'], ['creado', 'Creado', 'n']],
+  reservas: [['id', 'ID'], ['cod', 'Código'], ['desc', 'Descripción'], ['cliente', 'Cliente'], ['tel', 'Teléfono'], ['cant', 'Cantidad', 'n'], ['precio', 'Precio pactado c/u ($ + IVA)', 'n'], ['dias', 'Días', 'n'],
+    ['desde', 'Desde'], ['vence', 'Vence'], ['vend', 'Vendedor'], ['estado', 'Estado'], ['cerrado', 'Cerrada el'], ['obs', 'Observación'], ['creado', 'Creado', 'n']],
   // Sustituciones de Iveco (Consulta General de Referencia): se consulta una sola vez por código
   // Última compra a Iveco de cada código (Líneas de Pedidos de CSPS): vale un día
   ivecocompra: [['id', 'Código'], ['estado', 'Estado'], ['fecha', 'Fecha factura'], ['pedido_n', 'Pedido'], ['cant', 'Cantidad', 'n'], ['neto', 'Neto USD', 'n'], ['bruto', 'Bruto USD', 'n'], ['dto', 'Dto CSPS %', 'n'], ['obs', 'Obs.'], ['pedido', 'Pedido el', 'n'], ['respondido', 'Respondido', 'n']],
@@ -419,6 +421,14 @@ function metasTodas() {
   const m = { stock: leerMeta('stock'), precios: leerMeta('precios'), repos: leerMeta('repos'), nexpro: leerMeta('nexpro'), clibase: leerMeta('clibase') };
   Object.keys(TABLAS).forEach(t => { m['t_' + t] = leerMeta('t_' + t); });
   return m;
+}
+// Unidades reservadas por código: reservas vigentes (no vendidas ni liberadas, aunque estén vencidas)
+// + lo que llegó de un pedido a Iveco para un cliente y todavía no se le entregó.
+function reservadoPorCodigo() {
+  const o = {};
+  leerDocs('reservas').forEach(x => { if (x.estado === 'vendida' || x.estado === 'liberada') return; const c = cod(x.cod); if (c) o[c] = (o[c] || 0) + (Number(x.cant) || 0); });
+  leerDocs('pediv').forEach(x => { if (!x.llego || x.entr || !x.cod || /^\s*stock\b/i.test(x.cliente || '') || !String(x.cliente || '').trim()) return; const c = cod(x.cod); o[c] = (o[c] || 0) + (Number(x.cant) || 0); });
+  return o;
 }
 function filaGrande(tipo, r) {
   if (tipo === 'stock') return [cod(r[0]), String(r[1] || '').trim(), String(r[3] === '' ? '-' : r[3]), String(r[2] || '').trim() || '-', Number(r[4]) > 0 ? Number(r[4]) : '', r[5] === '' || r[5] === null || r[5] === undefined ? '' : Number(r[5]) || 0];
@@ -907,7 +917,8 @@ function portal(d) {
   const sub = d.sub;
   if (sub === 'info') {
     // la versión del stock cambia si se le activa o desactiva ver cantidades o Santo Tomé: así vuelve a bajarlo
-    const ms = leerMeta('stock'); const metaSt = ms ? Object.assign({}, ms, { version: String(ms.version) + (po.verStock ? 'c' : '') + (po.verSto ? 's' : '') }) : ms;
+    const ms = leerMeta('stock'), mr = leerMeta('t_reservas'), mp = leerMeta('t_pediv');
+    const metaSt = ms ? Object.assign({}, ms, { version: String(ms.version) + (po.verStock ? 'c' : '') + (po.verSto ? 's' : '') + '-r' + ((mr && mr.version) || 0) + '-p' + ((mp && mp.version) || 0) }) : ms;   // cambia también con las reservas
     return { ok: true, cliente: ctx.nombre, verStock: !!po.verStock, verIveco: !!po.verIveco, verSto: !!po.verSto, escala: escala, sinD: sinD, dolar: leerDolar().dolar,
       metas: { precios: leerMeta('precios'), stock: metaSt, nexpro: (m => m ? Object.assign({}, m, { version: String(m.version) + 'p' }) : m)(leerMeta('nexpro')) } };   // 'p': precios NEXPRO corregidos
   }
@@ -920,7 +931,8 @@ function portal(d) {
     if (desde < total) {
       const n = Math.min(cuantos, total - desde);
       filas = h.getRange(2 + desde, 1, n, ENC[tipo].length).getValues().filter(r => r.some(c => c !== '' && c !== null)).map(r => filaGrande(tipo, r));
-      if (tipo === 'stock') filas = filas.map(r => { const st = parseFloat(r[2]) || 0; const sto = parseFloat(r[5]) || 0; return [r[0], r[1], po.verStock ? st : null, r[4], st > 0 ? 1 : 0].concat(po.verSto ? [po.verStock ? sto : (sto > 0 ? 1 : 0)] : []); });   // Santo Tomé solo a los habilitados
+      const res = tipo === 'stock' ? reservadoPorCodigo() : {};
+      if (tipo === 'stock') filas = filas.map(r => { const st = Math.max(0, (parseFloat(r[2]) || 0) - (res[r[0]] || 0)); /* lo reservado el cliente lo ve como sin stock */ const sto = parseFloat(r[5]) || 0; return [r[0], r[1], po.verStock ? st : null, r[4], st > 0 ? 1 : 0].concat(po.verSto ? [po.verStock ? sto : (sto > 0 ? 1 : 0)] : []); });   // Santo Tomé solo a los habilitados
     }
     return { ok: true, meta: leerMeta(tipo), total: total, desde: desde, filas: filas };
   }

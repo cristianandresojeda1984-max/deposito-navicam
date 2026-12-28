@@ -175,6 +175,7 @@ function lpFicha() {
           ${a.descEditada ? `<a href="#" class="lp-chico" style="margin-left:4px" onclick="lp.verOriginal=!lp.verOriginal;lpFicha();return false">${lp.verOriginal ? '▾' : '▸'} Descripción del sistema</a>` : ''}</div>
           ${a.descEditada && lp.verOriginal ? `<div class="lp-descg lp-chico" style="font-size:13px">Sistema: <b>${esc(a.descSistema || '(sin descripción)')}</b>${S.nombres[cod].fecha ? ' · editada ' + esc(S.nombres[cod].fecha) : ''}</div>` : ''}`}
       ${etq ? `<div class="lp-etq">${etq}</div>` : ''}
+      ${rvBadgeFicha(cod)}
     </div>
     <div class="lp-dos">
       <div class="lp-caja">
@@ -196,7 +197,8 @@ function lpFicha() {
       </div>
     </div>
     <div class="lp-caja fila lp-ivfila" style="justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:nowrap"><div id="lpIveco" style="flex:1;min-width:0">${ivecoCaja(cod)}</div>
-      <button class="btn" style="align-self:center" title="Registrar que un cliente lo pidió y no se vendió" onclick="formVentaPerdida('${esc(cod)}',Number((document.getElementById('lpCant') || {}).value) || 1)">📉 Agregar a venta perdida</button></div>
+      <div class="fila" style="flex-direction:column;gap:6px;align-self:center"><button class="btn" title="Reservarle este repuesto a un cliente (7 días por defecto, con precio pactado)" onclick="formReserva('${esc(cod)}')">🔖 Reservar</button>
+      <button class="btn" title="Registrar que un cliente lo pidió y no se vendió" onclick="formVentaPerdida('${esc(cod)}',Number((document.getElementById('lpCant') || {}).value) || 1)">📉 Agregar a venta perdida</button></div></div>
     ${lp.editSobre ? `<div class="lp-caja"><div class="fila" style="justify-content:space-between"><b>Sobre stock de ${esc(cod)}</b><button class="btn chico" onclick="lp.editSobre=false;lpFicha()">Cerrar</button></div>
       ${(a.sobreDet || []).map(x => `<div class="fila" style="gap:8px;margin-top:6px"><span style="white-space:nowrap">${esc(x.cajon.replace(/^CAJON SOBRE STOCK\s*/i, 'Cajón '))}</span>
         <span class="lp-cant"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',-1)">−</button><input class="in" type="number" min="0" id="lpSob_${esc(x.id)}" value="${x.cant}"><button type="button" onclick="pasoCant('lpSob_${esc(x.id)}',1)">+</button></span>
