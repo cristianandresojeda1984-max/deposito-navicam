@@ -375,7 +375,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 13:01</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 16:37</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2794,7 +2794,9 @@ document.addEventListener('drop', e => {
 // Circuito: Presupuesto → Orden de compra → Armar pedido → Factura (del otro sistema).
 // Cada renglón lleva: N° de pedido (RO… a Iveco, "Nuestro stock" o nada), observación, seguimiento de lo que falta
 // y las facturas con que se entregó (entregado = facturado).
-const EST_OC = { abierta: ['Abierta', 't-red'], parcial: ['Parcial', 't-amber'], completa: ['Completa', 't-green'], anulada: ['Anulada', 't-gris'] };
+const EST_OC = { abierta: ['Abierta', 't-red'], parcial: ['Parcial', 't-amber'], completa: ['Completa', 't-green'], historica: ['Histórica', 't-gris'], anulada: ['Anulada', 't-gris'] };
+// OC fuera de los pendientes: anulada, u "histórica" (orden vieja cargada para tenerla, no se le debe mercadería ni da alertas)
+function ocFuera(o) { return !!(o && (o.anulada || o.historica)); }
 const SEG_OC = { '': '—', stock: 'Nuestro stock', apedir: 'A pedir', pedido: 'Pedido', llego: 'Llegó · para facturar', nosecons: 'No se consigue', cancelado: 'Cancelado' };
 const oc = { orden: '', dir: 1, tab: 'lista', q: '', cli: '', est: 'pendientes', mp: false, sel: new Set(), abierta: null, selIt: new Set(), cod: '', pCli: '', pDem: false, pMp: false };
 const ocPed = {};          // 'RO4822|CODIGO' → estado del pedido en Iveco (lo responde el Consultor CSPS)
@@ -2807,11 +2809,12 @@ function ocPend(it) { return ocCancelado(it) ? 0 : Math.max(0, (Number(it.cant) 
 function ocEstado(o) {
   if (o.anulada) return 'anulada';
   const its = o.items || [];
+  if (its.length && its.every(it => ocPend(it) === 0)) return 'completa';
+  if (o.historica) return 'historica';
   if (!its.length) return 'abierta';
-  if (its.every(it => ocPend(it) === 0)) return 'completa';
   return its.some(it => ocFact(it) > 0) ? 'parcial' : 'abierta';
 }
-function ocPendUnid(o) { return o.anulada ? 0 : (o.items || []).reduce((a, it) => a + ocPend(it), 0); }
+function ocPendUnid(o) { return ocFuera(o) ? 0 : (o.items || []).reduce((a, it) => a + ocPend(it), 0); }
 function normRO(v) { return String(v || '').trim().toUpperCase().replace(/\s+/g, ''); }
 // N° de pedido a Iveco que se puede buscar en CSPS: RO4822 o del tipo 26MAR8
 function esRO(v) { return /^(RO\d+|\d{2}[A-Z]{3}\d+)$/.test(normRO(v)); }
@@ -2824,7 +2827,7 @@ function ocSeg(it) {
 function diasDemora() { return Number(S.ajustes.ocDemora) || 7; }
 function diasEntre(iso1, iso2) { if (!iso1 || !iso2) return 0; return Math.round((new Date(iso2 + 'T12:00:00') - new Date(iso1 + 'T12:00:00')) / 86400000); }
 function ocDemorado(o, it) {
-  if (o.anulada || ocPend(it) === 0 || ocSeg(it) !== 'pedido') return false;
+  if (ocFuera(o) || ocPend(it) === 0 || ocSeg(it) !== 'pedido') return false;
   const eta = it.seg && it.seg.eta;
   if (eta) return eta < hoyISO();
   return diasEntre((it.seg && it.seg.f) || o.fecha, hoyISO()) > diasDemora();
@@ -2854,7 +2857,7 @@ VISTAS.ordenes = function (op) {
   if (op && op.abrir) { oc.abierta = op.abrir; oc.tab = 'oc'; oc.selIt = new Set(); setTimeout(() => ocAutoIveco(op.abrir), 300); }
   if (oc.tab === 'oc' && !ocDe(oc.abierta)) oc.tab = 'lista';
   const n = S.ocs.filter(o => ['abierta', 'parcial'].includes(ocEstado(o))).length;
-  const nPend = S.ocs.reduce((a, o) => a + (o.anulada ? 0 : (o.items || []).filter(it => ocPend(it) > 0).length), 0);
+  const nPend = S.ocs.reduce((a, o) => a + (ocFuera(o) ? 0 : (o.items || []).filter(it => ocPend(it) > 0).length), 0);
   const t = (k, txt) => `<button class="btn ${oc.tab === k || (k === 'lista' && oc.tab === 'oc') ? 'pri' : ''}" onclick="oc.tab='${k}';pintar()">${txt}</button>`;
   main(`<div class="cab"><div><h1>Órdenes de compra</h1><p>Lo que pidió cada cliente, qué se facturó y qué falta. ${n} abiertas o parciales.</p></div>
     <div class="acciones">${t('lista', 'Órdenes')}${t('pend', `Pendientes (${nPend})`)}${t('comp', '📦 Completar órdenes')}${t('cod', 'Buscar código')}<button class="btn verde" onclick="formNuevaOC()">＋ Nueva OC</button></div></div>
@@ -2882,7 +2885,7 @@ function ocFiltradas() {
   }).sort((a, b) => oc.orden ? cmpOC(a, b) * oc.dir || String(b.fecha).localeCompare(String(a.fecha)) : (b.mp ? 1 : 0) - (a.mp ? 1 : 0) || String(b.fecha).localeCompare(String(a.fecha)) || String(b.oc).localeCompare(String(a.oc)));
 }
 // Orden por columna (clic en el encabezado; otro clic invierte). Sin orden elegido: máquina parada primero y después las más nuevas.
-const ORDEN_EST_OC = { abierta: 0, parcial: 1, completa: 2, anulada: 3 };
+const ORDEN_EST_OC = { abierta: 0, parcial: 1, completa: 2, historica: 3, anulada: 4 };
 function cmpOC(a, b) {
   const num = v => { const n = parseFloat(String(v || '').replace(/[^\d.]/g, '')); return isNaN(n) ? Infinity : n; };
   const facs = o => [...new Set((o.items || []).flatMap(it => (it.fac || []).map(f => f.n)))].sort()[0] || '';
@@ -2905,7 +2908,7 @@ function vistaListaOC() {
   return `<div class="panel" style="margin-bottom:12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
       <input class="in" id="ocQ" style="max-width:300px" placeholder="Buscar OC, cliente, código o N° de factura" value="${esc(oc.q)}" oninput="oc.q=this.value;repintarListaOC()">
       <select class="in" style="max-width:220px" onchange="oc.cli=this.value;repintarListaOC()"><option value="">Todos los clientes</option>${cls.map(c => `<option ${c === oc.cli ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <select class="in" style="max-width:200px" onchange="oc.est=this.value;repintarListaOC()">${[['pendientes', 'Abiertas y parciales'], ['abierta', 'Abiertas'], ['parcial', 'Parciales'], ['completa', 'Completas'], ['anulada', 'Anuladas'], ['todas', 'Todas']].map(([k, v]) => `<option value="${k}" ${k === oc.est ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select class="in" style="max-width:200px" onchange="oc.est=this.value;repintarListaOC()">${[['pendientes', 'Abiertas y parciales'], ['abierta', 'Abiertas'], ['parcial', 'Parciales'], ['completa', 'Completas'], ['historica', 'Históricas'], ['anulada', 'Anuladas'], ['todas', 'Todas']].map(([k, v]) => `<option value="${k}" ${k === oc.est ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <label class="fila" style="gap:4px;font-size:13px"><input type="checkbox" ${oc.mp ? 'checked' : ''} onchange="oc.mp=this.checked;repintarListaOC()"> Solo máquina parada</label></div></div>
     <div id="ocLista">${tablaListaOC()}</div>`;
 }
@@ -2984,6 +2987,7 @@ function vistaOC(o) {
         <button class="btn" onclick="formRenglonesOC('${o.id}')" ${o.anulada ? 'disabled' : ''}>＋ Agregar renglones</button>
         <button class="btn" onclick="formDatosOC('${o.id}')">✎ Datos de la OC</button>
         <button class="btn" onclick="historialOC('${o.id}')">Historial</button>
+        <button class="btn" title="${o.historica ? 'Vuelve a contar como pendiente y a dar alertas' : 'Orden vieja: queda cargada, pero no figura como mercadería que se debe ni da alertas'}" onclick="historicaOC('${o.id}')">${o.historica ? '↩ Quitar histórica' : '📦 Marcar histórica'}</button>
         <button class="btn ${o.anulada ? '' : 'rojo'}" onclick="anularOC('${o.id}')">${o.anulada ? 'Reabrir' : 'Anular'}</button>
         <button class="btn rojo" onclick="borrarOC('${o.id}')">🗑</button></div></div></div>
     ${nSel ? `<div class="panel" style="margin-bottom:10px;padding:8px 12px"><div class="fila" style="gap:8px;flex-wrap:wrap"><b>${nSel} ${nSel === 1 ? 'renglón' : 'renglones'} tildado${nSel === 1 ? '' : 's'}</b>
@@ -3096,6 +3100,12 @@ function historialOC(id) {
   abrirModal(`<h3 style="margin-top:0">Historial de la OC ${esc(numOC(o))}</h3>
     <div style="max-height:60vh;overflow:auto">${(o.historial || []).slice().reverse().map(h => `<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span class="muted">${esc(h.fecha)}${h.por ? ' · ' + esc(h.por) : ''}</span><br>${esc(h.texto)}</div>`).join('') || '<div class="vacio">Sin movimientos</div>'}</div>
     <div class="fila" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
+}
+async function historicaOC(id) {
+  const o = ocDe(id); if (!o) return;
+  if (!o.historica && !confirm(`¿Marcar la OC ${numOC(o)} como histórica? Queda cargada, pero no figura como mercadería que se debe ni da alertas (se puede quitar).`)) return;
+  o.historica = !o.historica;
+  if (await ocGuardar(o, o.historica ? 'marcada como histórica' : 'histórica quitada')) pintar();
 }
 async function anularOC(id) {
   const o = copiaOC(ocDe(id));
@@ -3248,7 +3258,7 @@ function ocAPedido(id) {
 // ---------- pendientes (todas las OCs) ----------
 function filasPendOC(filtro) {
   const out = [];
-  S.ocs.forEach(o => { if (o.anulada) return; (o.items || []).forEach(it => { if (ocPend(it) > 0) out.push({ o, it }); }); });
+  S.ocs.forEach(o => { if (ocFuera(o)) return; (o.items || []).forEach(it => { if (ocPend(it) > 0) out.push({ o, it }); }); });
   return out.filter(x => (!filtro || filtro(x))).sort((a, b) => (b.o.mp ? 1 : 0) - (a.o.mp ? 1 : 0) || (ocDemorado(b.o, b.it) ? 1 : 0) - (ocDemorado(a.o, a.it) ? 1 : 0) || String(a.o.fecha).localeCompare(String(b.o.fecha)));
 }
 function vistaPendOC() {
@@ -3296,7 +3306,7 @@ function resCodOC() {
   const c = limpiarCodigo(oc.cod); if (c.length < 3) return '<div class="vacio">Escribí un código.</div>';
   const l = itemsDeCodigo(c);
   if (!l.length) return `<div class="vacio">${esc(c)} no está en ninguna orden de compra.</div>`;
-  const pend = l.reduce((a, x) => a + (x.o.anulada ? 0 : ocPend(x.it)), 0);
+  const pend = l.reduce((a, x) => a + (ocFuera(x.o) ? 0 : ocPend(x.it)), 0);
   return `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><span>${l.length} renglones en ${new Set(l.map(x => x.o.id)).size} órdenes · <b>pendiente ${fmtCant(pend)} u.</b></span>
     <button class="btn pri" onclick="abrirInformeOC({cod:'${esc(c)}'})">📄 Informe de este código</button></div>
     <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>OC</th><th>Cliente</th><th>Código</th><th class="der">Pedido</th><th>Facturado</th><th class="der">Pend.</th><th>N° pedido</th><th>Seguimiento</th><th>Estado OC</th></tr>
@@ -3363,7 +3373,7 @@ function renglonesInforme(alc, soloPend) {
   if (alc.cod) itemsDeCodigo(alc.cod).forEach(x => out.push(x));
   else S.ocs.filter(o => alc.ids.includes(o.id)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.oc).localeCompare(String(b.oc)))
     .forEach(o => (o.items || []).forEach(it => out.push({ o, it })));
-  return soloPend ? out.filter(x => !x.o.anulada && ocPend(x.it) > 0) : out;
+  return soloPend ? out.filter(x => !ocFuera(x.o) && ocPend(x.it) > 0) : out;
 }
 function abrirInformeOC(alc) {
   _inf = { alc, soloPend: !!alc.soloPend, iveco: true, obs: true };
@@ -3371,7 +3381,7 @@ function abrirInformeOC(alc) {
   const nOC = new Set(l.map(x => x.o.id)).size, cls = [...new Set(l.map(x => x.o.clienteNombre))];
   _inf.titulo = alc.cod ? `Código ${alc.cod}` : (alc.titulo || (cls.length === 1 ? cls[0] : 'Varios clientes'));
   abrirModal(`<h3 style="margin-top:0">📄 Informe · ${esc(_inf.titulo)}</h3>
-    <p class="muted" style="margin-top:0">${nOC} ${nOC === 1 ? 'orden' : 'órdenes'} · ${l.length} renglones · ${l.filter(x => ocPend(x.it) > 0 && !x.o.anulada).length} con pendiente</p>
+    <p class="muted" style="margin-top:0">${nOC} ${nOC === 1 ? 'orden' : 'órdenes'} · ${l.length} renglones · ${l.filter(x => ocPend(x.it) > 0 && !ocFuera(x.o)).length} con pendiente</p>
     <label class="fila" style="gap:6px"><input type="checkbox" ${_inf.soloPend ? 'checked' : ''} onchange="_inf.soloPend=this.checked"> Solo lo que se debe (sin lo ya facturado ni las columnas de pedido y facturado)</label>
     <label class="fila" style="gap:6px;margin-top:4px"><input type="checkbox" checked onchange="_inf.obs=this.checked"> Incluir las observaciones de cada renglón</label>
     <div id="infEstado" class="muted" style="margin-top:12px;font-size:13px"></div>
@@ -3393,10 +3403,11 @@ function prepararInformeOC() {
 }
 function estadoInf(t) { const el = document.getElementById('infEstado'); if (el) el.textContent = t; }
 function filaInforme(o, it) {
-  const p = o.anulada ? 0 : ocPend(it), s = ocSeg(it);
+  const p = ocFuera(o) ? 0 : ocPend(it), s = ocSeg(it);
   const x = ivc.res[it.cod], pd = esRO(it.ped) ? ocPed[normRO(it.ped) + '|' + it.cod] : null;
   let estado;
   if (o.anulada) estado = 'OC anulada';
+  else if (o.historica && ocPend(it) > 0) estado = 'OC histórica';
   else if (!p) estado = ocCancelado(it) ? 'Cancelado' : 'Entregado';
   else {
     const partes = [SEG_OC[s] === '—' ? 'Pendiente' : SEG_OC[s]];
@@ -3467,7 +3478,7 @@ function excelInformeOC() {
 function presupuestoAOC(id) {
   const p = S.presupuestos.find(x => x.id === id); if (!p) return;
   const usarVend = p.estado === 'cerrado' && p.items.some(l => (l.vendido || 0) > 0);
-  const abiertas = S.ocs.filter(o => !o.anulada && ocEstado(o) !== 'completa' && (o.clienteId ? o.clienteId === p.clienteId : normalizar(o.clienteNombre) === normalizar(p.clienteNombre)));
+  const abiertas = S.ocs.filter(o => !ocFuera(o) && ocEstado(o) !== 'completa' && (o.clienteId ? o.clienteId === p.clienteId : normalizar(o.clienteNombre) === normalizar(p.clienteNombre)));
   abrirModal(`<h3 style="margin-top:0">Presupuesto ${numPresu(p)} → Orden de compra</h3>
     <p class="muted" style="margin-top:0">${esc(p.clienteNombre)} · tildá lo que el cliente compró${usarVend ? ' (vienen tildados los vendidos)' : ''}.</p>
     <div style="max-height:42vh;overflow:auto"><table class="t">${p.items.map((l, i) => { const q = usarVend ? (l.vendido || 0) : l.cant; return `<tr><td style="width:26px"><input type="checkbox" class="poChk" data-i="${i}" ${q > 0 ? 'checked' : ''}></td>
@@ -3505,7 +3516,7 @@ function ocAntesDeStock(filasNuevas) {
   try {
     if (!S.stock.length || !S.ocs.length) return;
     const espera = new Map();   // código → [{o, it, pend}]
-    S.ocs.forEach(o => { if (o.anulada) return; (o.items || []).forEach(it => { const p = ocPend(it); if (p > 0 && ocSeg(it) !== 'nosecons') { if (!espera.has(it.cod)) espera.set(it.cod, []); espera.get(it.cod).push({ o, it, pend: p }); } }); });
+    S.ocs.forEach(o => { if (ocFuera(o)) return; (o.items || []).forEach(it => { const p = ocPend(it); if (p > 0 && ocSeg(it) !== 'nosecons') { if (!espera.has(it.cod)) espera.set(it.cod, []); espera.get(it.cod).push({ o, it, pend: p }); } }); });
     if (!espera.size) return;
     const num = v => { const n = parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
     const nuevo = new Map(); filasNuevas.forEach(r => { if (espera.has(r[0])) nuevo.set(r[0], num(r[2])); });
@@ -3523,7 +3534,7 @@ function ocAntesDeStock(filasNuevas) {
   } catch (e) { console.warn('Aviso de órdenes de compra', e); }
 }
 function avisosVigentesOC() {
-  const l = (S.ocAvisos || []).filter(a => { const o = ocDe(a.ocId); const it = o && itemDe(o, a.k); return o && !o.anulada && it && ocPend(it) > 0; });
+  const l = (S.ocAvisos || []).filter(a => { const o = ocDe(a.ocId); const it = o && itemDe(o, a.k); return o && !ocFuera(o) && it && ocPend(it) > 0; });
   if (l.length !== (S.ocAvisos || []).length) { S.ocAvisos = l; guardar('ocAvisos'); }
   return l;
 }
@@ -3568,7 +3579,7 @@ function reservadoEnPedidos(cod) {
   return _resPed.get(cod) || 0;
 }
 function repartoCompletarOC() {
-  const ocs = S.ocs.filter(o => !o.anulada && (!oc.cCli || o.clienteNombre === oc.cCli)).map(o => {
+  const ocs = S.ocs.filter(o => !ocFuera(o) && (!oc.cCli || o.clienteNombre === oc.cCli)).map(o => {
     const lin = (o.items || []).map(it => ({ it, falta: Math.max(0, ocPend(it) - ocYaEnPedido(o, it)) })).filter(x => x.falta > 0);
     return { o, lin };
   }).filter(x => x.lin.length);
@@ -6952,7 +6963,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-28 13:01';
+const VERSION_APP = '2026-12-28 16:37';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

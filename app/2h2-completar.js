@@ -25,7 +25,7 @@ function reservadoEnPedidos(cod) {
   return _resPed.get(cod) || 0;
 }
 function repartoCompletarOC() {
-  const ocs = S.ocs.filter(o => !o.anulada && (!oc.cCli || o.clienteNombre === oc.cCli)).map(o => {
+  const ocs = S.ocs.filter(o => !ocFuera(o) && (!oc.cCli || o.clienteNombre === oc.cCli)).map(o => {
     const lin = (o.items || []).map(it => ({ it, falta: Math.max(0, ocPend(it) - ocYaEnPedido(o, it)) })).filter(x => x.falta > 0);
     return { o, lin };
   }).filter(x => x.lin.length);

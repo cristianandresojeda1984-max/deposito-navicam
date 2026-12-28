@@ -49,7 +49,7 @@ const TABLAS = {
   iveco: [['id', 'Código'], ['estado', 'Estado'], ['stock', 'Stock Iveco', 'n'], ['desc', 'Descripción'], ['lista', 'Lista Iveco', 'n'], ['neto', 'Neto Iveco', 'n'], ['obs', 'Observación'], ['pedido', 'Pedido', 'n'], ['respondido', 'Respondido', 'n'], ['por', 'Pedido por']],
   // Órdenes de compra de clientes: renglones con N° de pedido, seguimiento y facturas (en Renglones, JSON)
   ocs: [['id', 'ID'], ['oc', 'N° OC'], ['clienteNombre', 'Cliente'], ['fecha', 'Fecha'], ['mp', 'Máquina parada', 'b'], ['estado', 'Estado'], ['pendientes', 'Unid. pendientes', 'n'],
-    ['obs', 'Observaciones'], ['clienteId', 'ID cliente'], ['anulada', 'Anulada', 'b'], ['items', 'Renglones', 'j'], ['historial', 'Historial', 'j'], ['creado', 'Creado', 'n']],
+    ['obs', 'Observaciones'], ['clienteId', 'ID cliente'], ['anulada', 'Anulada', 'b'], ['items', 'Renglones', 'j'], ['historial', 'Historial', 'j'], ['creado', 'Creado', 'n'], ['historica', 'Histórica (vieja, sin deuda)', 'b']],
   // Estado de un código dentro de un pedido a Iveco (RO…), consultado en CSPS por el Consultor de la PC de Cristian
   // Pedidos diarios a Iveco: un renglón por fila. RO vacío = el pedido que se está armando
   pediv: [['id', 'ID'], ['ro', 'Nro PEDIDO'], ['tipo', 'Tipo'], ['cant', 'CANTIDAD', 'n'], ['cod', 'CODIGO'], ['desc', 'Descripción'], ['cliente', 'CLIENTE'], ['tel', 'TELEFONO'],
