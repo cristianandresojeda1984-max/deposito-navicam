@@ -29,14 +29,16 @@ function verReservasCod(cod) {
 function formReserva(cod, id) {
   const r = id ? S.reservas.find(x => x.id === id) : null; if (r) cod = r.cod;
   const a = infoArticulo(cod), pr = precioLista(a);
+  // el descuento que se le cotizó en la ficha (casillero Descuento %) pasa solo a la reserva
+  const dtoFicha = !r && typeof lp !== 'undefined' && lp.ficha === cod ? Math.min(100, Math.max(0, Number(lp.dto) || 0)) : 0;
   abrirModal(`<h3 style="margin-top:0">🔖 ${r ? 'Editar reserva' : 'Reservar'}</h3>
     <div style="margin-bottom:10px"><b class="num" style="color:var(--amber)">${esc(cod)}</b> ${esc(a.desc || '')} <span class="muted">· existencia ${fmt(Math.max(0, numStock(a.stock) || 0), 0)}${pr ? ' · P.Vta. ' + plata(pr) : ''}</span></div>
     <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
       <div class="campo" style="grid-column:span 2"><span class="lbl">Cliente *</span><input class="in" id="rvCli" list="rvCliList" autocomplete="off" value="${esc(r ? r.cliente : '')}" oninput="rvSugCli()"><datalist id="rvCliList"></datalist></div>
       <div class="campo"><span class="lbl">Teléfono (opcional)</span><input class="in" id="rvTel" value="${esc(r ? r.tel || '' : '')}"></div>
       <div class="campo"><span class="lbl">Cantidad</span><input class="in" id="rvCant" type="number" min="1" step="1" value="${r ? r.cant : 1}"></div>
-      <div class="campo"><span class="lbl">Descuento %</span><input class="in num" id="rvDto" inputmode="decimal" value="${r ? String(rvDto(r) || 0).replace('.', ',') : '0'}" oninput="rvDesdeDto()"></div>
-      <div class="campo"><span class="lbl">Precio pactado c/u ($ + IVA)</span><input class="in num" id="rvPrecio" inputmode="decimal" value="${r ? String(r.precio).replace('.', ',') : (pr ? String(r2(pr)).replace('.', ',') : '')}" oninput="rvDesdePrecio()"><span class="muted" style="font-size:12px">lista ${plata(r && r.lista ? r.lista : pr)}</span></div>
+      <div class="campo"><span class="lbl">Descuento %</span><input class="in num" id="rvDto" inputmode="decimal" value="${r ? String(rvDto(r) || 0).replace('.', ',') : String(dtoFicha).replace('.', ',')}" oninput="rvDesdeDto()"></div>
+      <div class="campo"><span class="lbl">Precio pactado c/u ($ + IVA)</span><input class="in num" id="rvPrecio" inputmode="decimal" value="${r ? String(r.precio).replace('.', ',') : (pr ? String(r2(pr * (1 - dtoFicha / 100))).replace('.', ',') : '')}" oninput="rvDesdePrecio()"><span class="muted" style="font-size:12px">lista ${plata(r && r.lista ? r.lista : pr)}</span></div>
       <div class="campo"><span class="lbl">Días de reserva</span><input class="in" id="rvDias" type="number" min="1" step="1" value="${r ? r.dias : 7}" oninput="rvPintarVence()"><span class="muted" id="rvVenceTxt" style="font-size:12px"></span></div>
       <div class="campo"><span class="lbl">Vendedor</span><input class="in" id="rvVend" value="${esc(r ? r.vend || '' : (typeof pdVendedor === 'function' ? pdVendedor() : usuarioActual() || ''))}"></div>
       <div class="campo"><span class="lbl">Observación (opcional)</span><input class="in" id="rvObs" value="${esc(r ? r.obs || '' : '')}"></div></div>
