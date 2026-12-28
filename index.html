@@ -375,7 +375,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 16:37</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 16:39</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2929,7 +2929,7 @@ function tablaListaOC() {
     ${thOC('oc', 'OC')}${thOC('cli', 'Cliente')}${thOC('fecha', 'Fecha')}${thOC('ren', 'Renglones', 'der')}${thOC('pend', 'Pendiente', 'der')}${thOC('fac', 'Facturas')}${thOC('est', 'Estado')}</tr>
     ${l.map(o => {
       const e = ocEstado(o), its = o.items || [];
-      const pendR = its.filter(it => ocPend(it) > 0).length, dem = its.filter(it => ocDemorado(o, it)).length;
+      const pendR = ocFuera(o) ? 0 : its.filter(it => ocPend(it) > 0).length, dem = its.filter(it => ocDemorado(o, it)).length;
       const facs = [...new Set(its.flatMap(it => (it.fac || []).map(f => f.n)))];
       const llego = (S.ocAvisos || []).some(a => a.ocId === o.id);
       return `<tr class="click" onclick="if(event.target.type!=='checkbox')ir('ordenes',{abrir:'${o.id}'})">
@@ -6963,7 +6963,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-28 16:37';
+const VERSION_APP = '2026-12-28 16:39';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

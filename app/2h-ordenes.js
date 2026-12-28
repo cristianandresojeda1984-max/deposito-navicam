@@ -137,7 +137,7 @@ function tablaListaOC() {
     ${thOC('oc', 'OC')}${thOC('cli', 'Cliente')}${thOC('fecha', 'Fecha')}${thOC('ren', 'Renglones', 'der')}${thOC('pend', 'Pendiente', 'der')}${thOC('fac', 'Facturas')}${thOC('est', 'Estado')}</tr>
     ${l.map(o => {
       const e = ocEstado(o), its = o.items || [];
-      const pendR = its.filter(it => ocPend(it) > 0).length, dem = its.filter(it => ocDemorado(o, it)).length;
+      const pendR = ocFuera(o) ? 0 : its.filter(it => ocPend(it) > 0).length, dem = its.filter(it => ocDemorado(o, it)).length;
       const facs = [...new Set(its.flatMap(it => (it.fac || []).map(f => f.n)))];
       const llego = (S.ocAvisos || []).some(a => a.ocId === o.id);
       return `<tr class="click" onclick="if(event.target.type!=='checkbox')ir('ordenes',{abrir:'${o.id}'})">
