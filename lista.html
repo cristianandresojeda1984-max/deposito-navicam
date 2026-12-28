@@ -372,7 +372,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 09:09</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 09:36</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2622,11 +2622,12 @@ async function compraSeguir(cod, forzar) {
     }
   } finally { ivcCompra.siguiendo.delete(cod); compraPintar(cod); }
 }
-function compraAuto(cod) { if (!/^[A-Z0-9]{4,}$/i.test(cod || '') || esFraccionable(cod) || S.propios[cod]) return; const x = ivcCompra.res[cod]; if (x && x.estado !== 'pendiente') return; compraSeguir(cod); }
+function compraAuto(cod) { if (!/^[A-Z0-9]{4,}$/i.test(cod || '') || esFraccionable(cod) || S.propios[cod] || !S.precios[cod]) return;   // solo piezas de la lista de Iveco const x = ivcCompra.res[cod]; if (x && x.estado !== 'pendiente') return; compraSeguir(cod); }
 function compraOtraVez(cod) { ivcCompra.res[cod] = Object.assign({}, ivcCompra.res[cod] || {}, { estado: 'pendiente' }); compraPintar(cod); compraSeguir(cod, true); }
 function compraPintar(cod) { const e = document.getElementById('lpCompra'); if (e && lp.ficha === cod) e.innerHTML = compraHtml(cod); }
 function compraHtml(cod) {
   const x = ivcCompra.res[cod];
+  if (!S.precios[cod] && !(x && x.neto)) return '<span class="lp-chico">— No figura en la lista de Iveco</span>';
   const otra = `<button class="btn chico" style="margin-left:6px" title="Volver a buscar en CSPS" onclick="compraOtraVez('${esc(cod)}')">↻</button>`;
   if (!x || (x.estado === 'pendiente' && !x.neto)) return '<span class="lp-chico">⏳ Buscando en CSPS…</span>';
   if (x.estado === 'error') return `<span class="lp-chico">${esc(x.obs || 'No se pudo consultar')}</span>${otra}`;
@@ -6920,7 +6921,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-28 09:09';
+const VERSION_APP = '2026-12-28 09:36';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
