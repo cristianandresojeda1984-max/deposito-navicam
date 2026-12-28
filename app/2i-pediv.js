@@ -58,14 +58,15 @@ function vistaArmarPd() {
         <input class="in" id="pdVend" style="width:150px;padding:5px 8px;font-weight:bold" value="${esc(pdVendedor())}" list="pdVendList" onchange="pd.vend=this.value.trim().toUpperCase();this.value=pd.vend" title="Se pone en los renglones nuevos. Cambialo si carga otra persona desde esta PC.">
         <datalist id="pdVendList">${[...new Set(S.pediv.map(l => l.vend).filter(Boolean).map(v => v.toUpperCase()))].sort().map(v => `<option value="${esc(v)}">`).join('')}</datalist>
         <span class="muted" style="font-size:13px">${ab.length} renglones · ${cods} códigos · ${fmtCant(unid)} unidades</span></span>
-      <button class="btn verde" ${ab.length ? '' : 'disabled'} onclick="formCerrarPd()">✔ Cerrar pedido</button></div></div>
+      <span class="fila" style="gap:8px">${(n => n ? `<span class="pd-sin-guardar">● ${n} renglón${n === 1 ? '' : 'es'} sin guardar</span><button class="btn chico" onclick="descartarPd()" title="Volver a como estaba guardado">Descartar</button><button class="btn pri" onclick="guardarPd()" title="Guardar (Ctrl+S)">💾 Guardar</button>` : '')(pdSucias().length)}
+        <button class="btn verde" ${ab.length ? '' : 'disabled'} onclick="formCerrarPd()">✔ Cerrar pedido</button></span></div></div>
     <div class="panel" style="padding:0"><div class="tabla-scroll" id="pdGrid"><table class="t pd-t"><tr><th style="width:34px">#</th>${PD_COLS.map(c => `<th style="width:${c[2]}px">${c[1]}</th>`).join('')}<th>Descripción</th><th style="width:90px">Fecha</th><th style="width:34px"></th></tr>
-      ${rows.map((r, i) => `<tr class="${r.id ? '' : 'pd-nuevo'}" data-r="${i}"><td class="muted" style="text-align:center">${i + 1}</td>
+      ${rows.map((r, i) => `<tr class="${r.id ? '' : 'pd-nuevo'} ${r._sucio ? 'pd-sucio' : ''}" data-r="${i}"><td class="muted" style="text-align:center">${i + 1}</td>
         ${PD_COLS.map((c, k) => `<td><input class="pd-in ${c[0] === 'cant' ? 'der' : ''} ${c[0] === 'cod' ? 'num' : ''}" data-r="${i}" data-k="${k}" data-c="${c[0]}" value="${esc(r[c[0]] === undefined || r[c[0]] === null ? '' : r[c[0]])}" autocomplete="off" spellcheck="false"></td>`).join('')}
         <td class="muted pd-desc" style="font-size:12px">${esc(r.cod ? pdDesc(r.cod) || '¿código?' : '')}</td><td class="muted" style="font-size:12px">${r.fecha ? pdFecha(r.fecha) : ''}</td>
-        <td>${r.id ? `<button class="btn chico" title="Borrar renglón" onclick="borrarFilaPd(${i})">✕</button>` : ''}</td></tr>`).join('')}</table></div></div>
+        <td>${r.id || r._sucio ? `<button class="btn chico" title="${r.id ? 'Borrar renglón' : 'Limpiar renglón (no está guardado)'}" onclick="borrarFilaPd(${i})">✕</button>` : ''}</td></tr>`).join('')}</table></div></div>
     <div class="fila" style="margin-top:8px;gap:8px"><button class="btn" onclick="pd.blancos+=10;pd.rows.push(...Array.from({length:10},()=>({})));repintarGridPd()">＋ 10 renglones</button>
-      <span class="muted" style="font-size:12px">Enter baja · Tab cambia de columna · flechas para moverse · pegá desde Excel (cantidad, código, cliente, teléfono) en la columna Cant · cada renglón se guarda solo al salir</span></div>
+      <span class="muted" style="font-size:12px">Enter baja · Tab cambia de columna · flechas para moverse · pegá desde Excel (cantidad, código, cliente, teléfono) en la columna Cant · <b>nada se guarda hasta que toques 💾 Guardar</b> (o Ctrl+S)</span></div>
     <div id="pdSug" class="pd-sug" style="display:none"></div>`;
 }
 function repintarGridPd() { if (vista === 'pediv' && pd.tab === 'armar') { const y = (document.getElementById('pdGrid') || {}).scrollTop; pintar(); const g = document.getElementById('pdGrid'); if (g && y) g.scrollTop = y; } }
@@ -93,7 +94,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target; if (!el.classList || !el.classList.contains('pd-in')) return;
-  const r = pd.rows[+el.dataset.r]; r[el.dataset.c] = el.value; r._sucio = true;
+  const r = pd.rows[+el.dataset.r]; r[el.dataset.c] = el.value; if (!r._sucio) { r._sucio = true; const tr = el.closest('tr'); if (tr) tr.classList.add('pd-sucio'); pintarBarraPd(); }
   if (el.dataset.c === 'cod') { const td = el.closest('tr').querySelector('.pd-desc'); const c = limpiarCodigo(el.value); if (td) td.textContent = c ? pdDesc(c) || '¿código?' : ''; }
   if (el.dataset.c === 'cliente') sugerirClientePd(el); else cerrarSugPd();
 });
@@ -130,13 +131,12 @@ function soltarArrPd() {
   const idx = [];
   for (let i = a.r0 + 1; i <= a.hasta; i++) { const r = pd.rows[i]; if (!r) continue; r[a.c] = a.v; r._sucio = true; idx.push(i);
     if (a.c === 'cliente' && !r.tel) { const t = telDeCliente(a.v); if (t) r.tel = t; } }
-  repintarGridPd(); guardarVariasPd(idx);
-  aviso(`Copiado en ${idx.length} renglones`, 'ok');
+  repintarGridPd();
+  aviso(`Copiado en ${idx.length} renglones · falta tocar 💾 Guardar`, 'ok');
 }
-document.addEventListener('change', e => {
-  const el = e.target; if (!el.classList || !el.classList.contains('pd-in')) return;
-  setTimeout(() => guardarFilaPd(+el.dataset.r), el.dataset.c === 'cliente' ? 250 : 0);
-});
+// Ctrl+S guarda el pedido en armado
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S') && vista === 'pediv' && pd.tab === 'armar') { e.preventDefault(); guardarPd(); } });
+window.addEventListener('beforeunload', e => { if (pdSucias().length) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('paste', e => {
   const el = e.target; if (!el.classList || !el.classList.contains('pd-in')) return;
   const txt = (e.clipboardData || window.clipboardData).getData('text');
@@ -148,25 +148,46 @@ document.addEventListener('paste', e => {
   while (pd.rows.length < r0 + filas.length + 5) pd.rows.push({});
   filas.forEach((f, i) => { const r = pd.rows[r0 + i]; f.forEach((v, j) => { const c = PD_COLS[k0 + j]; if (c) r[c[0]] = String(v).trim(); }); r._sucio = true; });
   repintarGridPd();
-  guardarVariasPd(filas.map((f, i) => r0 + i));
+  aviso(`${filas.length} renglones pegados · revisalos y tocá 💾 Guardar`, 'ok');
 });
-// lo pegado se guarda de una sola vez (antes iba renglón por renglón y con muchos tardaba)
-async function guardarVariasPd(idx) {
-  const docs = [], filas = [];
+// ---- guardar: los cambios quedan solo en esta pantalla hasta tocar 💾 Guardar (todo de una vez)
+function pdSucias() { return (pd.rows || []).map((r, i) => r._sucio ? i : -1).filter(i => i >= 0); }
+function pintarBarraPd() { if (vista === 'pediv' && pd.tab === 'armar' && !document.querySelector('.pd-sin-guardar')) { const a = document.activeElement; const r = a && a.dataset && a.dataset.r, k = a && a.dataset && a.dataset.k; const pos = a ? [a.selectionStart, a.selectionEnd] : null; repintarGridPd(); if (r !== undefined && k !== undefined) { const el = celdaPd(+r, +k); if (el) { el.focus(); try { el.setSelectionRange(pos[0], pos[1]); } catch (e) {} } } } }
+function descartarPd() {
+  if (!confirm('¿Descartar los cambios sin guardar? Vuelve a como estaba guardado.')) return;
+  pd.rows = null; pd.blancos = 10; repintarGridPd(); aviso('Cambios descartados', 'ok');
+}
+async function guardarPd() {
+  const idx = pdSucias(); if (!idx.length) { aviso('No hay cambios para guardar', 'ok'); return true; }
+  const docs = [], filas = [], borrar = [], errores = [], raras = [];
   for (const i of idx) {
-    const r = pd.rows[i]; if (!r || !r._sucio) continue;
-    const cod = limpiarCodigo(r.cod || ''); if (!cod) continue;
-    let cant = Math.round(Number(String(r.cant || '').replace(',', '.'))); if (!(cant > 0)) cant = 1;
-    const doc = { id: r.id || 'pd' + uid(), ro: '', tipo: '', cant, cod, desc: pdDesc(cod), cliente: String(r.cliente || '').trim().toUpperCase(), tel: String(r.tel || '').trim(),
-      vend: String(r.vend || pdVendedor()).trim().toUpperCase(), fecha: r.fecha || hoyISO(), cerrado: '', modelo: '', chasis: '', obs: '', creado: r.creado || Date.now() + docs.length };
-    docs.push(doc); filas.push(r); r._sucio = false;
+    const r = pd.rows[i]; const cod = limpiarCodigo(r.cod || '');
+    if (!cod) { if (r.id) borrar.push(r); else { r._sucio = false; } continue; }   // renglón vaciado
+    const txt = String(r.cant === undefined || r.cant === null ? '' : r.cant).trim();
+    let cant = txt === '' ? 1 : Number(txt.replace(',', '.'));
+    if (!(cant > 0) || Math.round(cant) !== cant) { errores.push(`Renglón ${i + 1}: la cantidad "${txt}" no es un número entero`); continue; }
+    // cantidades que parecen un código pegado en la columna equivocada
+    if (cant > 500 || (txt.length >= 6 && limpiarCodigo(txt) === cod)) raras.push(`Renglón ${i + 1}: ${fmtCant(cant)} × ${cod}`);
+    docs.push({ id: r.id || 'pd' + uid(), ro: '', tipo: '', cant, cod, desc: pdDesc(cod), cliente: String(r.cliente || '').trim().toUpperCase(), tel: String(r.tel || '').trim(),
+      vend: String(r.vend || pdVendedor()).trim().toUpperCase(), fecha: r.fecha || hoyISO(), cerrado: '', modelo: '', chasis: '', obs: '', creado: r.creado || Date.now() + docs.length });
+    filas.push(r);
   }
-  if (!docs.length) return;
-  const res = await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `Pegados ${docs.length} renglones (${pdVendedor()})` } }, `Guardando ${docs.length} renglones…`, 90000);
-  if (!res) { filas.forEach(r => r._sucio = true); aviso('No se pudieron guardar los renglones pegados: tocá Cerrar pedido o editá uno para reintentar', 'err'); return; }
-  docs.forEach((d, k) => { Object.assign(filas[k], { id: d.id, cod: d.cod, cant: d.cant, cliente: d.cliente, vend: d.vend, fecha: d.fecha, creado: d.creado });
-    const j = S.pediv.findIndex(x => x.id === d.id); if (j === -1) S.pediv.push(d); else S.pediv[j] = d; });
-  guardar('pediv'); pintarAvisoPd(); repintarGridPd(); aviso(`${docs.length} renglones guardados`, 'ok');
+  if (errores.length) { aviso(errores.slice(0, 3).join(' · '), 'err'); return false; }
+  if (raras.length && !confirm(`Revisá estas cantidades, parecen muy grandes:\n\n${raras.slice(0, 8).join('\n')}\n\n¿Guardar igual?`)) return false;
+  if (borrar.length && !confirm(`${borrar.length} renglón${borrar.length === 1 ? '' : 'es'} quedó sin código y se va${borrar.length === 1 ? '' : 'n'} a borrar:\n\n${borrar.map(r => (S.pediv.find(x => x.id === r.id) || {}).cod || r.id).join(', ')}\n\n¿Seguir?`)) return false;
+  if (docs.length) {
+    const res = await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `Guardados ${docs.length} renglones (${pdVendedor()}): ${docs.slice(0, 6).map(d => d.cant + ' × ' + d.cod).join(', ')}${docs.length > 6 ? '…' : ''}` } }, `Guardando ${docs.length} renglón${docs.length === 1 ? '' : 'es'}…`, 90000);
+    if (!res) { aviso('No se pudo guardar: los cambios siguen en pantalla, probá de nuevo', 'err'); return false; }
+    docs.forEach((d, k) => { Object.assign(filas[k], { id: d.id, cod: d.cod, cant: d.cant, cliente: d.cliente, tel: d.tel, vend: d.vend, fecha: d.fecha, creado: d.creado, _sucio: false });
+      const j = S.pediv.findIndex(x => x.id === d.id); if (j === -1) S.pediv.push(d); else S.pediv[j] = d; });
+  }
+  for (const r of borrar) {
+    if (!await remoto({ tipo: 'borrarDoc', tabla: 'pediv', docId: r.id, reg: { tipo: 'Pedido diario', detalle: `Renglón borrado (quedó sin código): ${r.id}` } }, 'Borrando…')) continue;
+    S.pediv = S.pediv.filter(x => x.id !== r.id); pd.rows = pd.rows.filter(x => x !== r);
+  }
+  guardar('pediv'); pintarAvisoPd(); repintarGridPd();
+  aviso(`Pedido guardado${docs.length ? ` · ${docs.length} renglón${docs.length === 1 ? '' : 'es'}` : ''}${borrar.length ? ` · ${borrar.length} borrado${borrar.length === 1 ? '' : 's'}` : ''}`, 'ok');
+  return true;
 }
 // sugerencias de clientes (base de clientes + clientes de la app + los que ya pidieron)
 let _pdNombres = null, _pdNombresVer = null;
@@ -196,32 +217,12 @@ function elegirSugPd(i) {
   if (!pd.sug) return; const n = pd.sug.l[i], el = pd.sug.el; const r = pd.rows[+el.dataset.r];
   r.cliente = n; el.value = n; r._sucio = true;
   if (!r.tel) { const t = telDeCliente(n); if (t) { r.tel = t; const c = celdaPd(+el.dataset.r, 3); if (c) c.value = t; } }
-  cerrarSugPd(); guardarFilaPd(+el.dataset.r);
+  const tr = el.closest('tr'); if (tr) tr.classList.add('pd-sucio'); cerrarSugPd(); pintarBarraPd();
 }
 function cerrarSugPd() { pd.sug = null; const b = document.getElementById('pdSug'); if (b) b.style.display = 'none'; }
-const _pdGuardando = new Set();
-async function guardarFilaPd(i, sinPintar) {
-  const r = pd.rows && pd.rows[i]; if (!r || !r._sucio) return;
-  const cod = limpiarCodigo(r.cod || '');
-  if (!cod) { if (!r.id) return; }   // renglón vacío sin guardar: nada
-  const cant = Math.round(Number(String(r.cant || '').replace(',', '.')));
-  if (cod && !(cant > 0)) { if (String(r.cant || '').trim() === '') { r.cant = 1; const c = celdaPd(i, 0); if (c) c.value = 1; } else { aviso(`Renglón ${i + 1}: la cantidad tiene que ser un número entero`, 'err'); return; } }
-  if (_pdGuardando.has(i)) { setTimeout(() => guardarFilaPd(i, sinPintar), 300); return; }
-  _pdGuardando.add(i);
-  try {
-    r._sucio = false;
-    const nuevo = !r.id;
-    const doc = { id: r.id || 'pd' + uid(), ro: '', tipo: '', cant: Math.round(Number(r.cant)) || 1, cod, desc: pdDesc(cod), cliente: String(r.cliente || '').trim().toUpperCase(), tel: String(r.tel || '').trim(),
-      vend: String(r.vend || pdVendedor()).trim().toUpperCase(), fecha: r.fecha || hoyISO(), cerrado: '', modelo: '', chasis: '', obs: '', creado: r.creado || Date.now() };
-    const res = await remoto({ tipo: 'guardarDoc', tabla: 'pediv', doc, reg: { tipo: 'Pedido diario', detalle: `${nuevo ? 'Nuevo renglón' : 'Renglón editado'}: ${doc.cant} × ${doc.cod} · ${doc.cliente || 'sin cliente'} (${doc.vend})` } });
-    if (!res) { r._sucio = true; return; }
-    Object.assign(r, { id: doc.id, cod: doc.cod, cant: doc.cant, cliente: doc.cliente, vend: doc.vend, fecha: doc.fecha, creado: doc.creado });
-    const k = S.pediv.findIndex(x => x.id === doc.id); if (k === -1) S.pediv.push(doc); else S.pediv[k] = doc; guardar('pediv'); pintarAvisoPd();
-    if (!sinPintar && nuevo) { const tr = document.querySelector(`tr[data-r="${i}"]`); if (tr) { tr.classList.remove('pd-nuevo'); const v = tr.querySelector('[data-c="vend"]'); if (v && !v.value) v.value = doc.vend; const f = tr.children[PD_COLS.length + 2]; if (f) f.textContent = pdFecha(doc.fecha); } }
-  } finally { _pdGuardando.delete(i); }
-}
 async function borrarFilaPd(i) {
-  const r = pd.rows[i]; if (!r || !r.id) return;
+  const r = pd.rows[i]; if (!r) return;
+  if (!r.id) { pd.rows.splice(i, 1); repintarGridPd(); return; }   // no estaba guardado: solo se limpia
   if (!confirm(`¿Borrar el renglón ${i + 1} (${r.cant} × ${r.cod}, ${r.cliente || 'sin cliente'})?`)) return;
   if (!await remoto({ tipo: 'borrarDoc', tabla: 'pediv', docId: r.id, reg: { tipo: 'Pedido diario', detalle: `Renglón borrado: ${r.cant} × ${r.cod} · ${r.cliente || ''}` } }, 'Borrando…')) return;
   S.pediv = S.pediv.filter(x => x.id !== r.id); guardar('pediv'); pintarAvisoPd(); pd.rows.splice(i, 1); repintarGridPd();
@@ -229,8 +230,10 @@ async function borrarFilaPd(i) {
 
 // ---------- cerrar ----------
 async function formCerrarPd() {
-  const sucias = (pd.rows || []).map((r, i) => r._sucio ? i : -1).filter(i => i >= 0);
-  for (const i of sucias) await guardarFilaPd(i, true);
+  if (pdSucias().length) {
+    if (!confirm('Hay cambios sin guardar. ¿Guardarlos antes de cerrar el pedido?\n\n(Cancelar: no cierra el pedido)')) return;
+    if (!await guardarPd()) return;
+  }
   const ab = pdAbiertos();
   if (!ab.length) { aviso('No hay renglones para cerrar', 'err'); return; }
   const sinCli = ab.filter(l => !l.cliente).length, sinDesc = ab.filter(l => !pdDesc(l.cod)).length;
