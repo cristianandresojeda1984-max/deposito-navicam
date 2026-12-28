@@ -178,7 +178,7 @@ async function compraSeguir(cod, forzar) {
     }
   } finally { ivcCompra.siguiendo.delete(cod); compraPintar(cod); }
 }
-function compraAuto(cod) { if (!/^[A-Z0-9]{4,}$/i.test(cod || '') || esFraccionable(cod) || S.propios[cod] || !S.precios[cod]) return;   // solo piezas de la lista de Iveco const x = ivcCompra.res[cod]; if (x && x.estado !== 'pendiente') return; compraSeguir(cod); }
+function compraAuto(cod) { if (!/^[A-Z0-9]{4,}$/i.test(cod || '') || esFraccionable(cod) || S.propios[cod] || !S.precios[cod]) return;   /* solo piezas de la lista de Iveco */ const x = ivcCompra.res[cod]; if (x && x.estado !== 'pendiente') return; compraSeguir(cod); }
 function compraOtraVez(cod) { ivcCompra.res[cod] = Object.assign({}, ivcCompra.res[cod] || {}, { estado: 'pendiente' }); compraPintar(cod); compraSeguir(cod, true); }
 function compraPintar(cod) { const e = document.getElementById('lpCompra'); if (e && lp.ficha === cod) e.innerHTML = compraHtml(cod); }
 function compraHtml(cod) {
