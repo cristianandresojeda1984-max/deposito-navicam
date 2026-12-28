@@ -13,9 +13,8 @@ function rvUnidades(cod) { return rvVigentes(cod).reduce((a, r) => a + (Number(r
 // ---------- en la ficha de la Lista de precios ----------
 function rvBadgeFicha(cod) {
   const l = rvVigentes(cod), ll = rvLlegados(cod); if (!l.length && !ll.length) return '';
-  const venc = l.some(r => rvEstado(r) === 'vencida'), u = rvUnidades(cod);
-  const nombres = [...new Set(l.map(r => r.cliente).concat(ll.map(x => x.cliente)))].join(', ');
-  return `<button class="rv-badge ${venc ? 'rv-venc' : ''}" onclick="verReservasCod('${esc(cod)}')" title="Ver lo reservado">🔖 Reservado${u ? ' ' + fmtCant(u) + ' u.' : ''} · ${esc(nombres.slice(0, 70))}${ll.length ? ' · llegó pedido' : ''}${venc ? ' · vencida' : ''}</button>`;
+  const venc = l.some(r => rvEstado(r) === 'vencida');
+  return `<button class="rv-badge ${venc ? 'rv-venc' : ''}" onclick="verReservasCod('${esc(cod)}')" title="${venc ? 'Hay una reserva vencida · ' : ''}Tocá para ver las reservas">🔖 Reservado</button>`;
 }
 function verReservasCod(cod) {
   const l = rvVigentes(cod);

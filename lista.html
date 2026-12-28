@@ -378,7 +378,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 17:30</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 17:32</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -4570,9 +4570,8 @@ function rvUnidades(cod) { return rvVigentes(cod).reduce((a, r) => a + (Number(r
 // ---------- en la ficha de la Lista de precios ----------
 function rvBadgeFicha(cod) {
   const l = rvVigentes(cod), ll = rvLlegados(cod); if (!l.length && !ll.length) return '';
-  const venc = l.some(r => rvEstado(r) === 'vencida'), u = rvUnidades(cod);
-  const nombres = [...new Set(l.map(r => r.cliente).concat(ll.map(x => x.cliente)))].join(', ');
-  return `<button class="rv-badge ${venc ? 'rv-venc' : ''}" onclick="verReservasCod('${esc(cod)}')" title="Ver lo reservado">🔖 Reservado${u ? ' ' + fmtCant(u) + ' u.' : ''} · ${esc(nombres.slice(0, 70))}${ll.length ? ' · llegó pedido' : ''}${venc ? ' · vencida' : ''}</button>`;
+  const venc = l.some(r => rvEstado(r) === 'vencida');
+  return `<button class="rv-badge ${venc ? 'rv-venc' : ''}" onclick="verReservasCod('${esc(cod)}')" title="${venc ? 'Hay una reserva vencida · ' : ''}Tocá para ver las reservas">🔖 Reservado</button>`;
 }
 function verReservasCod(cod) {
   const l = rvVigentes(cod);
@@ -7113,7 +7112,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-28 17:30';
+const VERSION_APP = '2026-12-28 17:32';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
