@@ -163,7 +163,7 @@ function lpFicha() {
   const etq = etiquetasArticulo(a);
   el.innerHTML = `
     <div class="lp-caja lp-enc" style="position:relative">
-      ${stockSantoTome(cod) !== null ? `<div class="lp-sto" title="Stock en el depósito de Santo Tomé (del último Excel con las dos sucursales)"><span class="lp-k">Stock Santo Tomé</span> <b>${fmt(stockSantoTome(cod), 0)}</b></div>` : ''}
+      ${(n => n === null ? '' : `<div class="lp-sto ${n > 0 && !(numStock(a.stock) > 0) ? 'lp-sto-ok' : ''}" title="Stock en el depósito de Santo Tomé (del último Excel con las dos sucursales)">${n > 0 && !(numStock(a.stock) > 0) ? `✔ Santo Tomé tiene <b>${fmt(n, 0)}</b> · se puede pedir allá` : `<span class="lp-k">Stock Santo Tomé</span> <b>${fmt(n, 0)}</b>`}</div>`)(stockSantoTome(cod))}
       <div class="lp-r"><span class="lp-k">Artículo</span><span class="lp-s">:</span><span class="lp-v lp-cod">${esc(cod)}</span></div>
       ${lp.editNombre ? `<div class="lp-descg fila" style="gap:6px;flex-wrap:wrap"><input class="in" id="lpNomIn" style="flex:1;min-width:200px" value="${esc(a.desc)}" onkeydown="if(event.key==='Enter')guardarNombreLista('${esc(cod)}');if(event.key==='Escape'){lp.editNombre=false;lpFicha()}">
           <button class="btn pri chico" onclick="guardarNombreLista('${esc(cod)}')">Guardar</button><button class="btn chico" onclick="lp.editNombre=false;lpFicha()">Cancelar</button>

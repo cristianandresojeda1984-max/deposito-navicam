@@ -330,6 +330,8 @@ table.tsel th[data-c]{cursor:s-resize}
 .lp-sto{position:absolute;right:14px;top:12px;font-size:14px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
 .lp-sto b{color:var(--amber);font-size:16px;margin-left:4px}
 @media (max-width:700px){.lp-sto{position:static;display:inline-block;margin-bottom:6px}}
+.lp-sto.lp-sto-ok{border:2px solid var(--green);background:rgba(40,180,100,.15);color:var(--green);font-weight:600}
+.lp-sto.lp-sto-ok b{color:var(--green)}
 
 </style>
 <script src="lib/xlsx.full.min.js"></script>
@@ -370,7 +372,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 09:03</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 09:09</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2171,7 +2173,7 @@ function lpFicha() {
   const etq = etiquetasArticulo(a);
   el.innerHTML = `
     <div class="lp-caja lp-enc" style="position:relative">
-      ${stockSantoTome(cod) !== null ? `<div class="lp-sto" title="Stock en el depósito de Santo Tomé (del último Excel con las dos sucursales)"><span class="lp-k">Stock Santo Tomé</span> <b>${fmt(stockSantoTome(cod), 0)}</b></div>` : ''}
+      ${(n => n === null ? '' : `<div class="lp-sto ${n > 0 && !(numStock(a.stock) > 0) ? 'lp-sto-ok' : ''}" title="Stock en el depósito de Santo Tomé (del último Excel con las dos sucursales)">${n > 0 && !(numStock(a.stock) > 0) ? `✔ Santo Tomé tiene <b>${fmt(n, 0)}</b> · se puede pedir allá` : `<span class="lp-k">Stock Santo Tomé</span> <b>${fmt(n, 0)}</b>`}</div>`)(stockSantoTome(cod))}
       <div class="lp-r"><span class="lp-k">Artículo</span><span class="lp-s">:</span><span class="lp-v lp-cod">${esc(cod)}</span></div>
       ${lp.editNombre ? `<div class="lp-descg fila" style="gap:6px;flex-wrap:wrap"><input class="in" id="lpNomIn" style="flex:1;min-width:200px" value="${esc(a.desc)}" onkeydown="if(event.key==='Enter')guardarNombreLista('${esc(cod)}');if(event.key==='Escape'){lp.editNombre=false;lpFicha()}">
           <button class="btn pri chico" onclick="guardarNombreLista('${esc(cod)}')">Guardar</button><button class="btn chico" onclick="lp.editNombre=false;lpFicha()">Cancelar</button>
@@ -4609,7 +4611,7 @@ function tablaBorrador(b, cli) {
         ${l.manual ? `<span class="tag t-amber" title="Escala del cliente: ${dc.pct}%">manual <a href="#" style="color:inherit" onclick="volverEscala(${i});return false">↺</a></span>` : ''}</td>
       <td class="der num">${plata(l.unit)}</td>
       <td class="der num">${plata(l.sub)}</td>
-      <td style="font-size:12px">${a.stock !== null ? `<span class="${Number(a.stock) >= l.cant ? '' : 'muted'}">${esc(a.stock)} u. · ${esc(a.ubic)}</span>` : '<span class="muted">sin stock en depósito</span>'}${a.sobre ? ` <span class="muted">+${a.sobre} sobre stock</span>` : ''}<br>
+      <td style="font-size:12px">${a.stock !== null ? `<span class="${Number(a.stock) >= l.cant ? '' : 'muted'}">${esc(a.stock)} u. · ${esc(a.ubic)}</span>` : '<span class="muted">sin stock en depósito</span>'}${a.sobre ? ` <span class="muted">+${a.sobre} sobre stock</span>` : ''}${(n => n !== null && n > 0 && !(Number(a.stock) >= l.cant) ? ` <span class="tag t-green" title="Stock en el depósito de Santo Tomé: se puede pedir allá">Santo Tomé: ${fmt(n, 0)}</span>` : '')(stockSantoTome(l.cod))}<br>
         ${a.enLista || marca !== 'IVECO' ? (a.repos ? etiquetasArticulo({ ...a, enLista: true }) : '') : etiquetasArticulo(a)}
         ${bloqueDispo(l, i)}</td>
       <td><button class="btn chico rojo" onclick="quitarLinea(${i})" title="Quitar este artículo del presupuesto">🗑 Quitar</button></td></tr>`;
@@ -6918,7 +6920,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-28 09:03';
+const VERSION_APP = '2026-12-28 09:09';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

@@ -99,7 +99,7 @@ function tablaBorrador(b, cli) {
         ${l.manual ? `<span class="tag t-amber" title="Escala del cliente: ${dc.pct}%">manual <a href="#" style="color:inherit" onclick="volverEscala(${i});return false">↺</a></span>` : ''}</td>
       <td class="der num">${plata(l.unit)}</td>
       <td class="der num">${plata(l.sub)}</td>
-      <td style="font-size:12px">${a.stock !== null ? `<span class="${Number(a.stock) >= l.cant ? '' : 'muted'}">${esc(a.stock)} u. · ${esc(a.ubic)}</span>` : '<span class="muted">sin stock en depósito</span>'}${a.sobre ? ` <span class="muted">+${a.sobre} sobre stock</span>` : ''}<br>
+      <td style="font-size:12px">${a.stock !== null ? `<span class="${Number(a.stock) >= l.cant ? '' : 'muted'}">${esc(a.stock)} u. · ${esc(a.ubic)}</span>` : '<span class="muted">sin stock en depósito</span>'}${a.sobre ? ` <span class="muted">+${a.sobre} sobre stock</span>` : ''}${(n => n !== null && n > 0 && !(Number(a.stock) >= l.cant) ? ` <span class="tag t-green" title="Stock en el depósito de Santo Tomé: se puede pedir allá">Santo Tomé: ${fmt(n, 0)}</span>` : '')(stockSantoTome(l.cod))}<br>
         ${a.enLista || marca !== 'IVECO' ? (a.repos ? etiquetasArticulo({ ...a, enLista: true }) : '') : etiquetasArticulo(a)}
         ${bloqueDispo(l, i)}</td>
       <td><button class="btn chico rojo" onclick="quitarLinea(${i})" title="Quitar este artículo del presupuesto">🗑 Quitar</button></td></tr>`;
