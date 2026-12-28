@@ -375,7 +375,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 11:53</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 11:59</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -3656,9 +3656,9 @@ function telDeCliente(nombre) {
 // ================== vista ==================
 VISTAS.pediv = function (op) {
   const ab = pdAbiertos();
-  const t = (k, txt) => `<button class="btn ${pd.tab === k ? 'pri' : ''}" onclick="pd.tab='${k}';pd.rows=null;pintar()">${txt}</button>`;
+  const t = (k, txt) => `<button class="btn ${pd.tab === k ? 'pri' : ''}" onclick="pd.tab='${k}';if(!pdSucias().length)pd.rows=null;pintar()">${txt}</button>`;
   main(`<div class="cab"><div><h1>Pedidos a Iveco</h1><p>El pedido diario se arma entre todos; al cerrarlo lleva el RO, se baja el TXT para el portal y la hoja para imprimir.</p></div>
-    <div class="acciones">${t('armar', `Pedido en armado (${ab.length})`)}${t('cerrados', 'Pedidos cerrados')}</div></div>
+    <div class="acciones"><button class="btn rojo" onclick="formMaquinaParada()" title="Pedido aparte con el número siguiente, sin pasar por el pedido en armado">🚨 Pedir máquina parada</button>${t('armar', `Pedido en armado (${ab.length})`)}${t('cerrados', 'Pedidos cerrados')}</div></div>
     ${'Notification' in window && Notification.permission === 'default' ? `<div class="panel" style="margin-bottom:12px;padding:8px 12px"><div class="fila" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-size:13px">🔔 ¿Querés que Windows te avise cuando llegue lo que pediste${usuarioActual() ? ` (${esc(usuarioActual())})` : ''}, aunque estés en otra ventana?</span><button class="btn chico" onclick="activarNotifPd()">Activar avisos</button></div></div>` : ''}
     ${bannerPdAvisos()}
     <div id="pdCuerpo">${pd.tab === 'armar' ? vistaArmarPd() : vistaCerradosPd()}</div>`);
@@ -3935,7 +3935,7 @@ function imprimirPd(ro) {
   doc.text(`${tipo} - ${TIPOS_PD[tipo] || ''}  ·  cerrado el ${pdFecha(l[0].cerrado)}  ·  ${l.length} renglones  ·  ${fmtCant(l.reduce((a, x) => a + (Number(x.cant) || 0), 0))} unidades`, 40, 62);
   doc.text(S.ajustes.empresa || 'Navicam', W - 40, 46, { align: 'right' }); doc.setTextColor(0);
   let y = 72;
-  if (mp && (l[0].modelo || l[0].chasis)) { doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(`MÁQUINA PARADA · Modelo: ${l[0].modelo || '-'} · Chasis: ${l[0].chasis || '-'}`, 40, 82); y = 90; }
+  if (mp && (l[0].modelo || l[0].chasis)) { doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(`MÁQUINA PARADA · Modelo: ${l[0].modelo || '-'} · Chasis/patente: ${l[0].chasis || '-'}${l[0].destino ? ' · ' + l[0].destino : ''}${l[0].nroCli ? ' · Cliente N° ' + l[0].nroCli : ''}`, 40, 82); y = 90; }
   doc.autoTable(Object.assign({}, ESTILO_TABLA, {
     startY: y, head: [['Cliente', 'Teléfono / OC', 'Cant', 'Código', 'Descripción', 'Vendedor', 'Fecha']],
     body: l.map(x => [x.cliente || '—', x.tel || '', fmtCant(x.cant), x.cod, x.desc || pdDesc(x.cod), x.vend || '', pdFecha(x.fecha)]),
@@ -3951,18 +3951,29 @@ function imprimirPd(ro) {
 // ---------- máquina parada ----------
 function formMaquinaParada() {
   abrirModal(`<h3 style="margin-top:0">🚨 Pedido de máquina parada</h3>
+    <p class="muted" style="margin:-4px 0 10px;font-size:13px">Va aparte, con el número siguiente: no toca el pedido en armado (ese toma el número que siga cuando se cierre).</p>
     <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:10px">
       <div class="campo"><span class="lbl">N° de pedido</span><input class="in" id="mpRO" value="${proximoRO()}" style="font-weight:bold"></div>
+      <div class="campo"><span class="lbl">N° de cliente *</span><input class="in num" id="mpNro" inputmode="numeric" oninput="mpBuscarCli()" autocomplete="off"></div>
+      <div class="campo"><span class="lbl">Cliente</span><input class="in" id="mpCli" list="mpCliList" oninput="mpCompletarTel()" placeholder="se completa con el N°"><datalist id="mpCliList"></datalist></div>
       <div class="campo"><span class="lbl">Modelo *</span><input class="in" id="mpModelo"></div>
-      <div class="campo"><span class="lbl">N° de chasis *</span><input class="in" id="mpChasis"></div>
-      <div class="campo" style="grid-column:span 2"><span class="lbl">Cliente *</span><input class="in" id="mpCli" list="mpCliList" oninput="mpCompletarTel()"><datalist id="mpCliList"></datalist></div>
-      <div class="campo"><span class="lbl">Teléfono / OC</span><input class="in" id="mpTel"></div>
+      <div class="campo"><span class="lbl">N° de chasis o patente *</span><input class="in" id="mpChasis" style="text-transform:uppercase"></div>
+      <div class="campo"><span class="lbl">Teléfono (opcional)</span><input class="in" id="mpTel"></div>
+      <div class="campo"><span class="lbl">Taller / Mostrador *</span><div class="fila" style="gap:6px" id="mpDest">
+        <button type="button" class="btn" data-v="Taller" onclick="mpDestino(this)">🔧 Taller</button><button type="button" class="btn" data-v="Mostrador" onclick="mpDestino(this)">🏪 Mostrador</button></div></div>
       <div class="campo"><span class="lbl">Vendedor</span><input class="in" id="mpVend" value="${esc(pdVendedor())}"></div>
       <div class="campo"><span class="lbl">Tipo</span><select class="in" id="mpTipo"><option value="1" selected>1 - Máquina parada</option><option value="0">0 - VOR</option></select></div></div>
     <div class="campo" style="margin-top:10px"><span class="lbl">Artículos: cantidad y código (uno por renglón)</span>
       <textarea class="in" id="mpRen" rows="4" style="font-family:monospace" placeholder="1&#9;5802458967"></textarea></div>
     <div class="fila" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn rojo" onclick="guardarMaquinaParada()">Guardar pedido</button></div>`);
-  setTimeout(() => document.getElementById('mpModelo').focus(), 50);
+  setTimeout(() => document.getElementById('mpNro').focus(), 50);
+}
+function mpDestino(b) { document.querySelectorAll('#mpDest .btn').forEach(x => x.classList.toggle('pri', x === b)); document.getElementById('mpDest').dataset.v = b.dataset.v; }
+function mpBuscarCli() {
+  const n = String(document.getElementById('mpNro').value || '').trim(); if (!n) return;
+  const c = (S.cliBase || []).find(x => String(x[0]).trim().replace(/^0+/, '') === n.replace(/^0+/, ''));
+  const el = document.getElementById('mpCli');
+  if (c) { el.value = String(c[1] || '').trim(); mpCompletarTel(); }
 }
 function mpCompletarTel() {
   const v = document.getElementById('mpCli').value; const dl = document.getElementById('mpCliList'); const q = normalizar(v);
@@ -3971,16 +3982,22 @@ function mpCompletarTel() {
 }
 async function guardarMaquinaParada() {
   const g = id => document.getElementById(id).value.trim();
-  const ro = g('mpRO').toUpperCase().replace(/\s+/g, ''), modelo = g('mpModelo'), chasis = g('mpChasis').toUpperCase(), cli = g('mpCli').toUpperCase();
-  if (!ro || !modelo || !chasis || !cli) { aviso('Completá N° de pedido, modelo, chasis y cliente', 'err'); return; }
+  const ro = g('mpRO').toUpperCase().replace(/\s+/g, ''), nro = g('mpNro'), modelo = g('mpModelo'), chasis = g('mpChasis').toUpperCase(), cli = g('mpCli').toUpperCase();
+  const destino = document.getElementById('mpDest').dataset.v || '';
+  const faltan = [!ro && 'N° de pedido', !nro && 'N° de cliente', !modelo && 'modelo', !chasis && 'chasis o patente', !destino && 'Taller / Mostrador'].filter(Boolean);
+  if (faltan.length) { aviso('Falta completar: ' + faltan.join(', '), 'err'); return; }
   const ren = renglones(g('mpRen')).map(x => x.trim()).filter(Boolean).map(x => { const p = x.split(/[\t;\s]+/); return p.length > 1 ? { cant: Math.round(Number(p[0])) || 1, cod: limpiarCodigo(p[1]) } : { cant: 1, cod: limpiarCodigo(p[0]) }; }).filter(x => x.cod);
   if (!ren.length) { aviso('Cargá al menos un artículo', 'err'); return; }
+  const raras = ren.filter(x => x.cant > 500 || String(x.cant) === x.cod);
+  if (raras.length && !confirm(`Revisá estas cantidades, parecen muy grandes:\n\n${raras.map(x => x.cant + ' × ' + x.cod).join('\n')}\n\n¿Guardar igual?`)) return;
   if (S.pediv.some(l => l.ro === ro) && !confirm(`El ${ro} ya se usó. ¿Usarlo igual?`)) return;
   const tipo = g('mpTipo'), hoy = hoyISO();
-  const docs = ren.map(x => ({ id: 'pd' + uid(), ro, tipo, cant: x.cant, cod: x.cod, desc: pdDesc(x.cod), cliente: cli, tel: g('mpTel'), vend: (g('mpVend') || pdVendedor()).toUpperCase(), fecha: hoy, cerrado: hoy, modelo, chasis, obs: '', creado: Date.now() }));
-  if (!await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `${TIPOS_PD[tipo]} ${ro}: ${cli} · ${modelo} ${chasis} · ${docs.length} artículos` } }, 'Guardando…', 60000)) return;
+  const docs = ren.map((x, k) => ({ id: 'pd' + uid(), ro, tipo, cant: x.cant, cod: x.cod, desc: pdDesc(x.cod), cliente: cli || ('CLIENTE ' + nro), tel: g('mpTel'), vend: (g('mpVend') || pdVendedor()).toUpperCase(), fecha: hoy, cerrado: hoy, modelo, chasis, obs: '', creado: Date.now() + k, nroCli: nro, destino }));
+  if (!await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `${TIPOS_PD[tipo]} ${ro}: ${nro} ${cli} · ${destino} · ${modelo} ${chasis} · ${docs.length} artículos` } }, 'Guardando…', 60000)) return;
   S.pediv.push(...docs); guardar('pediv'); cerrarModal(); pd.tab = 'cerrados'; pintar(); aviso(`${TIPOS_PD[tipo]} guardada como ${ro}`, 'ok');
 }
+// texto de máquina parada para listas y hoja: modelo · chasis/patente · taller o mostrador · N° cliente
+function mpInfo(l) { return [l.modelo, l.chasis, l.destino, l.nroCli ? 'Cliente N° ' + l.nroCli : ''].filter(Boolean).join(' · '); }
 
 // ---------- pedidos cerrados ----------
 function pedidosCerrados() {
@@ -4007,7 +4024,7 @@ function vistaCerradosPd() {
     ${l.slice(0, lim).map(p => { const cls = [...new Set(p.l.map(x => x.cliente).filter(Boolean))];
       const hits = n.length >= 2 && !normalizar(p.ro).includes(n) ? p.l.filter(x => lineaCoincidePd(x, n, c, dig)) : [];
       return `<tr><td class="num"><b>${esc(p.ro)}</b></td>
-      <td>${p.tipo === '1' ? '<span class="tag t-red">🚨 Máquina parada</span>' : esc(TIPOS_PD[p.tipo] || p.tipo || '—')}${p.l[0].modelo || p.l[0].chasis ? `<div class="muted" style="font-size:11px">${esc(p.l[0].modelo)} · ${esc(p.l[0].chasis)}</div>` : ''}</td>
+      <td>${p.tipo === '1' ? '<span class="tag t-red">🚨 Máquina parada</span>' : esc(TIPOS_PD[p.tipo] || p.tipo || '—')}${p.l[0].modelo || p.l[0].chasis ? `<div class="muted" style="font-size:11px">${esc(mpInfo(p.l[0]))}</div>` : ''}</td>
       <td>${pdFecha(p.cerrado)}</td><td class="der">${p.l.length}</td><td style="white-space:nowrap">${(r => !r.tot ? '<span class="muted">—</span>' : r.completo ? `<span class="tag t-green">✅ completo</span>${r.ent < r.tot ? `<div class="muted" style="font-size:11px">${r.ent} de ${r.tot} entregados</div>` : ''}` : `<b>${r.lle}</b> de ${r.tot}${r.dem ? ` <span class="tag t-red">${r.dem} demorados</span>` : ''}`)(pdResumenRO(p.l))}</td>
       <td style="font-size:12px">${esc(cls.slice(0, 4).join(', '))}${cls.length > 4 ? ` y ${cls.length - 4} más` : ''}${hits.length ? `<div style="margin-top:3px">${hits.slice(0, 4).map(x => `<span class="tag t-amber">${fmtCant(x.cant)} × ${esc(x.cod || 'pedido entero')} · ${esc(x.cliente || '—')}</span>`).join(' ')}${hits.length > 4 ? ` <span class="muted">y ${hits.length - 4} más</span>` : ''}</div>` : ''}</td>
       <td style="white-space:nowrap"><button class="btn chico" onclick="verPedidoPd('${esc(p.ro)}',false,${hits.length ? 'pd.qc' : "''"})">Ver</button> <button class="btn chico" onclick="imprimirPd('${esc(p.ro)}')">🖨 Imprimir</button> <button class="btn chico" onclick="bajarTxtPd('${esc(p.ro)}')">TXT</button>
@@ -4037,7 +4054,7 @@ function resHistPd() {
   return `<div class="muted" style="margin-bottom:6px">${l.length} renglones${l.length > 300 ? ' (se muestran 300)' : ''}</div><div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t">
     <tr><th>Pedido</th><th>Fecha</th><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado</th><th title="El cliente lo retiró">Entregado</th></tr>
     ${l.slice(0, 300).map(x => { return `<tr><td class="num"><b>${esc(x.ro)}</b>${x.tipo === '1' ? ' <span class="tag t-red">MP</span>' : ''}</td><td>${pdFecha(x.fecha)}</td><td class="der">${fmtCant(x.cant)}</td>
-      <td>${x.cod ? `<span class="num" style="color:var(--amber)">${esc(x.cod)}</span><div class="muted" style="font-size:11px">${esc(x.desc || pdDesc(x.cod))}</div>` : '<span class="muted" style="font-size:12px">Pedido entero</span>'}</td><td>${esc(x.cliente || '—')}${x.modelo ? `<div class="muted" style="font-size:11px">${esc(x.modelo)} · ${esc(x.chasis)}</div>` : ''}</td>
+      <td>${x.cod ? `<span class="num" style="color:var(--amber)">${esc(x.cod)}</span><div class="muted" style="font-size:11px">${esc(x.desc || pdDesc(x.cod))}</div>` : '<span class="muted" style="font-size:12px">Pedido entero</span>'}</td><td>${esc(x.cliente || '—')}${x.modelo ? `<div class="muted" style="font-size:11px">${esc(mpInfo(x))}</div>` : ''}</td>
       <td>${esc(x.tel || '')}</td><td>${esc(x.vend || '')}</td><td style="font-size:12px;min-width:160px">${estadoPdHtml(x, true)}</td><td style="text-align:center">${x.cod ? `<input type="checkbox" ${x.entr ? 'checked' : ''} onchange="entregarPd('${x.id}',this.checked)">` : ''}</td></tr>`; }).join('')}</table></div></div>`;
 }
 // estado en Iveco de lo que se está viendo (máx. 150 renglones; si hay respuesta de menos de 2 horas, no va a Iveco)
@@ -4204,7 +4221,7 @@ function verPedidoPd(ro, repintar, q) {
   const sinEnt = l.filter(x => (x.llego) && !x.entr).map(x => x.id);
   const html = `<div data-pdver="${esc(ro)}"><div class="fila" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Pedido ${esc(ro)} <span class="muted" style="font-size:14px;font-weight:normal">${tipo === '1' ? '🚨 Máquina parada' : esc(TIPOS_PD[tipo] || tipo || '')} · cerrado el ${pdFecha(l[0].cerrado || l[0].fecha)}</span></h3>
       <span class="fila" style="gap:6px"><button class="btn chico" onclick="imprimirPd('${esc(ro)}')">🖨 Imprimir</button><button class="btn chico" onclick="bajarTxtPd('${esc(ro)}')">TXT</button><button class="btn chico" onclick="ivecoVerPd(true)">🔎 Consultar en Iveco</button></span></div>
-    ${l[0].modelo || l[0].chasis ? `<div style="margin-top:4px"><b>Modelo:</b> ${esc(l[0].modelo)} · <b>Chasis:</b> ${esc(l[0].chasis)}</div>` : ''}
+    ${l[0].modelo || l[0].chasis ? `<div style="margin-top:4px"><b>Modelo:</b> ${esc(l[0].modelo)} · <b>Chasis/patente:</b> ${esc(l[0].chasis)}${l[0].destino ? ` · <b>${esc(l[0].destino)}</b>` : ''}${l[0].nroCli ? ` · <b>Cliente N°</b> ${esc(l[0].nroCli)}` : ''}</div>` : ''}
     <div style="margin:10px 0;font-size:15px">${r.tot ? `${r.completo ? '✅ ' : ''}<b>${r.lle} de ${r.tot}</b> llegaron${r.ent ? ` · ${r.ent} entregados` : ''}${r.dem ? ` · <span class="rojo-txt">${r.dem} demorados</span>` : ''}` : '<span class="muted">Pedido anterior al seguimiento: solo el estado en Iveco.</span>'}</div>
     <input class="in" id="pdVerQ" style="max-width:320px;margin-bottom:8px" placeholder="Buscar código, descripción, cliente, vendedor o teléfono" value="${esc(_pdVerQ)}" oninput="_pdVerQ=this.value;filtrarVerPd()" autocomplete="off">
     <div style="max-height:58vh;overflow:auto"><table class="t" id="pdVerT"><tr><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado</th><th title="El cliente lo retiró">Entregado</th></tr>
@@ -6931,7 +6948,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-28 11:53';
+const VERSION_APP = '2026-12-28 11:59';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
