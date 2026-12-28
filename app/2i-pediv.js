@@ -320,8 +320,7 @@ function formMaquinaParada() {
     <p class="muted" style="margin:-4px 0 10px;font-size:13px">Va aparte, con el número siguiente: no toca el pedido en armado (ese toma el número que siga cuando se cierre).</p>
     <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:10px">
       <div class="campo"><span class="lbl">N° de pedido</span><input class="in" id="mpRO" value="${proximoRO()}" style="font-weight:bold"></div>
-      <div class="campo"><span class="lbl">N° de cliente *</span><input class="in num" id="mpNro" inputmode="numeric" oninput="mpBuscarCli()" autocomplete="off"></div>
-      <div class="campo"><span class="lbl">Cliente</span><input class="in" id="mpCli" list="mpCliList" oninput="mpCompletarTel()" placeholder="se completa con el N°"><datalist id="mpCliList"></datalist></div>
+      <div class="campo" style="grid-column:span 2"><span class="lbl">Cliente *</span><input class="in" id="mpCli" list="mpCliList" oninput="mpCompletarTel()" autocomplete="off"><datalist id="mpCliList"></datalist></div>
       <div class="campo"><span class="lbl">Modelo *</span><input class="in" id="mpModelo"></div>
       <div class="campo"><span class="lbl">N° de chasis o patente *</span><input class="in" id="mpChasis" style="text-transform:uppercase"></div>
       <div class="campo"><span class="lbl">Teléfono (opcional)</span><input class="in" id="mpTel"></div>
@@ -332,15 +331,9 @@ function formMaquinaParada() {
     <div class="campo" style="margin-top:10px"><span class="lbl">Artículos: cantidad y código (uno por renglón)</span>
       <textarea class="in" id="mpRen" rows="4" style="font-family:monospace" placeholder="1&#9;5802458967"></textarea></div>
     <div class="fila" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn rojo" onclick="guardarMaquinaParada()">Guardar pedido</button></div>`);
-  setTimeout(() => document.getElementById('mpNro').focus(), 50);
+  setTimeout(() => document.getElementById('mpCli').focus(), 50);
 }
 function mpDestino(b) { document.querySelectorAll('#mpDest .btn').forEach(x => x.classList.toggle('pri', x === b)); document.getElementById('mpDest').dataset.v = b.dataset.v; }
-function mpBuscarCli() {
-  const n = String(document.getElementById('mpNro').value || '').trim(); if (!n) return;
-  const c = (S.cliBase || []).find(x => String(x[0]).trim().replace(/^0+/, '') === n.replace(/^0+/, ''));
-  const el = document.getElementById('mpCli');
-  if (c) { el.value = String(c[1] || '').trim(); mpCompletarTel(); }
-}
 function mpCompletarTel() {
   const v = document.getElementById('mpCli').value; const dl = document.getElementById('mpCliList'); const q = normalizar(v);
   if (q.length >= 2) { const l = []; for (const [n, nom] of nombresClientesPd()) { if (n.includes(q)) { l.push(nom); if (l.length >= 15) break; } } dl.innerHTML = l.map(n => `<option value="${esc(n)}">`).join(''); }
@@ -348,9 +341,9 @@ function mpCompletarTel() {
 }
 async function guardarMaquinaParada() {
   const g = id => document.getElementById(id).value.trim();
-  const ro = g('mpRO').toUpperCase().replace(/\s+/g, ''), nro = g('mpNro'), modelo = g('mpModelo'), chasis = g('mpChasis').toUpperCase(), cli = g('mpCli').toUpperCase();
+  const ro = g('mpRO').toUpperCase().replace(/\s+/g, ''), modelo = g('mpModelo'), chasis = g('mpChasis').toUpperCase(), cli = g('mpCli').toUpperCase();
   const destino = document.getElementById('mpDest').dataset.v || '';
-  const faltan = [!ro && 'N° de pedido', !nro && 'N° de cliente', !modelo && 'modelo', !chasis && 'chasis o patente', !destino && 'Taller / Mostrador'].filter(Boolean);
+  const faltan = [!ro && 'N° de pedido', !cli && 'cliente', !modelo && 'modelo', !chasis && 'chasis o patente', !destino && 'Taller / Mostrador'].filter(Boolean);
   if (faltan.length) { aviso('Falta completar: ' + faltan.join(', '), 'err'); return; }
   const ren = renglones(g('mpRen')).map(x => x.trim()).filter(Boolean).map(x => { const p = x.split(/[\t;\s]+/); return p.length > 1 ? { cant: Math.round(Number(p[0])) || 1, cod: limpiarCodigo(p[1]) } : { cant: 1, cod: limpiarCodigo(p[0]) }; }).filter(x => x.cod);
   if (!ren.length) { aviso('Cargá al menos un artículo', 'err'); return; }
@@ -358,8 +351,8 @@ async function guardarMaquinaParada() {
   if (raras.length && !confirm(`Revisá estas cantidades, parecen muy grandes:\n\n${raras.map(x => x.cant + ' × ' + x.cod).join('\n')}\n\n¿Guardar igual?`)) return;
   if (S.pediv.some(l => l.ro === ro) && !confirm(`El ${ro} ya se usó. ¿Usarlo igual?`)) return;
   const tipo = g('mpTipo'), hoy = hoyISO();
-  const docs = ren.map((x, k) => ({ id: 'pd' + uid(), ro, tipo, cant: x.cant, cod: x.cod, desc: pdDesc(x.cod), cliente: cli || ('CLIENTE ' + nro), tel: g('mpTel'), vend: (g('mpVend') || pdVendedor()).toUpperCase(), fecha: hoy, cerrado: hoy, modelo, chasis, obs: '', creado: Date.now() + k, nroCli: nro, destino }));
-  if (!await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `${TIPOS_PD[tipo]} ${ro}: ${nro} ${cli} · ${destino} · ${modelo} ${chasis} · ${docs.length} artículos` } }, 'Guardando…', 60000)) return;
+  const docs = ren.map((x, k) => ({ id: 'pd' + uid(), ro, tipo, cant: x.cant, cod: x.cod, desc: pdDesc(x.cod), cliente: cli, tel: g('mpTel'), vend: (g('mpVend') || pdVendedor()).toUpperCase(), fecha: hoy, cerrado: hoy, modelo, chasis, obs: '', creado: Date.now() + k, destino }));
+  if (!await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `${TIPOS_PD[tipo]} ${ro}: ${cli} · ${destino} · ${modelo} ${chasis} · ${docs.length} artículos` } }, 'Guardando…', 60000)) return;
   S.pediv.push(...docs); guardar('pediv'); cerrarModal(); pd.tab = 'cerrados'; pintar(); aviso(`${TIPOS_PD[tipo]} guardada como ${ro}`, 'ok');
 }
 // texto de máquina parada para listas y hoja: modelo · chasis/patente · taller o mostrador · N° cliente
