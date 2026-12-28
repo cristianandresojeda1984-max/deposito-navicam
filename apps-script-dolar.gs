@@ -58,7 +58,7 @@ const TABLAS = {
   vperd: [['id', 'ID'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['clienteId', 'ID cliente'], ['cod', 'Código'], ['desc', 'Descripción'], ['pedida', 'Pedida', 'n'], ['stock', 'Stock que había', 'n'],
     ['perdida', 'Cantidad perdida', 'n'], ['usd', 'Lista USD c/u', 'n'], ['valorUsd', 'Valor perdido USD', 'n'], ['motivo', 'Motivo'], ['origen', 'Origen'], ['presuId', 'ID presupuesto'], ['por', 'Cargó'], ['obs', 'Observación'], ['creado', 'Creado', 'n']],
   reservas: [['id', 'ID'], ['cod', 'Código'], ['desc', 'Descripción'], ['cliente', 'Cliente'], ['tel', 'Teléfono'], ['cant', 'Cantidad', 'n'], ['precio', 'Precio pactado c/u ($ + IVA)', 'n'], ['dias', 'Días', 'n'],
-    ['desde', 'Desde'], ['vence', 'Vence'], ['vend', 'Vendedor'], ['estado', 'Estado'], ['cerrado', 'Cerrada el'], ['obs', 'Observación'], ['creado', 'Creado', 'n']],
+    ['desde', 'Desde'], ['vence', 'Vence'], ['vend', 'Vendedor'], ['estado', 'Estado'], ['cerrado', 'Cerrada el'], ['obs', 'Observación'], ['creado', 'Creado', 'n'], ['lista', 'P.Vta. lista c/u', 'n'], ['dto', 'Descuento %', 'n']],
   // Sustituciones de Iveco (Consulta General de Referencia): se consulta una sola vez por código
   // Última compra a Iveco de cada código (Líneas de Pedidos de CSPS): vale un día
   ivecocompra: [['id', 'Código'], ['estado', 'Estado'], ['fecha', 'Fecha factura'], ['pedido_n', 'Pedido'], ['cant', 'Cantidad', 'n'], ['neto', 'Neto USD', 'n'], ['bruto', 'Bruto USD', 'n'], ['dto', 'Dto CSPS %', 'n'], ['obs', 'Obs.'], ['pedido', 'Pedido el', 'n'], ['respondido', 'Respondido', 'n']],

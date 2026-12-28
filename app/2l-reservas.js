@@ -36,14 +36,21 @@ function formReserva(cod, id) {
       <div class="campo" style="grid-column:span 2"><span class="lbl">Cliente *</span><input class="in" id="rvCli" list="rvCliList" autocomplete="off" value="${esc(r ? r.cliente : '')}" oninput="rvSugCli()"><datalist id="rvCliList"></datalist></div>
       <div class="campo"><span class="lbl">Teléfono (opcional)</span><input class="in" id="rvTel" value="${esc(r ? r.tel || '' : '')}"></div>
       <div class="campo"><span class="lbl">Cantidad</span><input class="in" id="rvCant" type="number" min="1" step="1" value="${r ? r.cant : 1}"></div>
-      <div class="campo"><span class="lbl">Precio pactado c/u ($ + IVA)</span><input class="in num" id="rvPrecio" inputmode="decimal" value="${r ? String(r.precio).replace('.', ',') : (pr ? String(r2(pr)).replace('.', ',') : '')}"></div>
+      <div class="campo"><span class="lbl">Descuento %</span><input class="in num" id="rvDto" inputmode="decimal" value="${r ? String(rvDto(r) || 0).replace('.', ',') : '0'}" oninput="rvDesdeDto()"></div>
+      <div class="campo"><span class="lbl">Precio pactado c/u ($ + IVA)</span><input class="in num" id="rvPrecio" inputmode="decimal" value="${r ? String(r.precio).replace('.', ',') : (pr ? String(r2(pr)).replace('.', ',') : '')}" oninput="rvDesdePrecio()"><span class="muted" style="font-size:12px">lista ${plata(r && r.lista ? r.lista : pr)}</span></div>
       <div class="campo"><span class="lbl">Días de reserva</span><input class="in" id="rvDias" type="number" min="1" step="1" value="${r ? r.dias : 7}" oninput="rvPintarVence()"><span class="muted" id="rvVenceTxt" style="font-size:12px"></span></div>
       <div class="campo"><span class="lbl">Vendedor</span><input class="in" id="rvVend" value="${esc(r ? r.vend || '' : (typeof pdVendedor === 'function' ? pdVendedor() : usuarioActual() || ''))}"></div>
       <div class="campo"><span class="lbl">Observación (opcional)</span><input class="in" id="rvObs" value="${esc(r ? r.obs || '' : '')}"></div></div>
     <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn pri" onclick="guardarReserva('${esc(cod)}','${r ? r.id : ''}')">${r ? 'Guardar' : '🔖 Reservar'}</button></div>`);
   document.getElementById('rvDias').dataset.desde = r ? r.desde : hoyISO();
+  document.getElementById('rvPrecio').dataset.lista = (r && r.lista) || pr || 0;
   rvPintarVence(); setTimeout(() => document.getElementById('rvCli').focus(), 50);
 }
+// descuento sobre el P.Vta. de lista (el de cuando se reservó)
+function rvDto(r) { const l = Number(r.lista) || precioLista(infoArticulo(r.cod)); return l > 0 && r.precio > 0 ? r2((1 - r.precio / l) * 100) : null; }
+function rvNum(v) { return Number(String(v).trim().replace(/\./g, '').replace(',', '.')) || 0; }
+function rvDesdeDto() { const p = document.getElementById('rvPrecio'), l = Number(p.dataset.lista) || 0; if (!l) return; const d = rvNum(document.getElementById('rvDto').value); p.value = String(r2(l * (1 - d / 100))).replace('.', ','); }
+function rvDesdePrecio() { const p = document.getElementById('rvPrecio'), l = Number(p.dataset.lista) || 0; if (!l) return; const v = rvNum(p.value); document.getElementById('rvDto').value = v > 0 ? String(r2((1 - v / l) * 100)).replace('.', ',') : ''; }
 function rvPintarVence() {
   const d = document.getElementById('rvDias'), t = document.getElementById('rvVenceTxt'); if (!d || !t) return;
   const n = Math.max(1, Math.round(Number(d.value) || 0)); t.textContent = 'vence el ' + fechaAR(sumarDias(d.dataset.desde || hoyISO(), n));
@@ -57,14 +64,14 @@ async function guardarReserva(cod, id) {
   const ant = id ? S.reservas.find(x => x.id === id) : null;
   const g = k => document.getElementById(k).value.trim();
   const cliente = g('rvCli').toUpperCase(), cant = Math.round(Number(g('rvCant')) || 0), dias = Math.round(Number(g('rvDias')) || 0);
-  const precio = r2(Number(g('rvPrecio').replace(/\./g, '').replace(',', '.')) || 0);
+  const precio = r2(rvNum(g('rvPrecio'))), lista = r2(Number(document.getElementById('rvPrecio').dataset.lista) || 0);
   if (!cliente) { aviso('Poné el cliente', 'err'); return; }
   if (!(cant > 0)) { aviso('Poné la cantidad', 'err'); return; }
   if (!(dias > 0)) { aviso('Poné los días de reserva', 'err'); return; }
   const desde = ant ? ant.desde : hoyISO();
-  const d = Object.assign({}, ant || {}, { id: ant ? ant.id : 'rv' + uid(), cod, desc: infoArticulo(cod).desc || (ant && ant.desc) || '', cliente, tel: g('rvTel'), cant, precio, dias, desde, vence: sumarDias(desde, dias),
+  const d = Object.assign({}, ant || {}, { id: ant ? ant.id : 'rv' + uid(), cod, desc: infoArticulo(cod).desc || (ant && ant.desc) || '', cliente, tel: g('rvTel'), cant, precio, lista, dto: lista > 0 && precio > 0 ? r2((1 - precio / lista) * 100) : '', dias, desde, vence: sumarDias(desde, dias),
     vend: g('rvVend').toUpperCase(), obs: g('rvObs'), estado: ant && ['vendida', 'liberada'].includes(ant.estado) ? ant.estado : 'activa', cerrado: ant ? ant.cerrado || '' : '', creado: ant ? ant.creado : Date.now() });
-  if (!await remoto({ tipo: 'guardarDocs', tabla: 'reservas', fusionar: true, docs: [d], reg: { tipo: 'Reserva', detalle: `${ant ? 'Editada' : 'Nueva'}: ${cant} × ${cod} para ${cliente} · ${plata(precio)} c/u · hasta ${fechaAR(d.vence)}` } }, 'Guardando reserva…')) return;
+  if (!await remoto({ tipo: 'guardarDocs', tabla: 'reservas', fusionar: true, docs: [d], reg: { tipo: 'Reserva', detalle: `${ant ? 'Editada' : 'Nueva'}: ${cant} × ${cod} para ${cliente} · ${plata(precio)} c/u${lista > 0 ? ` (${fmt(r2((1 - precio / lista) * 100))}% dto)` : ''} · hasta ${fechaAR(d.vence)}` } }, 'Guardando reserva…')) return;
   const k = S.reservas.findIndex(x => x.id === d.id); if (k === -1) S.reservas.push(d); else S.reservas[k] = d;
   guardar('reservas'); cerrarModal(); pintarAvisoRv(); aviso(`🔖 Reservado hasta el ${fechaAR(d.vence)}`, 'ok');
   if (typeof lpFicha === 'function' && document.getElementById('lpFicha')) lpFicha(); if (vista === 'reservas') pintar();
@@ -88,14 +95,14 @@ async function rvBorrar(id) {
 
 // ---------- tabla y panel ----------
 function rvTabla(l, enModal) {
-  return `<div class="tabla-scroll"><table class="t"><tr><th>Vence</th><th>Cliente</th>${enModal ? '' : '<th>Código</th>'}<th class="der">Cant.</th><th class="der">Precio pactado</th><th class="der">Total + IVA</th><th>Estado</th><th></th></tr>
+  return `<div class="tabla-scroll"><table class="t"><tr><th>Vence</th><th>Cliente</th>${enModal ? '' : '<th>Código</th>'}<th class="der">Cant.</th><th class="der">Dto.</th><th class="der">Precio pactado</th><th class="der">Total + IVA</th><th>Estado</th>${enModal ? '' : '<th></th>'}</tr>
     ${l.map(r => { const e = rvEstado(r), dr = rvDiasRestan(r); return `<tr>
       <td>${fechaAR(r.vence)}<div class="muted" style="font-size:11px">${['activa', 'vencida'].includes(e) ? (dr >= 0 ? (dr === 0 ? 'vence hoy' : `faltan ${dr} día${dr === 1 ? '' : 's'}`) : `vencida hace ${-dr} día${dr === -1 ? '' : 's'}`) : 'desde ' + fechaAR(r.desde)}</div></td>
       <td><b>${esc(r.cliente)}</b>${r.tel ? `<div class="muted" style="font-size:11px">📞 ${esc(r.tel)}</div>` : ''}${r.vend ? `<div class="muted" style="font-size:11px">${esc(r.vend)}</div>` : ''}${r.obs ? `<div class="muted" style="font-size:11px">${esc(r.obs)}</div>` : ''}</td>
       ${enModal ? '' : `<td><a href="#" class="num" style="color:var(--amber)" onclick="verReservasCod('${esc(r.cod)}');return false">${esc(r.cod)}</a><div class="muted" style="font-size:11px">${esc(r.desc || infoArticulo(r.cod).desc || '')}</div></td>`}
-      <td class="der"><b>${fmtCant(r.cant)}</b></td><td class="der num">${plata(r.precio)}</td><td class="der num">${plata(r2(r.precio * r.cant))}</td>
+      <td class="der"><b>${fmtCant(r.cant)}</b></td><td class="der"><b>${(d => d === null ? '—' : fmt(d) + '%')(rvDto(r))}</b></td><td class="der num">${plata(r.precio)}${r.lista ? `<div class="muted" style="font-size:11px">lista ${plata(r.lista)}</div>` : ''}</td><td class="der num">${plata(r2(r.precio * r.cant))}</td>
       <td><span class="tag ${EST_RV[e][1]}">${EST_RV[e][0]}</span></td>
-      <td style="white-space:nowrap">${['activa', 'vencida'].includes(e) ? `<button class="btn chico verde" title="Se vendió" onclick="rvVendida('${r.id}')">✔ Vendida</button> <button class="btn chico" title="Sumar 7 días" onclick="rvExtender('${r.id}')">+7 días</button> <button class="btn chico" onclick="rvLiberar('${r.id}')">Liberar</button> ` : ''}<button class="btn chico" title="Editar" onclick="formReserva('${esc(r.cod)}','${r.id}')">✎</button> <button class="btn chico" title="Borrar" onclick="rvBorrar('${r.id}')">✕</button></td></tr>`; }).join('')}</table></div>`;
+      ${enModal ? `</tr><tr><td colspan="7" style="border-top:0;padding-top:0">` : '<td>'}<div class="fila" style="gap:4px;flex-wrap:wrap;justify-content:flex-end;${enModal ? '' : 'min-width:150px'}">${['activa', 'vencida'].includes(e) ? `<button class="btn chico verde" title="Se vendió" onclick="rvVendida('${r.id}')">✔ Vendida</button> <button class="btn chico" title="Sumar 7 días" onclick="rvExtender('${r.id}')">+7 días</button> <button class="btn chico" onclick="rvLiberar('${r.id}')">Liberar</button> ` : ''}<button class="btn chico" title="Editar" onclick="formReserva('${esc(r.cod)}','${r.id}')">✎</button> <button class="btn chico" title="Borrar" onclick="rvBorrar('${r.id}')">✕</button></div></td></tr>`; }).join('')}</table></div>`;
 }
 function rvTablaLlegados(l, enModal) {
   return `<div class="tabla-scroll"><table class="t"><tr><th>Llegó</th><th>Cliente</th>${enModal ? '' : '<th>Código</th>'}<th class="der">Cant.</th><th>Pedido</th><th>Vendedor</th></tr>

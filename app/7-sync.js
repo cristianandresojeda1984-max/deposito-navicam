@@ -111,7 +111,7 @@ function aplicarTabla(t, docs) {
   else if (t === 'portales') S.portales = docs.slice();
   else if (t === 'pedidoscli') S.pedidosCli = docs.slice();
   else if (t === 'sugcli') S.sugCli = docs.slice();
-  else if (t === 'reservas') { S.reservas = docs.map(d => Object.assign({}, d, { cant: Number(d.cant) || 0, precio: Number(d.precio) || 0, dias: Number(d.dias) || 0 })); setTimeout(pintarAvisoRv, 300); }
+  else if (t === 'reservas') { S.reservas = docs.map(d => Object.assign({}, d, { cant: Number(d.cant) || 0, precio: Number(d.precio) || 0, lista: Number(d.lista) || 0, dias: Number(d.dias) || 0 })); setTimeout(pintarAvisoRv, 300); }
   else if (t === 'vperd') S.vperd = docs.map(d => Object.assign({}, d, { pedida: Number(d.pedida) || 0, perdida: Number(d.perdida) || 0, usd: Number(d.usd) || 0, valorUsd: Number(d.valorUsd) || 0 }));
   else if (t === 'pediv') { S.pediv = docs.map(d => Object.assign({}, d, { cant: Number(d.cant) || 0 })); marcarPedidos(); setTimeout(() => { pdNotificar(); pintarAvisoPd(); }, 500); }
   else if (t === 'ocs') { S.ocs = docs.map(d => Object.assign({}, d, { items: Array.isArray(d.items) ? d.items : [], historial: Array.isArray(d.historial) ? d.historial : [] })); marcarPedidos(); }
