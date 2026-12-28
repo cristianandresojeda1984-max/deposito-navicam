@@ -161,7 +161,7 @@ async function bajarGrande(tipo, forzar) {
   else if (tipo === 'clibase') S.cliBase = d.filas;
   else if (tipo === 'precios') { const o = {}; d.filas.forEach(r => { o[r[0]] = [r[1], r[2], r[3]]; }); S.precios = o; }
   else if (tipo === 'repos') { const o = {}; d.filas.forEach(r => { o[r[0]] = r[1]; }); S.reposicionado = o; }
-  else { const o = {}; d.filas.forEach(r => { (o[r[0]] = o[r[0]] || []).push([r[1], r[2], r[3], r[4], r[5]]); }); S.nexpro = o; }
+  else { const o = {}; d.filas.forEach(r => { const [usd, D] = nexproPrecioYD(r[3], r[4]); (o[r[0]] = o[r[0]] || []).push([r[1], r[2], usd, D, r[5]]); }); S.nexpro = o; }
   S.archivos[tipo] = d.meta ? ((d.meta.archivo || '') + (d.meta.fecha ? ' · ' + d.meta.fecha : '')).replace(/^ · /, '') : '';
   S.metas[tipo] = d.meta ? d.meta.version : null;
   guardar(tipo === 'repos' ? 'reposicionado' : tipo === 'clibase' ? 'cliBase' : tipo, 'metas', 'archivos');

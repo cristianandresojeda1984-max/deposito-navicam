@@ -447,8 +447,18 @@ async function sacarReemplazo(viejo, nuevo) {
 // ============ Equivalencias NEXPRO (segunda marca de Iveco): tabla editable en la app ============
 // S.equivNx[codIveco] = "NX1, NX2". Si todavía no se migró (tabla vacía), se usa la hoja NEXPRO de la lista.
 let _nxInfo = null, _nxInfoVer = null;
+// En algunas listas de Iveco la hoja NEXPRO trae el precio y el código de descuento con los títulos cruzados:
+// si el "precio" es un código de descuento (5 a 9) y el "código" es un precio, se dan vuelta.
+function nexproPrecioYD(usd, D) {
+  const u = Number(usd), dn = parseFloat(String(D).replace(',', '.'));
+  if (/^[5-9]$/.test(String(usd).trim()) && u >= 5 && u <= 9 && dn > 0 && !/^[5-9]$/.test(String(D).trim())) return [dn, String(u)];
+  return [u || 0, D];
+}
+// arregla en el lugar los datos NEXPRO ya guardados en el equipo (una vez por carga)
+let _nxArreglado = null;
+function arreglarNexpro() { if (_nxArreglado === S.nexpro) return; Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { const [u, D] = nexproPrecioYD(x[2], x[3]); x[2] = u; x[3] = D; })); _nxArreglado = S.nexpro; }
 function infoNexproLista(nc) {   // [código, descripción, USD, D, aplicación] según la hoja NEXPRO de la lista
-  if (_nxInfoVer !== S.nexpro) { _nxInfo = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { const c = limpiarCodigo(x[0]); if (!_nxInfo.has(c)) _nxInfo.set(c, x); })); _nxInfoVer = S.nexpro; }
+  if (_nxInfoVer !== S.nexpro) { arreglarNexpro(); _nxInfo = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { const c = limpiarCodigo(x[0]); if (!_nxInfo.has(c)) _nxInfo.set(c, x); })); _nxInfoVer = S.nexpro; }
   return _nxInfo.get(nc) || null;
 }
 function nexproDe(cod) {

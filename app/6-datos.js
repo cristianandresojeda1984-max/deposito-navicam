@@ -123,7 +123,9 @@ function leerNexpro(wb) {
       for (let k = i + 1; k < r.length; k++) {
         const gc = limpiarCodigo(r[k][g]), nc = limpiarCodigo(r[k][n]);
         if (gc.length < 2 || nc.length < 2) continue;
-        (o[gc] = o[gc] || []).push([nc, String((det >= 0 && r[k][det]) || (dsc >= 0 && r[k][dsc]) || '').trim(), pr >= 0 ? parseFloat(r[k][pr]) || 0 : 0, d > n ? String(r[k][d]).trim() || '-' : '-', ap >= 0 ? String(r[k][ap]).trim() : '']);
+        let usd = pr >= 0 ? parseFloat(r[k][pr]) || 0 : 0, D = d > n ? String(r[k][d]).trim() || '-' : '-';
+        [usd, D] = nexproPrecioYD(usd, D);
+        (o[gc] = o[gc] || []).push([nc, String((det >= 0 && r[k][det]) || (dsc >= 0 && r[k][dsc]) || '').trim(), usd, D, ap >= 0 ? String(r[k][ap]).trim() : '']);
       }
       return o;
     }
@@ -151,7 +153,7 @@ let _nxCod = null, _nxVer = null;
 function precioListaIveco(cod) {
   if (esAlternativo(cod)) return 0;
   const p = S.precios[cod]; if (p && Number(p[0])) return Number(p[0]);
-  if (_nxVer !== S.nexpro) { _nxCod = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { if (Number(x[2])) _nxCod.set(limpiarCodigo(x[0]), x); })); _nxVer = S.nexpro; }
+  if (_nxVer !== S.nexpro) { arreglarNexpro(); _nxCod = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { if (Number(x[2])) _nxCod.set(limpiarCodigo(x[0]), x); })); _nxVer = S.nexpro; }
   const x = _nxCod.get(cod); return x ? Number(x[2]) : 0;
 }
 function nexproDeCodigo(cod) { precioListaIveco('0'); return _nxCod ? _nxCod.get(cod) : null; }

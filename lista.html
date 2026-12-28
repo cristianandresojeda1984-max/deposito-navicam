@@ -375,7 +375,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 11:59</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-28 12:40</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -833,8 +833,18 @@ async function sacarReemplazo(viejo, nuevo) {
 // ============ Equivalencias NEXPRO (segunda marca de Iveco): tabla editable en la app ============
 // S.equivNx[codIveco] = "NX1, NX2". Si todavía no se migró (tabla vacía), se usa la hoja NEXPRO de la lista.
 let _nxInfo = null, _nxInfoVer = null;
+// En algunas listas de Iveco la hoja NEXPRO trae el precio y el código de descuento con los títulos cruzados:
+// si el "precio" es un código de descuento (5 a 9) y el "código" es un precio, se dan vuelta.
+function nexproPrecioYD(usd, D) {
+  const u = Number(usd), dn = parseFloat(String(D).replace(',', '.'));
+  if (/^[5-9]$/.test(String(usd).trim()) && u >= 5 && u <= 9 && dn > 0 && !/^[5-9]$/.test(String(D).trim())) return [dn, String(u)];
+  return [u || 0, D];
+}
+// arregla en el lugar los datos NEXPRO ya guardados en el equipo (una vez por carga)
+let _nxArreglado = null;
+function arreglarNexpro() { if (_nxArreglado === S.nexpro) return; Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { const [u, D] = nexproPrecioYD(x[2], x[3]); x[2] = u; x[3] = D; })); _nxArreglado = S.nexpro; }
 function infoNexproLista(nc) {   // [código, descripción, USD, D, aplicación] según la hoja NEXPRO de la lista
-  if (_nxInfoVer !== S.nexpro) { _nxInfo = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { const c = limpiarCodigo(x[0]); if (!_nxInfo.has(c)) _nxInfo.set(c, x); })); _nxInfoVer = S.nexpro; }
+  if (_nxInfoVer !== S.nexpro) { arreglarNexpro(); _nxInfo = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { const c = limpiarCodigo(x[0]); if (!_nxInfo.has(c)) _nxInfo.set(c, x); })); _nxInfoVer = S.nexpro; }
   return _nxInfo.get(nc) || null;
 }
 function nexproDe(cod) {
@@ -4374,8 +4384,7 @@ function vpSugCli() {
 }
 async function guardarVentaPerdida(cod, id) {
   const ant = id ? S.vperd.find(x => x.id === id) : null;
-  const cli = document.getElementById('vpCli').value.trim().toUpperCase(), perd = r2(Number(String(document.getElementById('vpCant').value).replace(',', '.')) || 0);
-  if (!cli) { aviso('Poné el cliente', 'err'); return; }
+  const cli = document.getElementById('vpCli').value.trim().toUpperCase() || 'MOSTRADOR', perd = r2(Number(String(document.getElementById('vpCant').value).replace(',', '.')) || 0);
   if (!(perd > 0)) { aviso('Poné la cantidad perdida', 'err'); return; }
   const usd = ant ? ant.usd || vpUsd(cod) : vpUsd(cod), st = ant ? ant.stock : vpStock(cod);
   const c = S.clientes.find(x => normalizar(x.nombre) === normalizar(cli));
@@ -5963,7 +5972,9 @@ function leerNexpro(wb) {
       for (let k = i + 1; k < r.length; k++) {
         const gc = limpiarCodigo(r[k][g]), nc = limpiarCodigo(r[k][n]);
         if (gc.length < 2 || nc.length < 2) continue;
-        (o[gc] = o[gc] || []).push([nc, String((det >= 0 && r[k][det]) || (dsc >= 0 && r[k][dsc]) || '').trim(), pr >= 0 ? parseFloat(r[k][pr]) || 0 : 0, d > n ? String(r[k][d]).trim() || '-' : '-', ap >= 0 ? String(r[k][ap]).trim() : '']);
+        let usd = pr >= 0 ? parseFloat(r[k][pr]) || 0 : 0, D = d > n ? String(r[k][d]).trim() || '-' : '-';
+        [usd, D] = nexproPrecioYD(usd, D);
+        (o[gc] = o[gc] || []).push([nc, String((det >= 0 && r[k][det]) || (dsc >= 0 && r[k][dsc]) || '').trim(), usd, D, ap >= 0 ? String(r[k][ap]).trim() : '']);
       }
       return o;
     }
@@ -5991,7 +6002,7 @@ let _nxCod = null, _nxVer = null;
 function precioListaIveco(cod) {
   if (esAlternativo(cod)) return 0;
   const p = S.precios[cod]; if (p && Number(p[0])) return Number(p[0]);
-  if (_nxVer !== S.nexpro) { _nxCod = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { if (Number(x[2])) _nxCod.set(limpiarCodigo(x[0]), x); })); _nxVer = S.nexpro; }
+  if (_nxVer !== S.nexpro) { arreglarNexpro(); _nxCod = new Map(); Object.values(S.nexpro || {}).forEach(l => (l || []).forEach(x => { if (Number(x[2])) _nxCod.set(limpiarCodigo(x[0]), x); })); _nxVer = S.nexpro; }
   const x = _nxCod.get(cod); return x ? Number(x[2]) : 0;
 }
 function nexproDeCodigo(cod) { precioListaIveco('0'); return _nxCod ? _nxCod.get(cod) : null; }
@@ -6832,7 +6843,7 @@ async function bajarGrande(tipo, forzar) {
   else if (tipo === 'clibase') S.cliBase = d.filas;
   else if (tipo === 'precios') { const o = {}; d.filas.forEach(r => { o[r[0]] = [r[1], r[2], r[3]]; }); S.precios = o; }
   else if (tipo === 'repos') { const o = {}; d.filas.forEach(r => { o[r[0]] = r[1]; }); S.reposicionado = o; }
-  else { const o = {}; d.filas.forEach(r => { (o[r[0]] = o[r[0]] || []).push([r[1], r[2], r[3], r[4], r[5]]); }); S.nexpro = o; }
+  else { const o = {}; d.filas.forEach(r => { const [usd, D] = nexproPrecioYD(r[3], r[4]); (o[r[0]] = o[r[0]] || []).push([r[1], r[2], usd, D, r[5]]); }); S.nexpro = o; }
   S.archivos[tipo] = d.meta ? ((d.meta.archivo || '') + (d.meta.fecha ? ' · ' + d.meta.fecha : '')).replace(/^ · /, '') : '';
   S.metas[tipo] = d.meta ? d.meta.version : null;
   guardar(tipo === 'repos' ? 'reposicionado' : tipo === 'clibase' ? 'cliBase' : tipo, 'metas', 'archivos');
@@ -6948,7 +6959,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-28 11:59';
+const VERSION_APP = '2026-12-28 12:40';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

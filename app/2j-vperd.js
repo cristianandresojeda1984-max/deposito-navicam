@@ -66,8 +66,7 @@ function vpSugCli() {
 }
 async function guardarVentaPerdida(cod, id) {
   const ant = id ? S.vperd.find(x => x.id === id) : null;
-  const cli = document.getElementById('vpCli').value.trim().toUpperCase(), perd = r2(Number(String(document.getElementById('vpCant').value).replace(',', '.')) || 0);
-  if (!cli) { aviso('Poné el cliente', 'err'); return; }
+  const cli = document.getElementById('vpCli').value.trim().toUpperCase() || 'MOSTRADOR', perd = r2(Number(String(document.getElementById('vpCant').value).replace(',', '.')) || 0);
   if (!(perd > 0)) { aviso('Poné la cantidad perdida', 'err'); return; }
   const usd = ant ? ant.usd || vpUsd(cod) : vpUsd(cod), st = ant ? ant.stock : vpStock(cod);
   const c = S.clientes.find(x => normalizar(x.nombre) === normalizar(cli));

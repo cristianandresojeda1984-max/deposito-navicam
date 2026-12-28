@@ -425,7 +425,14 @@ function filaGrande(tipo, r) {
   if (tipo === 'precios') return [cod(r[0]), Number(r[1]) || 0, String(r[3] || '').trim(), String(r[2] || '').trim() || '-'];
   if (tipo === 'repos') return [cod(r[0]), String(r[1] || '').trim()];
   if (tipo === 'clibase') return r.slice(0, 6).map(x => String(x === null || x === undefined ? '' : x).trim());
-  return [cod(r[0]), cod(r[1]), String(r[2] || '').trim(), Number(r[3]) || 0, String(r[4] || '').trim() || '-', String(r[5] || '').trim()];
+  const pd = nexproPrecioYD(r[3], r[4]);
+  return [cod(r[0]), cod(r[1]), String(r[2] || '').trim(), pd[0], pd[1], String(r[5] || '').trim()];
+}
+// En algunas listas de Iveco la hoja NEXPRO trae el precio y el código de descuento con los títulos cruzados
+function nexproPrecioYD(usd, D) {
+  const u = Number(usd), dn = parseFloat(String(D).replace(',', '.'));
+  if (/^[5-9]$/.test(String(usd).trim()) && u >= 5 && u <= 9 && dn > 0 && !/^[5-9]$/.test(String(D).trim())) return [dn, String(u)];
+  return [u || 0, String(D || '').trim() || '-'];
 }
 
 // ---------- lecturas (GET) ----------
@@ -902,7 +909,7 @@ function portal(d) {
     // la versión del stock cambia si se le activa o desactiva ver cantidades o Santo Tomé: así vuelve a bajarlo
     const ms = leerMeta('stock'); const metaSt = ms ? Object.assign({}, ms, { version: String(ms.version) + (po.verStock ? 'c' : '') + (po.verSto ? 's' : '') }) : ms;
     return { ok: true, cliente: ctx.nombre, verStock: !!po.verStock, verIveco: !!po.verIveco, verSto: !!po.verSto, escala: escala, sinD: sinD, dolar: leerDolar().dolar,
-      metas: { precios: leerMeta('precios'), stock: metaSt, nexpro: leerMeta('nexpro') } };
+      metas: { precios: leerMeta('precios'), stock: metaSt, nexpro: (m => m ? Object.assign({}, m, { version: String(m.version) + 'p' }) : m)(leerMeta('nexpro')) } };   // 'p': precios NEXPRO corregidos
   }
   if (sub === 'pagina') {
     // precios y NEXPRO tal cual (son precios de lista); stock sin ubicaciones y, si no ve cantidades, solo hay / no hay
@@ -974,7 +981,7 @@ function datosPrecioCliente(codigos) {
   const set = {}; codigos.forEach(c => { set[c] = true; });
   const precios = {}, nexpro = {}, stock = {}, propios = {}, nombres = {};
   leerTabla('precios').forEach(r => { const c = cod(r[0]); if (set[c]) precios[c] = r; });
-  leerTabla('nexpro').forEach(r => { const c = cod(r[1]); if (set[c] && !nexpro[c]) nexpro[c] = r; });
+  leerTabla('nexpro').forEach(r => { const c = cod(r[1]); if (set[c] && !nexpro[c]) { const pd = nexproPrecioYD(r[3], r[4]); nexpro[c] = [r[0], r[1], r[2], pd[0], pd[1], r[5]]; } });
   leerTabla('stock').forEach(r => { const c = cod(r[0]); if (set[c]) stock[c] = r; });
   leerDocs('articulos').forEach(a => { if (set[a.id]) propios[a.id] = a; });
   leerDocs('nombres').forEach(a => { if (set[a.id] && a.desc) nombres[a.id] = a.desc; });
