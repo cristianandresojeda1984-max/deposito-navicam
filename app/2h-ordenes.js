@@ -519,7 +519,7 @@ function resCodOC() {
   if (!l.length) return octBarra() + `<div class="vacio">${esc(c)} no está en ninguna orden de compra.</div>`;
   const disp = octDisp(c), tild = octLista().filter(x => x.it.cod === c).reduce((a, x) => a + x.cant, 0);
   const pend = l.reduce((a, x) => a + (ocFuera(x.o) ? 0 : ocPend(x.it)), 0);
-  return octBarra() + `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><span>${l.length} renglones en ${new Set(l.map(x => x.o.id)).size} órdenes · <b>pendiente ${fmtCant(pend)} u.</b> · stock disponible ${fmtCant(disp)}${tild ? ` (tildado ${fmtCant(tild)})` : ''}</span>
+  return octBarra() + `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><span>${l.length} renglones en ${new Set(l.map(x => x.o.id)).size} órdenes · <b>pendiente ${fmtCant(pend)} u.</b> · ${octStockTxt(c)}${tild ? ` (tildado ${fmtCant(tild)})` : ''}</span>
     <button class="btn pri" onclick="abrirInformeOC({cod:'${esc(c)}'})">📄 Informe de este código</button></div>
     <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th style="width:30px" title="Tildar para entregar"></th><th class="der">Entregar</th><th>OC</th><th>Cliente</th><th>Código</th><th class="der">Pedido</th><th>Facturado</th><th class="der">Pend.</th><th>N° pedido</th><th>Seguimiento</th><th>Estado OC</th></tr>
     ${l.map(({ o, it }) => { const key = o.id + '|' + it.k, ok = !ocFuera(o) && ocPend(it) > 0, on = key in octSel; return `<tr class="click" onclick="ir('ordenes',{abrir:'${o.id}'})" style="${on ? 'background:rgba(245,176,65,.10)' : ''}">

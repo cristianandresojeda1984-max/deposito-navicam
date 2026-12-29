@@ -2,16 +2,41 @@
 // Cada renglón pegado se busca por el par código + N° de OC; compara la cantidad con lo pendiente en la app.
 Object.assign(oc, { mas: null });   // { filas: [...] } cuando hay resultado de búsqueda masiva
 function ocNumLimpio(x) { return String(x || '').trim().replace(/^0+/, ''); }
+// grilla tipo Excel: 3 columnas (Código, Cantidad, O.C). Pegar desde Excel llena desde la celda donde estás, hacia abajo y a la derecha.
+let masRows = [];
 function formMasivaOC() {
-  const ta = (id, t, ph) => `<div class="campo" style="flex:1;min-width:140px"><span class="lbl">${t}</span><textarea class="in" id="${id}" rows="14" style="font-family:monospace;font-size:12px;white-space:pre" placeholder="${ph}" oninput="masContar()"></textarea><span class="muted" id="${id}N" style="font-size:12px"></span></div>`;
+  masRows = Array.from({ length: 15 }, () => ['', '', '']);
   abrirModal(`<h3 style="margin-top:0">📋 Búsqueda masiva: código + orden de compra</h3>
-    <p class="muted" style="margin:-4px 0 8px;font-size:13px">Copiá cada columna del Excel y pegala en su lugar. Van renglón por renglón: el 1° código con la 1° cantidad y la 1° OC, y así. La OC puede tener ceros adelante.</p>
-    <div class="fila" style="gap:10px;align-items:flex-start">${ta('masCod', 'Código', '500099176')}${ta('masCant', 'Cantidad', '1')}${ta('masOC', 'O.C', '00131689')}</div>
-    <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn pri" onclick="buscarMasivaOC()">Buscar</button></div>`, true);
-  setTimeout(() => document.getElementById('masCod').focus(), 50);
+    <p class="muted" style="margin:-4px 0 8px;font-size:13px">Como en Excel: hacé clic en una celda y pegá (Ctrl+V). Podés pegar las tres columnas juntas o de a una. Enter o flechas para moverte. La OC puede tener ceros adelante.</p>
+    <div id="masGrilla" style="max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
+    <div class="fila" style="justify-content:space-between;gap:8px;margin-top:10px"><span class="fila" style="gap:6px"><button class="btn chico" onclick="masRows=masRows.concat(Array.from({length:10},()=>['','','']));masPintar()">＋ 10 filas</button><button class="btn chico" onclick="masRows=Array.from({length:15},()=>['','','']);masPintar()">Limpiar</button><span class="muted" id="masCuenta" style="font-size:12px"></span></span>
+      <span class="fila" style="gap:8px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn pri" onclick="buscarMasivaOC()">Buscar</button></span></div>`, true);
+  masPintar(); setTimeout(() => { const c = document.querySelector('.mas-in'); if (c) c.focus(); }, 50);
 }
-function masLineas(id) { const el = document.getElementById(id); return el ? renglones(el.value) : []; }
-function masContar() { ['masCod', 'masCant', 'masOC'].forEach(id => { const n = document.getElementById(id + 'N'); if (n) n.textContent = masLineas(id).length + ' renglones'; }); }
+function masPintar() {
+  const el = document.getElementById('masGrilla'); if (!el) return;
+  el.innerHTML = `<table class="t mas-t" style="margin:0"><tr><th style="width:36px">#</th><th>Código</th><th style="width:110px">Cantidad</th><th style="width:150px">O.C</th></tr>
+    ${masRows.map((r, i) => `<tr><td class="muted" style="font-size:11px">${i + 1}</td>${[0, 1, 2].map(j => `<td style="padding:0"><input class="mas-in" data-r="${i}" data-c="${j}" value="${esc(r[j])}" style="width:100%;border:0;background:transparent;color:inherit;padding:6px 8px;font-family:monospace;${j ? 'text-align:right' : ''}" oninput="masRows[${i}][${j}]=this.value;masContar()" onpaste="masPegar(event,${i},${j})" onkeydown="masTecla(event,${i},${j})" onfocus="this.select()"></td>`).join('')}</tr>`).join('')}</table>`;
+  masContar();
+}
+function masContar() { const n = masRows.filter(r => r[0].trim() || r[2].trim()).length; const e = document.getElementById('masCuenta'); if (e) e.textContent = n + ' renglones cargados'; }
+function masCelda(i, j) { return document.querySelector(`.mas-in[data-r="${i}"][data-c="${j}"]`); }
+function masPegar(e, i, j) {
+  const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t || (!t.includes('\n') && !t.includes('\t'))) return;
+  e.preventDefault();
+  const filas = renglones(t).map(l => l.split('\t'));
+  while (masRows.length < i + filas.length + 3) masRows.push(['', '', '']);
+  filas.forEach((f, a) => f.forEach((v, b) => { if (j + b <= 2) masRows[i + a][j + b] = String(v).trim(); }));
+  masPintar(); const c = masCelda(Math.min(i + filas.length, masRows.length - 1), j); if (c) c.focus();
+}
+function masTecla(e, i, j) {
+  let d = null;
+  if (e.key === 'Enter' || e.key === 'ArrowDown') d = [i + 1, j]; else if (e.key === 'ArrowUp') d = [i - 1, j];
+  else if (e.key === 'ArrowRight' && e.target.selectionStart === e.target.value.length) d = [i, j + 1]; else if (e.key === 'ArrowLeft' && e.target.selectionStart === 0) d = [i, j - 1];
+  if (!d) return; e.preventDefault();
+  if (d[0] >= masRows.length) { masRows.push(['', '', '']); masPintar(); }
+  const c = masCelda(Math.max(0, d[0]), Math.min(2, Math.max(0, d[1]))); if (c) c.focus();
+}
 // arma un índice OC → órdenes (por número sin ceros)
 function ocIndicePorNumero() { const m = new Map(); S.ocs.forEach(o => { const k = ocNumLimpio(numOC(o)); if (!m.has(k)) m.set(k, []); m.get(k).push(o); }); return m; }
 function buscarMasivaOC(filasDadas) {
@@ -19,9 +44,9 @@ function buscarMasivaOC(filasDadas) {
   if (filasDadas) filas = filasDadas.map(r => ({ cod: r.cod, cant: r.cant, oc: r.oc }));
   else {
     if (typeof infAbierto !== 'undefined') infAbierto.cruce = null;   // pegado nuevo: no es el guardado
-    const C = masLineas('masCod'), Q = masLineas('masCant'), O = masLineas('masOC');
-    if ((Q.length && Q.length !== C.length) || O.length !== C.length) { if (!confirm(`Las columnas no tienen la misma cantidad de renglones (código ${C.length}, cantidad ${Q.length}, OC ${O.length}). ¿Buscar igual?`)) return; }
-    filas = C.map((c, i) => ({ cod: limpiarCodigo(c), cant: Q[i] !== undefined && String(Q[i]).trim() !== '' ? Number(String(Q[i]).trim().replace(/\./g, '').replace(',', '.')) : null, oc: ocNumLimpio(O[i]) })).filter(r => r.cod || r.oc);
+    const sinOC = masRows.filter(r => r[0].trim() && !r[2].trim()).length;
+    if (sinOC && !confirm(`${sinOC} renglón${sinOC === 1 ? '' : 'es'} tiene${sinOC === 1 ? '' : 'n'} código pero no OC. ¿Buscar igual?`)) return;
+    filas = masRows.map(r => ({ cod: limpiarCodigo(r[0]), cant: String(r[1]).trim() !== '' ? Number(String(r[1]).trim().replace(/\./g, '').replace(',', '.')) : null, oc: ocNumLimpio(r[2]) })).filter(r => r.cod || r.oc);
   }
   if (!filas.length) { aviso('Pegá al menos la columna de códigos y la de OC', 'err'); return; }
   filas.forEach(r => {
@@ -88,7 +113,7 @@ function resMasivaOC() {
       <td class="der"><b>${r.cant === null ? '—' : fmtCant(r.cant)}</b></td><td class="der"><b>${r.it ? fmtCant(r.pend) : '—'}</b></td><td class="der">${r.it ? fmtCant(r.it.cant) : '—'}</td>
       <td style="font-size:12px">${r.it && (r.it.fac || []).length ? r.it.fac.map(x => `<b>${esc(x.n)}</b> · ${fmtCant(x.c)} u. · ${x.f ? fechaAR(x.f) : ''}`).join('<br>') : '—'}</td><td>${r.it ? esc(r.it.ped || '—') : '—'}</td>
       <td style="font-size:12px">${(v => v.est ? `<span style="${/pendiente/i.test(v.est) ? 'color:var(--amber)' : /anulado/i.test(v.est) ? 'color:var(--red)' : ''}">${esc(v.est)}</span>${v.det ? `<div class="muted">${esc(v.det)}</div>` : ''}` : '—')(masIveco(r))}</td>
-      <td class="der">${d === null ? '—' : fmtCant(d)}${on ? `<div style="font-size:11px;color:var(--amber)">tildado ${fmtCant(octSel[key])}</div>` : ''}</td>
+      <td class="der">${d === null ? '—' : (si => si.ap ? `${fmtCant(si.ex)}<div style="font-size:11px;color:var(--amber)" title="Apartado en Armar pedido (sin sacar)">${fmtCant(si.ap)} apartado · libre ${fmtCant(si.libre)}</div>` : fmtCant(si.ex))(octStockInfo(r.cod))}${on ? `<div style="font-size:11px;color:var(--amber)">tildado ${fmtCant(octSel[key])}</div>` : ''}</td>
       <td><span class="tag ${EST_MAS[r.est][1]}">${EST_MAS[r.est][0]}</span>${r.est === 'dif' ? `<div class="muted" style="font-size:11px">DMS ${fmtCant(r.cant)} · app ${fmtCant(r.pend)}</div>` : ''}${r.otra ? `<div style="font-size:11px;color:var(--amber)">pendiente en la OC ${esc(r.otra)}</div>` : ''}${r.est === 'nocod' && r.cod ? `<div><button class="btn chico" style="margin-top:3px" onclick="agregarMasivaOC(${f.indexOf(r)})">＋ Agregar a la OC</button></div>` : ''}${r.o && ocFuera(r.o) ? '<div class="muted" style="font-size:11px">OC ' + EST_OC[ocEstado(r.o)][0].toLowerCase() + '</div>' : ''}</td></tr>`; }).join('')}</table></div></div>`;
 }
 function tildarMasivaOC() {
