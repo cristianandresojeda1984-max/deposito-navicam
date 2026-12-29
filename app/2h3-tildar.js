@@ -10,10 +10,11 @@ function octLista() {   // tildados que siguen existiendo y pendientes
   Object.entries(octSel).forEach(([key, cant]) => { const [id, k] = key.split('|'); const o = ocDe(id); const it = o && itemDe(o, k); if (o && it && !ocFuera(o) && ocPend(it) > 0) out.push({ key, o, it, cant: Number(cant) || 0 }); });
   return out.sort((a, b) => String(a.o.fecha).localeCompare(String(b.o.fecha)) || String(numOC(a.o)).localeCompare(String(numOC(b.o))));
 }
-function octDisp(cod) { const n = numStock(infoArticulo(cod).stock); return Math.max(0, (n === null ? 0 : n) - (typeof reservadoEnPedidos === 'function' ? reservadoEnPedidos(cod) : 0)); }
+// stock para entregar: la existencia entera. Lo que está en Armar pedido no se descuenta (es como un presupuesto hasta que se saca); solo se muestra.
+function octDisp(cod) { const n = numStock(infoArticulo(cod).stock); return Math.max(0, n === null ? 0 : n); }
 // existencia, lo apartado en Armar pedido (pedidos sin terminar de sacar) y lo que queda libre
-function octStockInfo(cod) { const n = numStock(infoArticulo(cod).stock), ex = n === null ? 0 : n, ap = typeof reservadoEnPedidos === 'function' ? reservadoEnPedidos(cod) : 0; return { ex, ap, libre: Math.max(0, ex - ap) }; }
-function octStockTxt(cod) { const s = octStockInfo(cod); return s.ap ? `existencia ${fmtCant(s.ex)} · <span style="color:var(--amber)" title="Está en pedidos de Armar pedido que todavía no se sacaron">${fmtCant(s.ap)} apartado en Armar pedido</span> · libre ${fmtCant(s.libre)}` : `stock disponible ${fmtCant(s.ex)}`; }
+function octStockInfo(cod) { const n = numStock(infoArticulo(cod).stock), ex = n === null ? 0 : n, ap = typeof reservadoEnPedidos === 'function' ? reservadoEnPedidos(cod) : 0; return { ex, ap }; }
+function octStockTxt(cod) { const s = octStockInfo(cod); return `stock ${fmtCant(s.ex)}` + (s.ap ? ` · <span style="color:var(--amber)" title="Está en pedidos de Armar pedido que todavía no se sacaron (no se descuenta)">separado ${fmtCant(s.ap)} en Armar pedido</span>` : ''); }
 function octTildadoCod(cod, sinKey) { return octLista().filter(x => x.it.cod === cod && x.key !== sinKey).reduce((a, x) => a + x.cant, 0); }
 function octTildar(id, k, on) {
   const key = id + '|' + k;

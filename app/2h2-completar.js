@@ -29,7 +29,7 @@ function repartoCompletarOC() {
     const lin = (o.items || []).map(it => ({ it, falta: Math.max(0, ocPend(it) - ocYaEnPedido(o, it)) })).filter(x => x.falta > 0);
     return { o, lin };
   }).filter(x => x.lin.length);
-  const disp = new Map(); const dispDe = c => { if (!disp.has(c)) { const n = numStock(infoArticulo(c).stock); disp.set(c, Math.max(0, (n === null ? 0 : n) - reservadoEnPedidos(c))); } return disp.get(c); };
+  const disp = new Map(); const dispDe = c => { if (!disp.has(c)) { const n = numStock(infoArticulo(c).stock); disp.set(c, Math.max(0, n === null ? 0 : n)); /* lo de Armar pedido no se descuenta (solo se avisa) */ } return disp.get(c); };
   // "las que más se completan": cuánto de lo que falta hay en stock, sin contar a las demás
   ocs.forEach(x => { const f = x.lin.reduce((a, l) => a + l.falta, 0); x.cob = f ? x.lin.reduce((a, l) => a + Math.min(l.falta, dispDe(l.it.cod)), 0) / f : 0; });
   const pri = ocPrimeros();

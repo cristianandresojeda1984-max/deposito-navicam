@@ -380,7 +380,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 11:26</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 11:29</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -3597,7 +3597,7 @@ function repartoCompletarOC() {
     const lin = (o.items || []).map(it => ({ it, falta: Math.max(0, ocPend(it) - ocYaEnPedido(o, it)) })).filter(x => x.falta > 0);
     return { o, lin };
   }).filter(x => x.lin.length);
-  const disp = new Map(); const dispDe = c => { if (!disp.has(c)) { const n = numStock(infoArticulo(c).stock); disp.set(c, Math.max(0, (n === null ? 0 : n) - reservadoEnPedidos(c))); } return disp.get(c); };
+  const disp = new Map(); const dispDe = c => { if (!disp.has(c)) { const n = numStock(infoArticulo(c).stock); disp.set(c, Math.max(0, n === null ? 0 : n)); /* lo de Armar pedido no se descuenta (solo se avisa) */ } return disp.get(c); };
   // "las que más se completan": cuánto de lo que falta hay en stock, sin contar a las demás
   ocs.forEach(x => { const f = x.lin.reduce((a, l) => a + l.falta, 0); x.cob = f ? x.lin.reduce((a, l) => a + Math.min(l.falta, dispDe(l.it.cod)), 0) / f : 0; });
   const pri = ocPrimeros();
@@ -3679,10 +3679,11 @@ function octLista() {   // tildados que siguen existiendo y pendientes
   Object.entries(octSel).forEach(([key, cant]) => { const [id, k] = key.split('|'); const o = ocDe(id); const it = o && itemDe(o, k); if (o && it && !ocFuera(o) && ocPend(it) > 0) out.push({ key, o, it, cant: Number(cant) || 0 }); });
   return out.sort((a, b) => String(a.o.fecha).localeCompare(String(b.o.fecha)) || String(numOC(a.o)).localeCompare(String(numOC(b.o))));
 }
-function octDisp(cod) { const n = numStock(infoArticulo(cod).stock); return Math.max(0, (n === null ? 0 : n) - (typeof reservadoEnPedidos === 'function' ? reservadoEnPedidos(cod) : 0)); }
+// stock para entregar: la existencia entera. Lo que está en Armar pedido no se descuenta (es como un presupuesto hasta que se saca); solo se muestra.
+function octDisp(cod) { const n = numStock(infoArticulo(cod).stock); return Math.max(0, n === null ? 0 : n); }
 // existencia, lo apartado en Armar pedido (pedidos sin terminar de sacar) y lo que queda libre
-function octStockInfo(cod) { const n = numStock(infoArticulo(cod).stock), ex = n === null ? 0 : n, ap = typeof reservadoEnPedidos === 'function' ? reservadoEnPedidos(cod) : 0; return { ex, ap, libre: Math.max(0, ex - ap) }; }
-function octStockTxt(cod) { const s = octStockInfo(cod); return s.ap ? `existencia ${fmtCant(s.ex)} · <span style="color:var(--amber)" title="Está en pedidos de Armar pedido que todavía no se sacaron">${fmtCant(s.ap)} apartado en Armar pedido</span> · libre ${fmtCant(s.libre)}` : `stock disponible ${fmtCant(s.ex)}`; }
+function octStockInfo(cod) { const n = numStock(infoArticulo(cod).stock), ex = n === null ? 0 : n, ap = typeof reservadoEnPedidos === 'function' ? reservadoEnPedidos(cod) : 0; return { ex, ap }; }
+function octStockTxt(cod) { const s = octStockInfo(cod); return `stock ${fmtCant(s.ex)}` + (s.ap ? ` · <span style="color:var(--amber)" title="Está en pedidos de Armar pedido que todavía no se sacaron (no se descuenta)">separado ${fmtCant(s.ap)} en Armar pedido</span>` : ''); }
 function octTildadoCod(cod, sinKey) { return octLista().filter(x => x.it.cod === cod && x.key !== sinKey).reduce((a, x) => a + x.cant, 0); }
 function octTildar(id, k, on) {
   const key = id + '|' + k;
@@ -3897,7 +3898,7 @@ function resMasivaOC() {
       <td class="der"><b>${r.cant === null ? '—' : fmtCant(r.cant)}</b></td><td class="der"><b>${r.it ? fmtCant(r.pend) : '—'}</b></td><td class="der">${r.it ? fmtCant(r.it.cant) : '—'}</td>
       <td style="font-size:12px">${r.it && (r.it.fac || []).length ? r.it.fac.map(x => `<b>${esc(x.n)}</b> · ${fmtCant(x.c)} u. · ${x.f ? fechaAR(x.f) : ''}`).join('<br>') : '—'}</td><td>${r.it ? esc(r.it.ped || '—') : '—'}</td>
       <td style="font-size:12px">${(v => v.est ? `<span style="${/pendiente/i.test(v.est) ? 'color:var(--amber)' : /anulado/i.test(v.est) ? 'color:var(--red)' : ''}">${esc(v.est)}</span>${v.det ? `<div class="muted">${esc(v.det)}</div>` : ''}` : '—')(masIveco(r))}</td>
-      <td class="der">${d === null ? '—' : (si => si.ap ? `${fmtCant(si.ex)}<div style="font-size:11px;color:var(--amber)" title="Apartado en Armar pedido (sin sacar)">${fmtCant(si.ap)} apartado · libre ${fmtCant(si.libre)}</div>` : fmtCant(si.ex))(octStockInfo(r.cod))}${on ? `<div style="font-size:11px;color:var(--amber)">tildado ${fmtCant(octSel[key])}</div>` : ''}</td>
+      <td class="der">${d === null ? '—' : (si => si.ap ? `${fmtCant(si.ex)}<div style="font-size:11px;color:var(--amber)" title="Está en Armar pedido sin sacar (no se descuenta)">separado ${fmtCant(si.ap)} en Armar pedido</div>` : fmtCant(si.ex))(octStockInfo(r.cod))}${on ? `<div style="font-size:11px;color:var(--amber)">tildado ${fmtCant(octSel[key])}</div>` : ''}</td>
       <td><span class="tag ${EST_MAS[r.est][1]}">${EST_MAS[r.est][0]}</span>${r.est === 'dif' ? `<div class="muted" style="font-size:11px">DMS ${fmtCant(r.cant)} · app ${fmtCant(r.pend)}</div>` : ''}${r.otra ? `<div style="font-size:11px;color:var(--amber)">pendiente en la OC ${esc(r.otra)}</div>` : ''}${r.est === 'nocod' && r.cod ? `<div><button class="btn chico" style="margin-top:3px" onclick="agregarMasivaOC(${f.indexOf(r)})">＋ Agregar a la OC</button></div>` : ''}${r.o && ocFuera(r.o) ? '<div class="muted" style="font-size:11px">OC ' + EST_OC[ocEstado(r.o)][0].toLowerCase() + '</div>' : ''}</td></tr>`; }).join('')}</table></div></div>`;
 }
 function tildarMasivaOC() {
@@ -7482,7 +7483,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-29 11:26';
+const VERSION_APP = '2026-12-29 11:29';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
