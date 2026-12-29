@@ -501,7 +501,8 @@ function consultarPendIveco() {
 // ---------- buscar por código ----------
 function vistaCodOC() {
   return `<div class="panel" style="margin-bottom:12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
-    <input class="in" id="ocCodQ" style="max-width:260px" placeholder="Código de repuesto" value="${esc(oc.cod)}" oninput="oc.cod=this.value;repintarCodOC()">
+    <input class="in" id="ocCodQ" style="max-width:260px" placeholder="Código de repuesto" value="${esc(oc.cod)}" oninput="oc.cod=this.value;oc.mas=null;repintarCodOC()">
+    <button class="btn" onclick="formMasivaOC()" title="Pegá código + N° de OC desde el Excel del DMS">📋 Búsqueda masiva</button>
     <span class="muted" style="font-size:13px">Busca en todas las órdenes (también en las completas). Tildá lo que vas a entregar: queda guardado aunque busques otro código.</span></div></div><div id="ocCodRes">${resCodOC()}</div>`;
 }
 function repintarCodOC() { const el = document.getElementById('ocCodRes'); if (el) el.innerHTML = resCodOC(); }
@@ -511,6 +512,7 @@ function itemsDeCodigo(c) {
   return out.sort((a, b) => String(b.o.fecha).localeCompare(String(a.o.fecha)));
 }
 function resCodOC() {
+  if (oc.mas) return resMasivaOC();
   const c = limpiarCodigo(oc.cod); if (c.length < 3) return octBarra() + '<div class="vacio">Escribí un código.</div>';
   const l = itemsDeCodigo(c);
   if (!l.length) return octBarra() + `<div class="vacio">${esc(c)} no está en ninguna orden de compra.</div>`;
