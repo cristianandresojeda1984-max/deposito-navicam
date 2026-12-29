@@ -136,9 +136,9 @@ function rvPintarPanel(n, cuerpo) {
 function pintarAvisoRv() {
   const b = document.querySelector('.nav[data-v=reservas]'); if (!b) return;
   const l = rvVigentes(), venc = l.filter(r => rvEstado(r) === 'vencida').length;
-  let c = b.querySelector('.badge-nav');
+  let c = b.querySelector('.nav-cuenta');
   if (!l.length) { if (c) c.remove(); return; }   // lo llegado para clientes se ve en su pestaña (ya avisa Pedidos a Iveco)
-  if (!c) { c = document.createElement('span'); c.className = 'badge-nav'; b.appendChild(c); }
-  c.textContent = venc ? venc : l.length; c.style.background = venc ? 'var(--red)' : ''; c.style.color = venc ? '#fff' : '';
+  if (!c) { c = document.createElement('span'); c.className = 'nav-cuenta'; b.appendChild(c); }
+  c.textContent = l.length; c.style.color = venc ? 'var(--red)' : ''; c.style.borderColor = venc ? 'var(--red)' : '';   // discreto, como Pedidos a Iveco; en rojo si hay vencidas
   c.title = venc ? `${venc} reserva${venc > 1 ? 's' : ''} vencida${venc > 1 ? 's' : ''} (de ${l.length} vigentes)` : `${l.length} reserva${l.length > 1 ? 's' : ''} vigente${l.length > 1 ? 's' : ''}`;
 }

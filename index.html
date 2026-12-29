@@ -378,7 +378,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 09:02</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 09:04</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -4694,10 +4694,10 @@ function rvPintarPanel(n, cuerpo) {
 function pintarAvisoRv() {
   const b = document.querySelector('.nav[data-v=reservas]'); if (!b) return;
   const l = rvVigentes(), venc = l.filter(r => rvEstado(r) === 'vencida').length;
-  let c = b.querySelector('.badge-nav');
+  let c = b.querySelector('.nav-cuenta');
   if (!l.length) { if (c) c.remove(); return; }   // lo llegado para clientes se ve en su pestaña (ya avisa Pedidos a Iveco)
-  if (!c) { c = document.createElement('span'); c.className = 'badge-nav'; b.appendChild(c); }
-  c.textContent = venc ? venc : l.length; c.style.background = venc ? 'var(--red)' : ''; c.style.color = venc ? '#fff' : '';
+  if (!c) { c = document.createElement('span'); c.className = 'nav-cuenta'; b.appendChild(c); }
+  c.textContent = l.length; c.style.color = venc ? 'var(--red)' : ''; c.style.borderColor = venc ? 'var(--red)' : '';   // discreto, como Pedidos a Iveco; en rojo si hay vencidas
   c.title = venc ? `${venc} reserva${venc > 1 ? 's' : ''} vencida${venc > 1 ? 's' : ''} (de ${l.length} vigentes)` : `${l.length} reserva${l.length > 1 ? 's' : ''} vigente${l.length > 1 ? 's' : ''}`;
 }
 
@@ -7115,7 +7115,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-29 09:02';
+const VERSION_APP = '2026-12-29 09:04';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
