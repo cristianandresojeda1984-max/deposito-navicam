@@ -525,7 +525,7 @@ function resCodOC() {
     ${l.map(({ o, it }) => { const key = o.id + '|' + it.k, ok = !ocFuera(o) && ocPend(it) > 0, on = key in octSel; return `<tr class="click" onclick="ir('ordenes',{abrir:'${o.id}'})" style="${on ? 'background:rgba(245,176,65,.10)' : ''}">
       <td onclick="event.stopPropagation()">${ok ? `<input type="checkbox" ${on ? 'checked' : ''} onchange="octTildar('${o.id}','${it.k}',this.checked)" style="width:18px;height:18px">` : ''}</td>
       <td class="der" onclick="event.stopPropagation()">${on ? `<input class="in" type="number" min="0" step="any" value="${octSel[key]}" style="width:64px;text-align:right;padding:3px 6px" onchange="octCant('${o.id}','${it.k}',this.value)">` : ''}</td><td class="num"><b>${esc(numOC(o))}</b>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''}<div class="muted" style="font-size:11px">${fechaAR(o.fecha)}</div></td><td>${esc(o.clienteNombre)}</td>
-      <td class="num">${esc(it.cod)}</td><td class="der">${fmtCant(it.cant)}</td><td style="font-size:12px">${(it.fac || []).map(f => `${esc(f.n)} × ${fmtCant(f.c)}`).join('<br>') || '—'}</td>
+      <td class="num">${esc(it.cod)}${ok ? infRepTxt(o.id, it.k) : ''}</td><td class="der">${fmtCant(it.cant)}</td><td style="font-size:12px">${(it.fac || []).map(f => `${esc(f.n)} × ${fmtCant(f.c)}`).join('<br>') || '—'}</td>
       <td class="der"><b>${ocPend(it) ? fmtCant(ocPend(it)) : '—'}</b></td><td>${esc(it.ped || '—')}</td><td>${ocPend(it) ? SEG_OC[ocSeg(it)] : 'Entregado'}</td><td><span class="tag ${EST_OC[ocEstado(o)][1]}">${EST_OC[ocEstado(o)][0]}</span></td></tr>`; }).join('')}</table></div></div>`;
 }
 

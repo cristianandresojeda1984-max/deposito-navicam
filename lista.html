@@ -378,7 +378,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 11:11</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 11:23</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -3323,7 +3323,7 @@ function resCodOC() {
     ${l.map(({ o, it }) => { const key = o.id + '|' + it.k, ok = !ocFuera(o) && ocPend(it) > 0, on = key in octSel; return `<tr class="click" onclick="ir('ordenes',{abrir:'${o.id}'})" style="${on ? 'background:rgba(245,176,65,.10)' : ''}">
       <td onclick="event.stopPropagation()">${ok ? `<input type="checkbox" ${on ? 'checked' : ''} onchange="octTildar('${o.id}','${it.k}',this.checked)" style="width:18px;height:18px">` : ''}</td>
       <td class="der" onclick="event.stopPropagation()">${on ? `<input class="in" type="number" min="0" step="any" value="${octSel[key]}" style="width:64px;text-align:right;padding:3px 6px" onchange="octCant('${o.id}','${it.k}',this.value)">` : ''}</td><td class="num"><b>${esc(numOC(o))}</b>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''}<div class="muted" style="font-size:11px">${fechaAR(o.fecha)}</div></td><td>${esc(o.clienteNombre)}</td>
-      <td class="num">${esc(it.cod)}</td><td class="der">${fmtCant(it.cant)}</td><td style="font-size:12px">${(it.fac || []).map(f => `${esc(f.n)} × ${fmtCant(f.c)}`).join('<br>') || '—'}</td>
+      <td class="num">${esc(it.cod)}${ok ? infRepTxt(o.id, it.k) : ''}</td><td class="der">${fmtCant(it.cant)}</td><td style="font-size:12px">${(it.fac || []).map(f => `${esc(f.n)} × ${fmtCant(f.c)}`).join('<br>') || '—'}</td>
       <td class="der"><b>${ocPend(it) ? fmtCant(ocPend(it)) : '—'}</b></td><td>${esc(it.ped || '—')}</td><td>${ocPend(it) ? SEG_OC[ocSeg(it)] : 'Entregado'}</td><td><span class="tag ${EST_OC[ocEstado(o)][1]}">${EST_OC[ocEstado(o)][0]}</span></td></tr>`; }).join('')}</table></div></div>`;
 }
 
@@ -3682,7 +3682,8 @@ function octTildadoCod(cod, sinKey) { return octLista().filter(x => x.it.cod ===
 function octTildar(id, k, on) {
   const key = id + '|' + k;
   if (!on) delete octSel[key];
-  else { const it = itemDe(ocDe(id), k); octSel[key] = Math.min(ocPend(it), Math.max(0, octDisp(it.cod) - octTildadoCod(it.cod, key))); }
+  else { const it = itemDe(ocDe(id), k); octSel[key] = Math.min(ocPend(it), Math.max(0, octDisp(it.cod) - octTildadoCod(it.cod, key)));
+    const en = typeof infRepetido === 'function' ? infRepetido(id, k) : []; if (en.length) aviso(`⚠ OC ${numOC(ocDe(id))} · ${it.cod} ya está en ${en.map(x => 'Entrega N° ' + x.num + ' (' + fechaAR(x.fecha) + ')').join(', ')}`, 'err'); }
   octGrabar(); repintarCodOC();
 }
 function octCant(id, k, v) { const key = id + '|' + k; if (key in octSel) { octSel[key] = Math.max(0, Number(v) || 0); octGrabar(); const b = document.getElementById('octBarra'); if (b) b.outerHTML = octBarra(); } }
@@ -3706,7 +3707,7 @@ function octVer() {
   const g = octGrupos(true);
   abrirModal(`<h3 style="margin-top:0">Tildados para entregar</h3>
     <div style="max-height:60vh;overflow:auto">${g.map(({ o, l }) => `<div style="margin-bottom:12px"><b>OC ${esc(numOC(o))}</b> · ${esc(o.clienteNombre)} <span class="muted">${fechaAR(o.fecha)}</span>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''}
-      <table class="t" style="margin-top:4px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr><td class="num" style="color:var(--amber)">${esc(x.it.cod)}</td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td><td class="num">${esc(a.ubic || '—')}${octSobre(a) ? `<div class="muted" style="font-size:11px">${esc(octSobre(a)).replace(/\n/g, ' · ')}</div>` : ''}</td>
+      <table class="t" style="margin-top:4px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr><td class="num" style="color:var(--amber)">${esc(x.it.cod)}${infRepTxt(o.id, x.it.k)}</td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td><td class="num">${esc(a.ubic || '—')}${octSobre(a) ? `<div class="muted" style="font-size:11px">${esc(octSobre(a)).replace(/\n/g, ' · ')}</div>` : ''}</td>
         <td class="der"><input class="in" type="number" min="0" step="any" value="${x.cant}" style="width:70px;text-align:right" onchange="octCant('${o.id}','${x.it.k}',this.value)"> <span class="muted" style="font-size:11px">de ${fmtCant(ocPend(x.it))}</span></td>
         <td><button class="btn chico" title="Destildar" onclick="octTildar('${o.id}','${x.it.k}',false);cerrarModal();octLista().length&&octVer()">✕</button></td></tr>`; }).join('')}</table></div>`).join('')}</div>
     <div class="fila" style="justify-content:space-between;margin-top:10px"><button class="btn chico" onclick="octVaciar()">Destildar todo</button><button class="btn" onclick="cerrarModal();repintarCodOC()">Cerrar</button></div>`, true);
@@ -3862,7 +3863,7 @@ function resMasivaOC() {
       <td>${r.it && r.pend > 0 ? `<input type="checkbox" ${on ? 'checked' : ''} onchange="octTildar('${r.o.id}','${r.it.k}',this.checked)" style="width:18px;height:18px">` : ''}</td>
       <td class="num">${r.o ? `<a href="#" onclick="ir('ordenes',{abrir:'${r.o.id}'});return false"><b>${esc(numOC(r.o))}</b></a><div class="muted" style="font-size:11px">${fechaAR(r.o.fecha)}</div>` : `<b>${esc(r.oc || '—')}</b>`}</td>
       <td>${r.o ? esc(r.o.clienteNombre) : '—'}</td>
-      <td class="num">${esc(r.cod || '—')}<div class="muted" style="font-size:11px">${esc((r.it && r.it.desc) || infoArticulo(r.cod).desc || '')}</div></td>
+      <td class="num">${esc(r.cod || '—')}${r.it && r.pend > 0 ? infRepTxt(r.o.id, r.it.k) : ''}<div class="muted" style="font-size:11px">${esc((r.it && r.it.desc) || infoArticulo(r.cod).desc || '')}</div></td>
       <td class="der"><b>${r.cant === null ? '—' : fmtCant(r.cant)}</b></td><td class="der"><b>${r.it ? fmtCant(r.pend) : '—'}</b></td><td class="der">${r.it ? fmtCant(r.it.cant) : '—'}</td>
       <td style="font-size:12px">${r.it && (r.it.fac || []).length ? r.it.fac.map(x => `<b>${esc(x.n)}</b> · ${fmtCant(x.c)} u. · ${x.f ? fechaAR(x.f) : ''}`).join('<br>') : '—'}</td><td>${r.it ? esc(r.it.ped || '—') : '—'}</td>
       <td style="font-size:12px">${(v => v.est ? `<span style="${/pendiente/i.test(v.est) ? 'color:var(--amber)' : /anulado/i.test(v.est) ? 'color:var(--red)' : ''}">${esc(v.est)}</span>${v.det ? `<div class="muted">${esc(v.det)}</div>` : ''}` : '—')(masIveco(r))}</td>
@@ -3934,12 +3935,19 @@ let infAbierto = { entrega: null, cruce: null };   // id del guardado que se est
 function infDe(id) { return (S.ocinf || []).find(x => x.id === id); }
 function infTitulo(x) { return `${TIPO_INF[x.tipo]} N° ${x.num} · ${fechaAR(x.fecha)}${x.nombre ? ' · ' + x.nombre : ''}`; }
 function infAbiertoTxt(tipo) { const x = infAbierto[tipo] && infDe(infAbierto[tipo]); return x ? `<span class="tag t-gris" title="Guardado">📁 ${esc(infTitulo(x))}</span> ` : ''; }
+// ¿Este renglón (OC + código) ya está en otra entrega guardada? (sin contar la que está abierta)
+function infRepetido(ocId, k) {
+  return (S.ocinf || []).filter(x => x.tipo === 'entrega' && x.id !== infAbierto.entrega && (x.datos || []).some(r => r.ocId === ocId && r.k === k));
+}
+function infRepTxt(ocId, k) { const l = infRepetido(ocId, k); return l.length ? `<div style="font-size:11px;color:var(--red);font-weight:600" title="${esc(l.map(infTitulo).join('\n'))}">⚠ ya está en ${l.map(x => 'Entrega N° ' + x.num).join(', ')}</div>` : ''; }
 async function guardarInforme(tipo) {
   const ab = infAbierto[tipo] && infDe(infAbierto[tipo]);
   let datos, resumen;
   if (tipo === 'entrega') {
     const l = octLista(); if (!l.length) { aviso('No hay nada tildado', 'err'); return; }
     datos = l.map(x => ({ ocId: x.o.id, k: x.it.k, cant: x.cant, oc: String(numOC(x.o)), cod: x.it.cod }));
+    const rep = l.map(x => ({ x, en: infRepetido(x.o.id, x.it.k) })).filter(z => z.en.length);
+    if (rep.length && !confirm(`⚠ ${rep.length} renglón${rep.length === 1 ? '' : 'es'} ya ${rep.length === 1 ? 'está' : 'están'} en otra entrega guardada:\n\n${rep.slice(0, 15).map(z => `OC ${numOC(z.x.o)} · ${z.x.it.cod} → ${z.en.map(e => 'Entrega N° ' + e.num + ' (' + fechaAR(e.fecha) + ')').join(', ')}`).join('\n')}${rep.length > 15 ? '\n…' : ''}\n\n¿Guardar igual?`)) return;
     resumen = `${l.length} renglones de ${new Set(l.map(x => x.o.id)).size} OC · ${fmtCant(l.reduce((a, x) => a + x.cant, 0))} u. · ${[...new Set(l.map(x => x.o.clienteNombre))].join(', ')}`;
   } else {
     if (!oc.mas) return;
@@ -7444,7 +7452,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-29 11:11';
+const VERSION_APP = '2026-12-29 11:23';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));

@@ -5,12 +5,19 @@ let infAbierto = { entrega: null, cruce: null };   // id del guardado que se est
 function infDe(id) { return (S.ocinf || []).find(x => x.id === id); }
 function infTitulo(x) { return `${TIPO_INF[x.tipo]} N° ${x.num} · ${fechaAR(x.fecha)}${x.nombre ? ' · ' + x.nombre : ''}`; }
 function infAbiertoTxt(tipo) { const x = infAbierto[tipo] && infDe(infAbierto[tipo]); return x ? `<span class="tag t-gris" title="Guardado">📁 ${esc(infTitulo(x))}</span> ` : ''; }
+// ¿Este renglón (OC + código) ya está en otra entrega guardada? (sin contar la que está abierta)
+function infRepetido(ocId, k) {
+  return (S.ocinf || []).filter(x => x.tipo === 'entrega' && x.id !== infAbierto.entrega && (x.datos || []).some(r => r.ocId === ocId && r.k === k));
+}
+function infRepTxt(ocId, k) { const l = infRepetido(ocId, k); return l.length ? `<div style="font-size:11px;color:var(--red);font-weight:600" title="${esc(l.map(infTitulo).join('\n'))}">⚠ ya está en ${l.map(x => 'Entrega N° ' + x.num).join(', ')}</div>` : ''; }
 async function guardarInforme(tipo) {
   const ab = infAbierto[tipo] && infDe(infAbierto[tipo]);
   let datos, resumen;
   if (tipo === 'entrega') {
     const l = octLista(); if (!l.length) { aviso('No hay nada tildado', 'err'); return; }
     datos = l.map(x => ({ ocId: x.o.id, k: x.it.k, cant: x.cant, oc: String(numOC(x.o)), cod: x.it.cod }));
+    const rep = l.map(x => ({ x, en: infRepetido(x.o.id, x.it.k) })).filter(z => z.en.length);
+    if (rep.length && !confirm(`⚠ ${rep.length} renglón${rep.length === 1 ? '' : 'es'} ya ${rep.length === 1 ? 'está' : 'están'} en otra entrega guardada:\n\n${rep.slice(0, 15).map(z => `OC ${numOC(z.x.o)} · ${z.x.it.cod} → ${z.en.map(e => 'Entrega N° ' + e.num + ' (' + fechaAR(e.fecha) + ')').join(', ')}`).join('\n')}${rep.length > 15 ? '\n…' : ''}\n\n¿Guardar igual?`)) return;
     resumen = `${l.length} renglones de ${new Set(l.map(x => x.o.id)).size} OC · ${fmtCant(l.reduce((a, x) => a + x.cant, 0))} u. · ${[...new Set(l.map(x => x.o.clienteNombre))].join(', ')}`;
   } else {
     if (!oc.mas) return;

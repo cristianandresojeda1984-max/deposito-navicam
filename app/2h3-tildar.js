@@ -15,7 +15,8 @@ function octTildadoCod(cod, sinKey) { return octLista().filter(x => x.it.cod ===
 function octTildar(id, k, on) {
   const key = id + '|' + k;
   if (!on) delete octSel[key];
-  else { const it = itemDe(ocDe(id), k); octSel[key] = Math.min(ocPend(it), Math.max(0, octDisp(it.cod) - octTildadoCod(it.cod, key))); }
+  else { const it = itemDe(ocDe(id), k); octSel[key] = Math.min(ocPend(it), Math.max(0, octDisp(it.cod) - octTildadoCod(it.cod, key)));
+    const en = typeof infRepetido === 'function' ? infRepetido(id, k) : []; if (en.length) aviso(`⚠ OC ${numOC(ocDe(id))} · ${it.cod} ya está en ${en.map(x => 'Entrega N° ' + x.num + ' (' + fechaAR(x.fecha) + ')').join(', ')}`, 'err'); }
   octGrabar(); repintarCodOC();
 }
 function octCant(id, k, v) { const key = id + '|' + k; if (key in octSel) { octSel[key] = Math.max(0, Number(v) || 0); octGrabar(); const b = document.getElementById('octBarra'); if (b) b.outerHTML = octBarra(); } }
@@ -39,7 +40,7 @@ function octVer() {
   const g = octGrupos(true);
   abrirModal(`<h3 style="margin-top:0">Tildados para entregar</h3>
     <div style="max-height:60vh;overflow:auto">${g.map(({ o, l }) => `<div style="margin-bottom:12px"><b>OC ${esc(numOC(o))}</b> · ${esc(o.clienteNombre)} <span class="muted">${fechaAR(o.fecha)}</span>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''}
-      <table class="t" style="margin-top:4px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr><td class="num" style="color:var(--amber)">${esc(x.it.cod)}</td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td><td class="num">${esc(a.ubic || '—')}${octSobre(a) ? `<div class="muted" style="font-size:11px">${esc(octSobre(a)).replace(/\n/g, ' · ')}</div>` : ''}</td>
+      <table class="t" style="margin-top:4px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr><td class="num" style="color:var(--amber)">${esc(x.it.cod)}${infRepTxt(o.id, x.it.k)}</td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td><td class="num">${esc(a.ubic || '—')}${octSobre(a) ? `<div class="muted" style="font-size:11px">${esc(octSobre(a)).replace(/\n/g, ' · ')}</div>` : ''}</td>
         <td class="der"><input class="in" type="number" min="0" step="any" value="${x.cant}" style="width:70px;text-align:right" onchange="octCant('${o.id}','${x.it.k}',this.value)"> <span class="muted" style="font-size:11px">de ${fmtCant(ocPend(x.it))}</span></td>
         <td><button class="btn chico" title="Destildar" onclick="octTildar('${o.id}','${x.it.k}',false);cerrarModal();octLista().length&&octVer()">✕</button></td></tr>`; }).join('')}</table></div>`).join('')}</div>
     <div class="fila" style="justify-content:space-between;margin-top:10px"><button class="btn chico" onclick="octVaciar()">Destildar todo</button><button class="btn" onclick="cerrarModal();repintarCodOC()">Cerrar</button></div>`, true);

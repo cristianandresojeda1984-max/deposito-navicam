@@ -84,7 +84,7 @@ function resMasivaOC() {
       <td>${r.it && r.pend > 0 ? `<input type="checkbox" ${on ? 'checked' : ''} onchange="octTildar('${r.o.id}','${r.it.k}',this.checked)" style="width:18px;height:18px">` : ''}</td>
       <td class="num">${r.o ? `<a href="#" onclick="ir('ordenes',{abrir:'${r.o.id}'});return false"><b>${esc(numOC(r.o))}</b></a><div class="muted" style="font-size:11px">${fechaAR(r.o.fecha)}</div>` : `<b>${esc(r.oc || '—')}</b>`}</td>
       <td>${r.o ? esc(r.o.clienteNombre) : '—'}</td>
-      <td class="num">${esc(r.cod || '—')}<div class="muted" style="font-size:11px">${esc((r.it && r.it.desc) || infoArticulo(r.cod).desc || '')}</div></td>
+      <td class="num">${esc(r.cod || '—')}${r.it && r.pend > 0 ? infRepTxt(r.o.id, r.it.k) : ''}<div class="muted" style="font-size:11px">${esc((r.it && r.it.desc) || infoArticulo(r.cod).desc || '')}</div></td>
       <td class="der"><b>${r.cant === null ? '—' : fmtCant(r.cant)}</b></td><td class="der"><b>${r.it ? fmtCant(r.pend) : '—'}</b></td><td class="der">${r.it ? fmtCant(r.it.cant) : '—'}</td>
       <td style="font-size:12px">${r.it && (r.it.fac || []).length ? r.it.fac.map(x => `<b>${esc(x.n)}</b> · ${fmtCant(x.c)} u. · ${x.f ? fechaAR(x.f) : ''}`).join('<br>') : '—'}</td><td>${r.it ? esc(r.it.ped || '—') : '—'}</td>
       <td style="font-size:12px">${(v => v.est ? `<span style="${/pendiente/i.test(v.est) ? 'color:var(--amber)' : /anulado/i.test(v.est) ? 'color:var(--red)' : ''}">${esc(v.est)}</span>${v.det ? `<div class="muted">${esc(v.det)}</div>` : ''}` : '—')(masIveco(r))}</td>
