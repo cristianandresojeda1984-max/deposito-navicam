@@ -18,6 +18,7 @@ function buscarMasivaOC(filasDadas) {
   const idx = ocIndicePorNumero(); let filas;
   if (filasDadas) filas = filasDadas.map(r => ({ cod: r.cod, cant: r.cant, oc: r.oc }));
   else {
+    if (typeof infAbierto !== 'undefined') infAbierto.cruce = null;   // pegado nuevo: no es el guardado
     const C = masLineas('masCod'), Q = masLineas('masCant'), O = masLineas('masOC');
     if ((Q.length && Q.length !== C.length) || O.length !== C.length) { if (!confirm(`Las columnas no tienen la misma cantidad de renglones (código ${C.length}, cantidad ${Q.length}, OC ${O.length}). ¿Buscar igual?`)) return; }
     filas = C.map((c, i) => ({ cod: limpiarCodigo(c), cant: Q[i] !== undefined && String(Q[i]).trim() !== '' ? Number(String(Q[i]).trim().replace(/\./g, '').replace(',', '.')) : null, oc: ocNumLimpio(O[i]) })).filter(r => r.cod || r.oc);
@@ -75,8 +76,8 @@ function resMasivaOC() {
   const f = oc.mas.filas; const n = k => f.filter(r => r.est === k).length;
   const tild = f.filter(r => r.it && r.pend > 0);
   return octBarra() + `<div class="fila" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-    <span>${masIvcTxt()}${f.length} renglones pegados · ${Object.keys(EST_MAS).filter(k => n(k)).map(k => `<span class="tag ${EST_MAS[k][1]}">${EST_MAS[k][0]}: ${n(k)}</span>`).join(' ')}</span>
-    <span class="fila" style="gap:6px"><button class="btn" onclick="oc.mas=null;repintarCodOC()">← Volver</button><button class="btn" onclick="formMasivaOC()">📋 Pegar otra vez</button><button class="btn" onclick="excelMasivaOC()">📊 Exportar cruce</button>${n('nooc') ? `<button class="btn" onclick="formCrearMasivaOC()" title="Crea las OC que no están cargadas con los renglones pegados">＋ Crear OC no cargadas (${new Set(f.filter(r => r.est === 'nooc').map(r => r.oc)).size})</button>` : ''}
+    <span>${masIvcTxt()}${infAbiertoTxt('cruce')}${f.length} renglones pegados · ${Object.keys(EST_MAS).filter(k => n(k)).map(k => `<span class="tag ${EST_MAS[k][1]}">${EST_MAS[k][0]}: ${n(k)}</span>`).join(' ')}</span>
+    <span class="fila" style="gap:6px;flex-wrap:wrap"><button class="btn" onclick="oc.mas=null;infAbierto.cruce=null;repintarCodOC()">← Volver</button><button class="btn" onclick="guardarInforme('cruce')" title="Guarda este cruce en el servidor, numerado y con fecha">💾 Guardar cruce</button><button class="btn" onclick="formMasivaOC()">📋 Pegar otra vez</button><button class="btn" onclick="excelMasivaOC()">📊 Exportar cruce</button>${n('nooc') ? `<button class="btn" onclick="formCrearMasivaOC()" title="Crea las OC que no están cargadas con los renglones pegados">＋ Crear OC no cargadas (${new Set(f.filter(r => r.est === 'nooc').map(r => r.oc)).size})</button>` : ''}
       <button class="btn verde" ${tild.length ? '' : 'disabled'} onclick="tildarMasivaOC()" title="Tilda los encontrados con pendiente, con la cantidad que alcance el stock">✔ Tildar todo lo que tiene stock</button></span></div>
     <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th></th><th>OC</th><th>Cliente</th><th>Código</th><th class="der">DMS</th><th class="der">Pend. app</th><th class="der">Pedido</th><th>Facturado (N° · cant. · fecha)</th><th>N° pedido</th><th>Estado en Iveco</th><th class="der">Stock</th><th>Resultado</th></tr>
     ${f.map(r => { const key = r.it ? r.o.id + '|' + r.it.k : '', on = key && key in octSel, d = r.cod ? octDisp(r.cod) : null; return `<tr style="${on ? 'background:rgba(245,176,65,.10)' : ''}">

@@ -19,7 +19,7 @@ function octTildar(id, k, on) {
   octGrabar(); repintarCodOC();
 }
 function octCant(id, k, v) { const key = id + '|' + k; if (key in octSel) { octSel[key] = Math.max(0, Number(v) || 0); octGrabar(); const b = document.getElementById('octBarra'); if (b) b.outerHTML = octBarra(); } }
-function octVaciar() { if (!confirm('¿Destildar todo?')) return; octSel = {}; octGrabar(); cerrarModal(); repintarCodOC(); }
+function octVaciar() { if (!confirm('¿Destildar todo?')) return; octSel = {}; if (typeof infAbierto !== 'undefined') infAbierto.entrega = null; octGrabar(); cerrarModal(); repintarCodOC(); }
 // faltas de stock entre todo lo tildado (por código)
 function octFaltas() {
   const por = {}; octLista().forEach(x => { por[x.it.cod] = (por[x.it.cod] || 0) + x.cant; });
@@ -29,10 +29,10 @@ function octBarra() {
   const l = octLista(); if (!l.length) return '<div id="octBarra"></div>';
   const nOC = new Set(l.map(x => x.o.id)).size, u = l.reduce((a, x) => a + x.cant, 0), f = octFaltas();
   return `<div id="octBarra" class="panel" style="margin-bottom:12px;border-color:var(--amber);display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <span><b>✔ ${l.length} renglón${l.length === 1 ? '' : 'es'} tildado${l.length === 1 ? '' : 's'}</b> de ${nOC} OC · ${fmtCant(u)} u.
+    <span>${infAbiertoTxt('entrega')}<b>✔ ${l.length} renglón${l.length === 1 ? '' : 'es'} tildado${l.length === 1 ? '' : 's'}</b> de ${nOC} OC · ${fmtCant(u)} u.
       ${f.length ? `<span style="color:var(--red)"> · ⚠ falta stock en ${f.map(x => esc(x.cod)).join(', ')}</span>` : '<span style="color:var(--green)"> · todo con stock</span>'}</span>
     <span class="fila" style="gap:6px;margin-left:auto;flex-wrap:wrap"><button class="btn" onclick="octVer()">Ver tildados</button><button class="btn" onclick="octPdf()">📄 PDF depósito</button><button class="btn" onclick="octExcel()">📊 Excel cliente</button>
-      <button class="btn verde" onclick="octFacturar()" title="Una factura por OC">🧾 Vendido · facturar</button><button class="btn chico" onclick="octVaciar()">Vaciar</button></span></div>`;
+      <button class="btn verde" onclick="octFacturar()" title="Una factura por OC">🧾 Vendido · facturar</button><button class="btn" onclick="guardarInforme('entrega')" title="Guarda esta entrega en el servidor, numerada y con fecha">💾 Guardar</button><button class="btn chico" onclick="octVaciar()">Vaciar</button></span></div>`;
 }
 function octGrupos(conCero) { const g = new Map(); octLista().filter(x => conCero || x.cant > 0).forEach(x => { if (!g.has(x.o.id)) g.set(x.o.id, { o: x.o, l: [] }); g.get(x.o.id).l.push(x); }); return [...g.values()]; }
 function octVer() {

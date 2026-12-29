@@ -17,7 +17,7 @@ const HOJAS = {
   reemplazos: 'Reemplazos', motivos: 'Motivos', ajustes: 'Ajustes', articulos: 'Artículos propios', pedidos: 'Pedidos', sugerencias: 'Sugerencias', nombres: 'Nombres editados', equivnx: 'Equivalencias NEXPRO',
   portales: 'Listas de clientes', pedidoscli: 'Pedidos de clientes', sugcli: 'Sugerencias de clientes', notascli: 'Notas de clientes', papelera: 'Papelera', iveco: 'Consultas Iveco',
   ocs: 'Órdenes de compra', ivecoped: 'Pedidos Iveco',
-  pediv: 'Pedidos diarios', clibase: 'Base clientes', vperd: 'Ventas perdidas', ivecosust: 'Sustituciones Iveco', ivecocompra: 'Ultimas compras Iveco', reservas: 'Reservas'
+  pediv: 'Pedidos diarios', clibase: 'Base clientes', vperd: 'Ventas perdidas', ivecosust: 'Sustituciones Iveco', ivecocompra: 'Ultimas compras Iveco', reservas: 'Reservas', ocinf: 'Informes OC'
 };
 // Tablas de "documentos" (una fila por registro, primera columna = ID). Se pueden editar a mano.
 // [campo, encabezado, tipo]  tipo: '' texto · 'n' número · 'j' JSON · 'b' sí/no
@@ -59,6 +59,7 @@ const TABLAS = {
     ['perdida', 'Cantidad perdida', 'n'], ['usd', 'Lista USD c/u', 'n'], ['valorUsd', 'Valor perdido USD', 'n'], ['motivo', 'Motivo'], ['origen', 'Origen'], ['presuId', 'ID presupuesto'], ['por', 'Cargó'], ['obs', 'Observación'], ['creado', 'Creado', 'n']],
   reservas: [['id', 'ID'], ['cod', 'Código'], ['desc', 'Descripción'], ['cliente', 'Cliente'], ['tel', 'Teléfono'], ['cant', 'Cantidad', 'n'], ['precio', 'Precio pactado c/u ($ + IVA)', 'n'], ['dias', 'Días', 'n'],
     ['desde', 'Desde'], ['vence', 'Vence'], ['vend', 'Vendedor'], ['estado', 'Estado'], ['cerrado', 'Cerrada el'], ['obs', 'Observación'], ['creado', 'Creado', 'n'], ['lista', 'P.Vta. lista c/u', 'n'], ['dto', 'Descuento %', 'n']],
+  ocinf: [['id', 'ID'], ['tipo', 'Tipo'], ['num', 'Número', 'n'], ['fecha', 'Fecha'], ['nombre', 'Nombre'], ['por', 'Por'], ['resumen', 'Resumen'], ['datos', 'Datos', 'j'], ['creado', 'Creado', 'n'], ['editado', 'Editado', 'n']],
   // Sustituciones de Iveco (Consulta General de Referencia): se consulta una sola vez por código
   // Última compra a Iveco de cada código (Líneas de Pedidos de CSPS): vale un día
   ivecocompra: [['id', 'Código'], ['estado', 'Estado'], ['fecha', 'Fecha factura'], ['pedido_n', 'Pedido'], ['cant', 'Cantidad', 'n'], ['neto', 'Neto USD', 'n'], ['bruto', 'Bruto USD', 'n'], ['dto', 'Dto CSPS %', 'n'], ['obs', 'Obs.'], ['pedido', 'Pedido el', 'n'], ['respondido', 'Respondido', 'n']],

@@ -503,9 +503,10 @@ function vistaCodOC() {
   return `<div class="panel" style="margin-bottom:12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
     <input class="in" id="ocCodQ" style="max-width:260px" placeholder="Código de repuesto" value="${esc(oc.cod)}" oninput="oc.cod=this.value;oc.mas=null;repintarCodOC()">
     <button class="btn" onclick="formMasivaOC()" title="Pegá código + N° de OC desde el Excel del DMS">📋 Búsqueda masiva</button>
+    <button class="btn" onclick="verGuardados()" title="Entregas tildadas y cruces guardados, numerados y con fecha">📁 Guardados (<span id="infCuenta">${(S.ocinf || []).length}</span>)</button>
     <span class="muted" style="font-size:13px">Busca en todas las órdenes (también en las completas). Tildá lo que vas a entregar: queda guardado aunque busques otro código.</span></div></div><div id="ocCodRes">${resCodOC()}</div>`;
 }
-function repintarCodOC() { const el = document.getElementById('ocCodRes'); if (el) el.innerHTML = resCodOC(); }
+function repintarCodOC() { const el = document.getElementById('ocCodRes'); if (el) el.innerHTML = resCodOC(); const c = document.getElementById('infCuenta'); if (c) c.textContent = (S.ocinf || []).length; }
 function itemsDeCodigo(c) {
   const out = [];
   S.ocs.forEach(o => (o.items || []).forEach(it => { if (it.cod === c || (c.length >= 5 && it.cod.includes(c))) out.push({ o, it }); }));
