@@ -104,7 +104,7 @@ function leerExcel(ev, fn) {
   const f = ev.target.files[0]; if (!f) return; ev.target.value = '';
   aviso('Leyendo ' + f.name + '…');
   const rd = new FileReader();
-  rd.onload = async e => { try { await fn(XLSX.read(new Uint8Array(e.target.result), { type: 'array' }), f.name); } catch (err) { aviso('Error al leer ' + f.name + ': ' + err.message, 'err'); } };
+  rd.onload = async e => { try { await fn(XLSX.read(new Uint8Array(e.target.result), { type: 'array' }), f.name, e.target.result); } catch (err) { aviso('Error al leer ' + f.name + ': ' + err.message, 'err'); } };
   rd.readAsArrayBuffer(f);
 }
 const filas = (wb, n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' });
@@ -224,8 +224,17 @@ function impStock(ev) {
     pintar();
   });
 }
+function bytesABase64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+async function subirListaOriginal(buf, nombre) {
+  if (!buf) return false;
+  try {
+    aviso('Subiendo el Excel original para los clientes…');
+    const r = await fetchConLimite(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'subirListaIveco', nombre, b64: bytesABase64(buf) }) }, 180000);
+    const d = await r.json(); return !!d.ok;
+  } catch (e) { return false; }
+}
 function impPrecios(ev) {
-  leerExcel(ev, async (wb, nombre) => {
+  leerExcel(ev, async (wb, nombre, bytes) => {
     const campos = { codigo: ['catalogo'], precio: ['s/iva'], descuento: ['d'], desc: ['denominacion'] };
     const out = {}; const hojas = [];
     wb.SheetNames.forEach(h => { const r = filas(wb, h); const e = buscarEncabezado(r, campos, 'codigo'); if (!e || e.col.precio === undefined) return; hojas.push(h); const c = e.col;
@@ -243,7 +252,9 @@ function impPrecios(ev) {
       const r2 = await remoto({ tipo: 'subirDatos', tipoDatos: 'nexpro', archivo: nombre, contenido: JSON.stringify(filasNx) }, 'Subiendo equivalencias NEXPRO…', 60000);
       if (r2) { S.nexpro = nx; if (r2.resultado && r2.resultado.meta) S.metas.nexpro = r2.resultado.meta.version; guardar('nexpro', 'metas'); txtNx = `\nEquivalencias NEXPRO: ${fmt(Object.keys(nx).length, 0)} códigos.`; }
     }
-    aviso(`Lista de precios cargada y compartida: ${fmt(n, 0)} códigos.` + txtNx + `\nLos presupuestos ya guardados no cambian.`, 'ok'); pintar();
+    // el Excel original, tal cual, para que lo bajen los clientes desde su lista
+    const okOrig = await subirListaOriginal(bytes, nombre);
+    aviso(`Lista de precios cargada y compartida: ${fmt(n, 0)} códigos.` + txtNx + (okOrig ? '\nLos clientes ya pueden bajar el Excel original desde su lista.' : '\n⚠ No se pudo subir el Excel original para los clientes.') + `\nLos presupuestos ya guardados no cambian.`, okOrig ? 'ok' : 'err'); pintar();
   });
 }
 function impSobre(ev) {

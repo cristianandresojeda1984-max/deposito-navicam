@@ -414,6 +414,13 @@ function aviso(t, tipo) {
   const d = document.createElement('div'); d.className = tipo || ''; d.textContent = t;
   document.getElementById('toast').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 7000 : 3500);
 }
+async function bajarListaIveco() {
+  aviso('Bajando la lista de precios de Iveco…');
+  let d; try { d = await api('listaIveco', {}, 120000); } catch (e) { aviso('No se pudo bajar la lista: ' + e.message, 'err'); return; }
+  const bin = atob(d.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = d.nombre || 'Lista de precios Iveco.xlsx';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); aviso('Lista descargada', 'ok');
+}
 async function api(sub, extra, ms) {
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms || 30000);
   try {
@@ -552,7 +559,7 @@ function pintar() {
   const n = carrito().length;
   document.getElementById('app').innerHTML = `
     <div class="lp-cab"><div><b style="font-size:17px">Lista de precios</b> <span class="muted">· Navicam</span><div class="muted" style="font-size:12px">${esc(C.info.cliente)}</div></div>
-      <div class="fila" style="gap:6px;flex-wrap:nowrap">${C.info && C.info.verIveco ? '<button class="btn chico" onclick="abrirIvMas()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Consulta masiva Iveco</button>' : ''}${enVentana() ? '' : `<button class="btn chico" id="btnInstalar" onclick="instalar()" title="Crear acceso directo en la PC">⬇ Instalar</button>`}<button class="btn chico ${V.tab === 'pedidos' ? 'pri' : ''}" onclick="V.tab=V.tab==='pedidos'?'lista':'pedidos';pintar()">Mis pedidos</button>
+      <div class="fila" style="gap:6px;flex-wrap:nowrap">${C.info && C.info.verIveco ? '<button class="btn chico" onclick="abrirIvMas()" title="Consultar stock en Iveco (hasta 20 códigos)">🔎 Consulta masiva Iveco</button>' : ''}${C.info && C.info.listaIveco ? `<button class="btn chico" onclick="bajarListaIveco()" title="El Excel de la lista de precios de Iveco, tal cual (${esc(C.info.listaIveco.fecha || '')})">⬇ Lista Iveco</button>` : ''}${enVentana() ? '' : `<button class="btn chico" id="btnInstalar" onclick="instalar()" title="Crear acceso directo en la PC">⬇ Instalar</button>`}<button class="btn chico ${V.tab === 'pedidos' ? 'pri' : ''}" onclick="V.tab=V.tab==='pedidos'?'lista':'pedidos';pintar()">Mis pedidos</button>
         <span class="muted" style="font-size:12px">Dólar <b>$ ${fmt(C.info.dolar, 0)}</b></span></div></div>
     ${V.tab === 'pedidos' ? `<div id="pedidos"></div>` : `<div class="lp-cuerpo"><div>
       <div class="lp-buscar"><input class="in" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Código o descripción…" oninput="V.q=this.value;V.sel=0;pintarRes()" onkeydown="tecla(event)"></div>

@@ -531,6 +531,7 @@ function doPost(e) {
     if (datos.accion === 'claves') return salida(gestionarClaves(datos));
     if (datos.accion === 'sobre') return salida(aplicarOperacion(datos.op || {}));
     if (datos.accion === 'subirImagen') return salida(subirImagen(datos));
+    if (datos.accion === 'subirListaIveco') return salida(subirListaIveco(datos));
     if (datos.accion) return salida({ ok: false, error: 'acción desconocida: ' + datos.accion });
     return salida(guardarDolar(datos.dolar));
   } catch (err) {
@@ -833,6 +834,28 @@ function migrar() {
 }
 
 
+// ============ Lista de precios de Iveco original (el Excel tal cual se subió) para que la bajen los clientes ============
+function carpetaListaIveco() {
+  const p = PropertiesService.getScriptProperties(); const id = p.getProperty('carpeta_lista_iveco');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const f = DriveApp.createFolder('Navicam App - Lista Iveco original'); p.setProperty('carpeta_lista_iveco', f.getId()); return f;
+}
+function subirListaIveco(d) {
+  const b64 = String(d.b64 || ''), nombre = String(d.nombre || 'Lista de precios Iveco.xlsx').replace(/[\\/:*?"<>|]+/g, ' ');
+  if (!b64 || b64.length > 40000000) return { ok: false, error: 'Archivo vacío o demasiado grande' };
+  const carpeta = carpetaListaIveco();
+  const viejos = carpeta.getFiles(); while (viejos.hasNext()) viejos.next().setTrashed(true);   // queda solo la última
+  const f = carpeta.createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', nombre));
+  const info = { id: f.getId(), nombre, fecha: Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy HH:mm'), bytes: f.getSize() };
+  PropertiesService.getScriptProperties().setProperty('lista_iveco', JSON.stringify(info));
+  return { ok: true, info };
+}
+function infoListaIveco() { try { const i = JSON.parse(PropertiesService.getScriptProperties().getProperty('lista_iveco') || 'null'); return i ? { nombre: i.nombre, fecha: i.fecha, bytes: i.bytes } : null; } catch (e) { return null; } }
+function bajarListaIveco() {
+  const i = JSON.parse(PropertiesService.getScriptProperties().getProperty('lista_iveco') || 'null'); if (!i) return { ok: false, error: 'Todavía no hay lista cargada' };
+  const b = DriveApp.getFileById(i.id).getBlob();
+  return { ok: true, nombre: i.nombre, fecha: i.fecha, b64: Utilities.base64Encode(b.getBytes()) };
+}
 // ============ Capturas de las sugerencias: se guardan en una carpeta privada de Drive (no se comparten) ============
 function carpetaCapturas() {
   const p = PropertiesService.getScriptProperties();
@@ -916,11 +939,12 @@ function portal(d) {
   const sinD = po.sinD === null || po.sinD === undefined || po.sinD === '' ? 10 : Number(po.sinD);
   const ctx = { po: po, cli: cli, escala: escala, sinD: sinD, nombre: cli.nombre || po.nombre };
   const sub = d.sub;
+  if (sub === 'listaIveco') return bajarListaIveco();
   if (sub === 'info') {
     // la versión del stock cambia si se le activa o desactiva ver cantidades o Santo Tomé: así vuelve a bajarlo
     const ms = leerMeta('stock'), mr = leerMeta('t_reservas'), mp = leerMeta('t_pediv');
     const metaSt = ms ? Object.assign({}, ms, { version: String(ms.version) + (po.verStock ? 'c' : '') + (po.verSto ? 's' : '') + '-r' + ((mr && mr.version) || 0) + '-p' + ((mp && mp.version) || 0) }) : ms;   // cambia también con las reservas
-    return { ok: true, cliente: ctx.nombre, verStock: !!po.verStock, verIveco: !!po.verIveco, verSto: !!po.verSto, escala: escala, sinD: sinD, dolar: leerDolar().dolar,
+    return { ok: true, cliente: ctx.nombre, verStock: !!po.verStock, verIveco: !!po.verIveco, verSto: !!po.verSto, listaIveco: infoListaIveco(), escala: escala, sinD: sinD, dolar: leerDolar().dolar,
       metas: { precios: leerMeta('precios'), stock: metaSt, nexpro: (m => m ? Object.assign({}, m, { version: String(m.version) + 'p' }) : m)(leerMeta('nexpro')) } };   // 'p': precios NEXPRO corregidos
   }
   if (sub === 'pagina') {
