@@ -214,6 +214,13 @@ function tecla(ev) {
 }
 function limpiar() { V.q = ''; V.sel = 0; const q = document.getElementById('q'); if (q) { q.value = ''; if (!esMovil()) q.focus(); else q.blur(); } pintarRes(); }
 function txtStock(a) { return (C.info.verStock ? (a.cant > 0 ? `<span class="ok-txt">Stock ${fmt(a.cant, 0)}</span>` : '<span class="rojo-txt">Sin stock</span>') : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>')) + (a.sto > 0 ? ` <span class="muted">· Santo Tomé ${C.info.verStock ? fmt(a.sto, 0) : '✔'}</span>` : ''); }
+// cartel de Santo Tomé en la ficha, igual que en la lista de Navicam (verde si acá no hay y allá sí)
+function badgeSto(a) {
+  if (!C.info.verSto || !a.existe || a.sto === null || a.sto === undefined) return '';
+  const aca = C.info.verStock ? (Number(a.cant) || 0) > 0 : !!a.hay, alla = Number(a.sto) > 0;
+  const val = C.info.verStock ? `<b>${fmt(a.sto || 0, 0)}</b>` : (alla ? '<b>Disponible</b>' : '<b style="color:var(--red)">No disponible</b>');
+  return `<div class="lp-sto ${!aca && alla ? 'lp-sto-ok' : ''}" style="position:static;display:inline-block;margin-top:8px">${!aca && alla ? (C.info.verStock ? `✔ Santo Tomé tiene <b>${fmt(a.sto, 0)}</b> · se puede pedir allá` : '✔ Hay en Santo Tomé · se puede pedir allá') : `<span class="lp-k">Stock Santo Tomé</span> ${val}`}</div>`;
+}
 function txtSto(a) { return C.info.verStock ? fmt(a.sto || 0, 0) : (a.sto > 0 ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'); }
 function verFicha(c) {
   if (c !== V.ficha) IV.pedidos.clear();
@@ -261,13 +268,12 @@ function pintarFicha() {
   const ree = finales(c), nxs = nexproDe(c), nxDe = ivecoDe(c);
   const nota = (C.ex.notas || {})[c], mia = (C.ex.misNotas || {})[c] || '';
   el.innerHTML = (esMovil() ? `<div class="lp-hoja-cab"><button class="btn" onclick="cerrarHoja()">← Volver</button><b>Ficha</b><button class="btn" onclick="abrirHoja('carrito')">🛒 ${carrito().length}</button></div>` : '') + `
-    <div class="lp-caja" style="position:relative">${C.info.verIveco && !esMovil() ? `<div id="ivCaja" style="position:absolute;top:10px;right:12px;text-align:right">${ivCaja(c)}</div>` : ''}${r('Artículo', esc(c), 'lp-cod')}<div class="lp-descg">${esc(a.desc || '(sin descripción)')}</div>${C.info.verIveco && esMovil() ? `<div id="ivCaja">${ivCaja(c)}</div>` : ''}</div>
+    <div class="lp-caja" style="position:relative">${C.info.verIveco && !esMovil() ? `<div id="ivCaja" style="position:absolute;top:10px;right:12px;text-align:right">${ivCaja(c)}</div>` : ''}${r('Artículo', esc(c), 'lp-cod')}<div class="lp-descg">${esc(a.desc || '(sin descripción)')}</div>${badgeSto(a)}${C.info.verIveco && esMovil() ? `<div id="ivCaja">${ivCaja(c)}</div>` : ''}</div>
     ${a.existe ? `<div class="lp-dos">
       <div class="lp-caja">${r('Lista', a.lista ? plata(a.lista) : 'Consultar', 'lp-gr')}${r('Lista c/IVA', a.lista ? plata(a.lista * IVA) : '—')}
         ${r('Tu descuento', fmt(a.pct, 0) + ' %' + (a.D ? ` <span class="lp-chico">(código ${esc(a.D)})</span>` : ''))}</div>
       <div class="lp-caja">${r('Tu precio', a.lista ? plata(a.cliente) : '—', 'lp-gr ok-txt')}${r('Tu precio c/IVA', a.lista ? plata(a.cliente * IVA) : '—', 'lp-gr')}
-        ${r(C.info.verSto ? 'Stock Rosario' : 'Stock', C.info.verStock ? fmt(a.cant || 0, 0) : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'))}
-        ${C.info.verSto ? r('Stock Santo Tomé', txtSto(a)) : ''}</div></div>` : '<div class="lp-caja">Este código no está en nuestra lista. Podés pedirlo igual y te lo cotizamos.</div>'}
+        ${r(C.info.verSto ? 'Stock Rosario' : 'Stock', C.info.verStock ? fmt(a.cant || 0, 0) : (a.hay ? '<span class="ok-txt">Disponible</span>' : '<span class="rojo-txt">No disponible</span>'))}</div></div>` : '<div class="lp-caja">Este código no está en nuestra lista. Podés pedirlo igual y te lo cotizamos.</div>'}
 
     ${ree.length || nxs.length || nxDe.length || SU.res[c] ? `<div class="lp-caja">
       ${ree.length ? r('Reemplazo', ree.map(f => `${link(f.cod)} <span class="lp-chico">${esc(art(f.cod).desc)}</span>`).join('<br>')) : ''}
