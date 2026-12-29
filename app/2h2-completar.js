@@ -79,13 +79,13 @@ function armarCompletarOC() {
   cargarEnPedido(filas, cls[0], r.length === 1 ? `la OC ${numOC(r[0].o)}` : `${r.length} OC (${r.map(x => numOC(x.o)).join(', ')})`);
 }
 function filasExportCompletar() {
-  const out = []; repartoCompletarOC().forEach(x => x.lin.forEach(l => { if (l.toca > 0) { const a = infoArticulo(l.it.cod); out.push([numOC(x.o), x.o.clienteNombre, fechaAR(x.o.fecha), x.o.mp ? 'MP' : '', l.it.cod, l.it.desc || a.desc || '', a.ubic || '', l.falta, l.toca, l.falta - l.toca, x.entera ? 'Entera' : 'Parcial']); } }));
+  const out = []; repartoCompletarOC().forEach(x => x.lin.forEach(l => { if (l.toca > 0) { const a = infoArticulo(l.it.cod); out.push([numOC(x.o), x.o.clienteNombre, fechaAR(x.o.fecha), x.o.mp ? 'MP' : '', l.it.cod, l.it.desc || a.desc || '', a.ubic || '', l.falta, l.toca, l.falta - l.toca, x.entera ? 'Entera' : 'Parcial', a.D || '']); } }));
   return out;
 }
 function excelCompletarOC() {
   const f = filasExportCompletar(); if (!f.length) { aviso('No hay nada para completar', 'err'); return; }
-  const ws = XLSX.utils.aoa_to_sheet([['OC', 'Cliente', 'Fecha OC', 'MP', 'Código', 'Descripción', 'Ubicación', 'Falta', 'Le toca', 'Sigue faltando', 'OC']].concat(f.map(r => { r[4] = valorCelda(r[4]); return r; })));
-  ws['!cols'] = [10, 26, 10, 5, 14, 34, 10, 7, 8, 9, 8].map(w => ({ wch: w }));
+  const ws = XLSX.utils.aoa_to_sheet([['OC', 'Cliente', 'Fecha OC', 'MP', 'Código', 'Descripción', 'Ubicación', 'Falta', 'Le toca', 'Sigue faltando', 'OC', 'Cód. desc.']].concat(f.map(r => { r[4] = valorCelda(r[4]); return r; })));
+  ws['!cols'] = [10, 26, 10, 5, 14, 34, 10, 7, 8, 9, 8, 9].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Completar órdenes'); XLSX.writeFile(wb, 'Completar ordenes ' + hoyISO() + '.xlsx');
 }
 function pdfCompletarOC() {
@@ -93,8 +93,8 @@ function pdfCompletarOC() {
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   doc.setFontSize(14); doc.text('Completar órdenes de compra · ' + new Date().toLocaleDateString('es-AR'), 40, 40);
   doc.setFontSize(9); doc.text('Orden: ' + OC_ORDENES[oc.cOrden] + (oc.cCli ? ' · Cliente: ' + oc.cCli : ''), 40, 56);
-  doc.autoTable({ startY: 66, head: [['OC', 'Cliente', 'Código', 'Descripción', 'Ubic.', 'Le toca', 'OK']], body: f.map(r => [r[0] + (r[3] ? ' MP' : ''), r[1], r[4], r[5], r[6], fmtCant(r[8]) + (r[9] ? ` (faltan ${fmtCant(r[9])})` : ''), '']),
-    styles: { fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [40, 50, 70] }, columnStyles: { 2: { font: 'courier', fontStyle: 'bold' }, 6: { cellWidth: 26 } } });
+  doc.autoTable({ startY: 66, head: [['OC', 'Cliente', 'Código', 'D', 'Descripción', 'Ubic.', 'Le toca', 'OK']], body: f.map(r => [r[0] + (r[3] ? ' MP' : ''), r[1], r[4], r[11] || '—', r[5], r[6], fmtCant(r[8]) + (r[9] ? ` (faltan ${fmtCant(r[9])})` : ''), '']),
+    styles: { fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [40, 50, 70] }, columnStyles: { 2: { font: 'courier', fontStyle: 'bold' }, 3: { halign: 'center', fontStyle: 'bold', cellWidth: 22 }, 7: { cellWidth: 26 } } });
   pieDePagina(doc, 'Completar órdenes · ' + new Date().toLocaleString('es-AR'));
   doc.save('Completar ordenes ' + hoyISO() + '.pdf');
 }

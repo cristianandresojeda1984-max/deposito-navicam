@@ -44,7 +44,7 @@ function octVer() {
   const g = octGrupos(true);
   abrirModal(`<h3 style="margin-top:0">Tildados para entregar</h3>
     <div style="max-height:60vh;overflow:auto">${g.map(({ o, l }) => `<div style="margin-bottom:12px"><b>OC ${esc(numOC(o))}</b> · ${esc(o.clienteNombre)} <span class="muted">${fechaAR(o.fecha)}</span>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''}
-      <table class="t" style="margin-top:4px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr><td class="num" style="color:var(--amber)">${esc(x.it.cod)}${infRepTxt(o.id, x.it.k)}</td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td><td class="num">${esc(a.ubic || '—')}${octSobre(a) ? `<div class="muted" style="font-size:11px">${esc(octSobre(a)).replace(/\n/g, ' · ')}</div>` : ''}</td>
+      <table class="t" style="margin-top:4px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr><td class="num" style="color:var(--amber)">${esc(x.it.cod)}${infRepTxt(o.id, x.it.k)}</td><td class="der" title="Código de descuento"><b>${esc(a.D || '—')}</b></td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td><td class="num">${esc(a.ubic || '—')}${octSobre(a) ? `<div class="muted" style="font-size:11px">${esc(octSobre(a)).replace(/\n/g, ' · ')}</div>` : ''}</td>
         <td class="der"><input class="in" type="number" min="0" step="any" value="${x.cant}" style="width:70px;text-align:right" onchange="octCant('${o.id}','${x.it.k}',this.value)"> <span class="muted" style="font-size:11px">de ${fmtCant(ocPend(x.it))}</span></td>
         <td><button class="btn chico" title="Destildar" onclick="octTildar('${o.id}','${x.it.k}',false);cerrarModal();octLista().length&&octVer()">✕</button></td></tr>`; }).join('')}</table></div>`).join('')}</div>
     <div class="fila" style="justify-content:space-between;margin-top:10px"><button class="btn chico" onclick="octVaciar()">Destildar todo</button><button class="btn" onclick="cerrarModal();repintarCodOC()">Cerrar</button></div>`, true);
@@ -61,13 +61,13 @@ function octPdf() {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(70); doc.text('Una factura por cada orden de compra.', 40, 80);
   const body = [];
   g.forEach(({ o, l }) => {
-    body.push([{ content: `OC ${numOC(o)}${o.mp ? '  ·  MÁQUINA PARADA' : ''}   ·   ${o.clienteNombre}   ·   ${fechaAR(o.fecha)}   ·   Factura N°: ____________`, colSpan: 7, styles: { fillColor: [215, 222, 235], fontStyle: 'bold', fontSize: 10 } }]);
-    l.forEach(x => { const a = infoArticulo(x.it.cod); const st = numStock(a.stock); body.push(['', x.it.cod, x.it.desc || a.desc || '', a.ubic || '—', octSobre(a) || '—', fmtCant(x.cant), st === null ? '—' : fmtCant(st)]); });
+    body.push([{ content: `OC ${numOC(o)}${o.mp ? '  ·  MÁQUINA PARADA' : ''}   ·   ${o.clienteNombre}   ·   ${fechaAR(o.fecha)}   ·   Factura N°: ____________`, colSpan: 8, styles: { fillColor: [215, 222, 235], fontStyle: 'bold', fontSize: 10 } }]);
+    l.forEach(x => { const a = infoArticulo(x.it.cod); const st = numStock(a.stock); body.push(['', x.it.cod, a.D || '—', x.it.desc || a.desc || '', a.ubic || '—', octSobre(a) || '—', fmtCant(x.cant), st === null ? '—' : fmtCant(st)]); });
   });
-  doc.autoTable(Object.assign({}, ESTILO_TABLA, { startY: 90, head: [['', 'Código', 'Descripción', 'Ubicación', 'Sobre stock', 'Cant.', 'Exist.']], body,
+  doc.autoTable(Object.assign({}, ESTILO_TABLA, { startY: 90, head: [['', 'Código', 'D', 'Descripción', 'Ubicación', 'Sobre stock', 'Cant.', 'Exist.']], body,
     styles: Object.assign({}, ESTILO_TABLA.styles, { fontSize: 9.5, cellPadding: 4 }), alternateRowStyles: {},
-    columnStyles: { 0: { cellWidth: 22 }, 1: { font: 'courier', fontStyle: 'bold', cellWidth: 80 }, 3: { font: 'courier', fontStyle: 'bold', cellWidth: 74 }, 4: { cellWidth: 82, fontSize: 8.5 }, 5: { halign: 'center', fontStyle: 'bold', fontSize: 12, cellWidth: 40 }, 6: { halign: 'center', cellWidth: 40 } },
-    didDrawCell: d => { if (d.section === 'body' && d.column.index === 0 && d.row.raw.length === 7) { doc.setDrawColor(60); doc.rect(d.cell.x + 6, d.cell.y + d.cell.height / 2 - 5, 10, 10); } } }));
+    columnStyles: { 0: { cellWidth: 22 }, 1: { font: 'courier', fontStyle: 'bold', cellWidth: 78 }, 2: { halign: 'center', fontStyle: 'bold', fontSize: 11, cellWidth: 24 }, 4: { font: 'courier', fontStyle: 'bold', cellWidth: 70 }, 5: { cellWidth: 76, fontSize: 8.5 }, 6: { halign: 'center', fontStyle: 'bold', fontSize: 12, cellWidth: 38 }, 7: { halign: 'center', cellWidth: 38 } },
+    didDrawCell: d => { if (d.section === 'body' && d.column.index === 0 && d.row.raw.length === 8) { doc.setDrawColor(60); doc.rect(d.cell.x + 6, d.cell.y + d.cell.height / 2 - 5, 10, 10); } } }));
   const n = doc.internal.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140); doc.text(`Desarrollado por Cristian Ojeda · pág. ${i}/${n}`, W / 2, doc.internal.pageSize.getHeight() - 20, { align: 'center' }); }
   doc.save(octNombre('pdf', 'Preparar'));
