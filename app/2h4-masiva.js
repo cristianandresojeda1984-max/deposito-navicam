@@ -36,7 +36,22 @@ function buscarMasivaOC(filasDadas) {
     r.est = r.cant === null ? 'ok' : (r.cant === r.pend ? 'ok' : 'dif');
   });
   oc.mas = { filas }; cerrarModal(); repintarCodOC();
+  // estado en Iveco de los que tienen N° de pedido RO (pendiente de fábrica, o remito/factura)
+  const its = filas.filter(r => r.it && esRO(r.it.ped)).map(r => r.it);
+  if (its.length) ocIvecoSeguir(its, () => { if (vista === 'ordenes' && oc.mas) repintarCodOC(); }, { soloPed: true, silencioso: true });
 }
+// texto del estado del pedido en Iveco para un renglón
+function masIveco(r) {
+  if (!r.it || !esRO(r.it.ped)) return { est: '', det: '' };
+  const pd = ocPed[normRO(r.it.ped) + '|' + r.it.cod];
+  if (!pd || pd.estado === 'pendiente') return { est: '⏳ consultando…', det: '' };
+  if (pd.estado === 'error' || pd.obs) return { est: pd.obs || 'No se pudo consultar', det: '' };
+  const sit = pd.situacion || '';
+  if (/anulad/i.test(sit)) return { est: 'Anulado en Iveco', det: '' };
+  if (/despachad/i.test(sit)) return { est: 'Despachado', det: pd.detalle || '' };
+  return { est: 'Pendiente de fábrica' + (pd.estIveco && !/pendiente/i.test(pd.estIveco) ? ` (${pd.estIveco})` : '') + (/parcial/i.test(sit) ? ' · parcial' : ''), det: pd.detalle || '' };
+}
+function masFacturas(it) { const l = (it && it.fac) || []; return { n: l.map(x => x.n).join('\n'), c: l.map(x => fmtCant(x.c)).join('\n'), f: l.map(x => x.f ? fechaAR(x.f) : '').join('\n') }; }
 const EST_MAS = { ok: ['Coincide', 't-green'], dif: ['Cantidad distinta', 't-amber'], nocod: ['Código no está en la OC', 't-red'], nooc: ['OC no cargada', 't-red'], sinoc: ['Sin N° de OC', 't-gris'] };
 function resMasivaOC() {
   const f = oc.mas.filas; const n = k => f.filter(r => r.est === k).length;
@@ -45,14 +60,15 @@ function resMasivaOC() {
     <span>${f.length} renglones pegados · ${Object.keys(EST_MAS).filter(k => n(k)).map(k => `<span class="tag ${EST_MAS[k][1]}">${EST_MAS[k][0]}: ${n(k)}</span>`).join(' ')}</span>
     <span class="fila" style="gap:6px"><button class="btn" onclick="oc.mas=null;repintarCodOC()">← Volver</button><button class="btn" onclick="formMasivaOC()">📋 Pegar otra vez</button><button class="btn" onclick="excelMasivaOC()">📊 Exportar cruce</button>${n('nooc') ? `<button class="btn" onclick="formCrearMasivaOC()" title="Crea las OC que no están cargadas con los renglones pegados">＋ Crear OC no cargadas (${new Set(f.filter(r => r.est === 'nooc').map(r => r.oc)).size})</button>` : ''}
       <button class="btn verde" ${tild.length ? '' : 'disabled'} onclick="tildarMasivaOC()" title="Tilda los encontrados con pendiente, con la cantidad que alcance el stock">✔ Tildar todo lo que tiene stock</button></span></div>
-    <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th></th><th>OC</th><th>Cliente</th><th>Código</th><th class="der">DMS</th><th class="der">Pend. app</th><th class="der">Pedido</th><th>Facturado</th><th>N° pedido</th><th class="der">Stock</th><th>Resultado</th></tr>
+    <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th></th><th>OC</th><th>Cliente</th><th>Código</th><th class="der">DMS</th><th class="der">Pend. app</th><th class="der">Pedido</th><th>Facturado (N° · cant. · fecha)</th><th>N° pedido</th><th>Estado en Iveco</th><th class="der">Stock</th><th>Resultado</th></tr>
     ${f.map(r => { const key = r.it ? r.o.id + '|' + r.it.k : '', on = key && key in octSel, d = r.cod ? octDisp(r.cod) : null; return `<tr style="${on ? 'background:rgba(245,176,65,.10)' : ''}">
       <td>${r.it && r.pend > 0 ? `<input type="checkbox" ${on ? 'checked' : ''} onchange="octTildar('${r.o.id}','${r.it.k}',this.checked)" style="width:18px;height:18px">` : ''}</td>
       <td class="num">${r.o ? `<a href="#" onclick="ir('ordenes',{abrir:'${r.o.id}'});return false"><b>${esc(numOC(r.o))}</b></a><div class="muted" style="font-size:11px">${fechaAR(r.o.fecha)}</div>` : `<b>${esc(r.oc || '—')}</b>`}</td>
       <td>${r.o ? esc(r.o.clienteNombre) : '—'}</td>
       <td class="num">${esc(r.cod || '—')}<div class="muted" style="font-size:11px">${esc((r.it && r.it.desc) || infoArticulo(r.cod).desc || '')}</div></td>
       <td class="der"><b>${r.cant === null ? '—' : fmtCant(r.cant)}</b></td><td class="der"><b>${r.it ? fmtCant(r.pend) : '—'}</b></td><td class="der">${r.it ? fmtCant(r.it.cant) : '—'}</td>
-      <td style="font-size:12px">${r.it ? ((r.it.fac || []).map(x => `${esc(x.n)} × ${fmtCant(x.c)}`).join('<br>') || '—') : '—'}</td><td>${r.it ? esc(r.it.ped || '—') : '—'}</td>
+      <td style="font-size:12px">${r.it && (r.it.fac || []).length ? r.it.fac.map(x => `<b>${esc(x.n)}</b> · ${fmtCant(x.c)} u. · ${x.f ? fechaAR(x.f) : ''}`).join('<br>') : '—'}</td><td>${r.it ? esc(r.it.ped || '—') : '—'}</td>
+      <td style="font-size:12px">${(v => v.est ? `<span style="${/pendiente/i.test(v.est) ? 'color:var(--amber)' : /anulado/i.test(v.est) ? 'color:var(--red)' : ''}">${esc(v.est)}</span>${v.det ? `<div class="muted">${esc(v.det)}</div>` : ''}` : '—')(masIveco(r))}</td>
       <td class="der">${d === null ? '—' : fmtCant(d)}${on ? `<div style="font-size:11px;color:var(--amber)">tildado ${fmtCant(octSel[key])}</div>` : ''}</td>
       <td><span class="tag ${EST_MAS[r.est][1]}">${EST_MAS[r.est][0]}</span>${r.est === 'dif' ? `<div class="muted" style="font-size:11px">DMS ${fmtCant(r.cant)} · app ${fmtCant(r.pend)}</div>` : ''}${r.otra ? `<div style="font-size:11px;color:var(--amber)">pendiente en la OC ${esc(r.otra)}</div>` : ''}${r.est === 'nocod' && r.cod ? `<div><button class="btn chico" style="margin-top:3px" onclick="agregarMasivaOC(${f.indexOf(r)})">＋ Agregar a la OC</button></div>` : ''}${r.o && ocFuera(r.o) ? '<div class="muted" style="font-size:11px">OC ' + EST_OC[ocEstado(r.o)][0].toLowerCase() + '</div>' : ''}</td></tr>`; }).join('')}</table></div></div>`;
 }
@@ -63,13 +79,16 @@ function tildarMasivaOC() {
   octGrabar(); repintarCodOC(); aviso(n ? `Tildé ${n} renglones con stock` : 'No hay renglones con stock para tildar', n ? 'ok' : 'err');
 }
 function excelMasivaOC() {
-  const aoa = [['OC', 'Fecha OC', 'Cliente', 'Código', 'Descripción', 'Cant. DMS', 'Pendiente app', 'Pedido en OC', 'Facturado', 'N° pedido', 'Stock', 'Resultado']];
-  oc.mas.filas.forEach(r => aoa.push([r.o ? String(numOC(r.o)) : r.oc, r.o ? fechaAR(r.o.fecha) : '', r.o ? r.o.clienteNombre : '', r.cod, (r.it && r.it.desc) || infoArticulo(r.cod).desc || '', r.cant === null ? '' : r.cant,
-    r.it ? r.pend : '', r.it ? Number(r.it.cant) || 0 : '', r.it ? (r.it.fac || []).map(x => x.n + ' x ' + x.c).join(', ') : '', r.it ? r.it.ped || '' : '', r.cod ? octDisp(r.cod) : '', EST_MAS[r.est][0] + (r.otra ? ' (pendiente en OC ' + r.otra + ')' : '')]));
-  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [10, 11, 22, 14, 36, 9, 12, 12, 18, 10, 7, 30].map(w => ({ wch: w }));
+  const aoa = [['OC', 'Fecha OC', 'Cliente', 'Código', 'Descripción', 'Cant. DMS', 'Pendiente app', 'Pedido en OC', 'N° factura', 'Cant. facturada', 'Fecha factura', 'N° pedido', 'Estado en Iveco', 'Remito / factura Iveco', 'Stock', 'Resultado']];
+  oc.mas.filas.forEach(r => { const fc = masFacturas(r.it), iv = masIveco(r);
+    aoa.push([r.o ? String(numOC(r.o)) : r.oc, r.o ? fechaAR(r.o.fecha) : '', r.o ? r.o.clienteNombre : '', r.cod, (r.it && r.it.desc) || infoArticulo(r.cod).desc || '', r.cant === null ? '' : r.cant,
+      r.it ? r.pend : '', r.it ? Number(r.it.cant) || 0 : '', fc.n, fc.c, fc.f, r.it ? r.it.ped || '' : '', iv.est.replace('⏳ ', ''), iv.det, r.cod ? octDisp(r.cod) : '', EST_MAS[r.est][0] + (r.otra ? ' (pendiente en OC ' + r.otra + ')' : '')]); });
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [9, 11, 20, 13, 32, 9, 11, 11, 16, 10, 11, 10, 20, 30, 7, 26].map(w => ({ wch: w }));
+  // celdas con varias facturas: un renglón por factura dentro de la celda
+  Object.keys(ws).forEach(k => { if (k[0] !== '!' && typeof ws[k].v === 'string' && ws[k].v.includes('\n')) ws[k].s = { alignment: { wrapText: true, vertical: 'top' } }; });
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: aoa[0].length - 1 } }) };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cruce'); XLSX.writeFile(wb, `Cruce OC ${hoyISO()}.xlsx`);
 }
-
 // ---------- crear las OC que no están cargadas, con los renglones pegados ----------
 function formCrearMasivaOC() {
   const g = new Map(); oc.mas.filas.filter(r => r.est === 'nooc' && r.cod).forEach(r => { if (!g.has(r.oc)) g.set(r.oc, []); g.get(r.oc).push(r); });
