@@ -80,12 +80,14 @@ function tildarMasivaOC() {
 }
 function excelMasivaOC() {
   const aoa = [['OC', 'Fecha OC', 'Cliente', 'Código', 'Descripción', 'Cant. DMS', 'Pendiente app', 'Pedido en OC', 'N° factura', 'Cant. facturada', 'Fecha factura', 'N° pedido', 'Estado en Iveco', 'Remito / factura Iveco', 'Stock', 'Resultado']];
-  oc.mas.filas.forEach(r => { const fc = masFacturas(r.it), iv = masIveco(r);
-    aoa.push([r.o ? String(numOC(r.o)) : r.oc, r.o ? fechaAR(r.o.fecha) : '', r.o ? r.o.clienteNombre : '', r.cod, (r.it && r.it.desc) || infoArticulo(r.cod).desc || '', r.cant === null ? '' : r.cant,
-      r.it ? r.pend : '', r.it ? Number(r.it.cant) || 0 : '', fc.n, fc.c, fc.f, r.it ? r.it.ped || '' : '', iv.est.replace('⏳ ', ''), iv.det, r.cod ? octDisp(r.cod) : '', EST_MAS[r.est][0] + (r.otra ? ' (pendiente en OC ' + r.otra + ')' : '')]); });
+  // una fila por factura: la primera con todos los datos, las siguientes repiten OC y código (para poder filtrar)
+  oc.mas.filas.forEach(r => { const fac = (r.it && r.it.fac) || [], iv = masIveco(r), f0 = fac[0] || {};
+    const base = [r.o ? String(numOC(r.o)) : r.oc, r.o ? fechaAR(r.o.fecha) : '', r.o ? r.o.clienteNombre : '', r.cod, (r.it && r.it.desc) || infoArticulo(r.cod).desc || ''];
+    aoa.push(base.concat([r.cant === null ? '' : r.cant, r.it ? r.pend : '', r.it ? Number(r.it.cant) || 0 : '', f0.n || '', f0.c === undefined ? '' : Number(f0.c), f0.f ? fechaAR(f0.f) : '',
+      r.it ? r.it.ped || '' : '', iv.est.replace('⏳ ', ''), iv.det, r.cod ? octDisp(r.cod) : '', EST_MAS[r.est][0] + (r.otra ? ' (pendiente en OC ' + r.otra + ')' : '')]));
+    fac.slice(1).forEach(x => aoa.push(base.concat(['', '', '', x.n || '', Number(x.c) || 0, x.f ? fechaAR(x.f) : '', '', '', '', '', ''])));
+  });
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [9, 11, 20, 13, 32, 9, 11, 11, 16, 10, 11, 10, 20, 30, 7, 26].map(w => ({ wch: w }));
-  // celdas con varias facturas: un renglón por factura dentro de la celda
-  Object.keys(ws).forEach(k => { if (k[0] !== '!' && typeof ws[k].v === 'string' && ws[k].v.includes('\n')) ws[k].s = { alignment: { wrapText: true, vertical: 'top' } }; });
   ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: aoa[0].length - 1 } }) };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cruce'); XLSX.writeFile(wb, `Cruce OC ${hoyISO()}.xlsx`);
 }
