@@ -38,7 +38,17 @@ function buscarMasivaOC(filasDadas) {
   oc.mas = { filas }; cerrarModal(); repintarCodOC();
   // estado en Iveco de los que tienen N° de pedido RO (pendiente de fábrica, o remito/factura)
   const its = filas.filter(r => r.it && esRO(r.it.ped)).map(r => r.it);
-  if (its.length) ocIvecoSeguir(its, () => { if (vista === 'ordenes' && oc.mas) repintarCodOC(); }, { soloPed: true, silencioso: true });
+  if (!its.length) return;
+  const m = oc.mas; m.ivc = { estado: 'consultando', total: its.length };
+  ocIvecoSeguir(its, () => {
+    const falta = m.filas.filter(r => /consultando/.test(masIveco(r).est)).length;
+    if (m.ivc.estado === 'consultando') m.ivc.falta = falta;
+    if (oc.mas === m && vista === 'ordenes') repintarCodOC();
+  }, { soloPed: true, silencioso: true }).then(() => {
+    const falta = m.filas.filter(r => /consultando/.test(masIveco(r).est)).length;
+    m.ivc = { estado: falta ? (ocIvecoActivo === false ? 'apagada' : 'incompleta') : 'lista', total: its.length, falta };
+    if (oc.mas === m) { if (vista === 'ordenes') repintarCodOC(); aviso(falta ? `Consulta a Iveco sin terminar: faltan ${falta} de ${its.length}` : `✔ Consulta a Iveco terminada (${its.length} renglones)`, falta ? 'err' : 'ok'); }
+  });
 }
 // texto del estado del pedido en Iveco para un renglón
 function masIveco(r) {
@@ -52,12 +62,20 @@ function masIveco(r) {
   return { est: 'Pendiente de fábrica' + (pd.estIveco && !/pendiente/i.test(pd.estIveco) ? ` (${pd.estIveco})` : '') + (/parcial/i.test(sit) ? ' · parcial' : ''), det: pd.detalle || '' };
 }
 function masFacturas(it) { const l = (it && it.fac) || []; return { n: l.map(x => x.n).join('\n'), c: l.map(x => fmtCant(x.c)).join('\n'), f: l.map(x => x.f ? fechaAR(x.f) : '').join('\n') }; }
+function masIvcTxt() {
+  const v = oc.mas && oc.mas.ivc; if (!v) return '';
+  const t = v.estado === 'consultando' ? `<b style="color:var(--amber)">⏳ Consultando pedidos en Iveco…${v.falta !== undefined ? ` faltan ${v.falta} de ${v.total}` : ''}</b>`
+    : v.estado === 'lista' ? '<b style="color:var(--green)">✔ Consulta a Iveco terminada</b> · ya podés exportar'
+    : v.estado === 'apagada' ? `<b style="color:var(--red)">⚠ La PC del Consultor está apagada o sin sesión · faltan ${v.falta}</b>`
+    : `<b style="color:var(--red)">⚠ Consulta a Iveco sin terminar · faltan ${v.falta}</b> <button class="btn chico" onclick="buscarMasivaOC(oc.mas.filas)">↻ Reintentar</button>`;
+  return `<div style="margin-bottom:6px">${t}</div>`;
+}
 const EST_MAS = { ok: ['Coincide', 't-green'], dif: ['Cantidad distinta', 't-amber'], nocod: ['Código no está en la OC', 't-red'], nooc: ['OC no cargada', 't-red'], sinoc: ['Sin N° de OC', 't-gris'] };
 function resMasivaOC() {
   const f = oc.mas.filas; const n = k => f.filter(r => r.est === k).length;
   const tild = f.filter(r => r.it && r.pend > 0);
   return octBarra() + `<div class="fila" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-    <span>${f.length} renglones pegados · ${Object.keys(EST_MAS).filter(k => n(k)).map(k => `<span class="tag ${EST_MAS[k][1]}">${EST_MAS[k][0]}: ${n(k)}</span>`).join(' ')}</span>
+    <span>${masIvcTxt()}${f.length} renglones pegados · ${Object.keys(EST_MAS).filter(k => n(k)).map(k => `<span class="tag ${EST_MAS[k][1]}">${EST_MAS[k][0]}: ${n(k)}</span>`).join(' ')}</span>
     <span class="fila" style="gap:6px"><button class="btn" onclick="oc.mas=null;repintarCodOC()">← Volver</button><button class="btn" onclick="formMasivaOC()">📋 Pegar otra vez</button><button class="btn" onclick="excelMasivaOC()">📊 Exportar cruce</button>${n('nooc') ? `<button class="btn" onclick="formCrearMasivaOC()" title="Crea las OC que no están cargadas con los renglones pegados">＋ Crear OC no cargadas (${new Set(f.filter(r => r.est === 'nooc').map(r => r.oc)).size})</button>` : ''}
       <button class="btn verde" ${tild.length ? '' : 'disabled'} onclick="tildarMasivaOC()" title="Tilda los encontrados con pendiente, con la cantidad que alcance el stock">✔ Tildar todo lo que tiene stock</button></span></div>
     <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th></th><th>OC</th><th>Cliente</th><th>Código</th><th class="der">DMS</th><th class="der">Pend. app</th><th class="der">Pedido</th><th>Facturado (N° · cant. · fecha)</th><th>N° pedido</th><th>Estado en Iveco</th><th class="der">Stock</th><th>Resultado</th></tr>
