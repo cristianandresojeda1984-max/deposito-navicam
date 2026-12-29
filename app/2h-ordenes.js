@@ -502,7 +502,7 @@ function consultarPendIveco() {
 function vistaCodOC() {
   return `<div class="panel" style="margin-bottom:12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
     <input class="in" id="ocCodQ" style="max-width:260px" placeholder="Código de repuesto" value="${esc(oc.cod)}" oninput="oc.cod=this.value;repintarCodOC()">
-    <span class="muted" style="font-size:13px">Busca en todas las órdenes (también en las completas).</span></div></div><div id="ocCodRes">${resCodOC()}</div>`;
+    <span class="muted" style="font-size:13px">Busca en todas las órdenes (también en las completas). Tildá lo que vas a entregar: queda guardado aunque busques otro código.</span></div></div><div id="ocCodRes">${resCodOC()}</div>`;
 }
 function repintarCodOC() { const el = document.getElementById('ocCodRes'); if (el) el.innerHTML = resCodOC(); }
 function itemsDeCodigo(c) {
@@ -511,16 +511,19 @@ function itemsDeCodigo(c) {
   return out.sort((a, b) => String(b.o.fecha).localeCompare(String(a.o.fecha)));
 }
 function resCodOC() {
-  const c = limpiarCodigo(oc.cod); if (c.length < 3) return '<div class="vacio">Escribí un código.</div>';
+  const c = limpiarCodigo(oc.cod); if (c.length < 3) return octBarra() + '<div class="vacio">Escribí un código.</div>';
   const l = itemsDeCodigo(c);
-  if (!l.length) return `<div class="vacio">${esc(c)} no está en ninguna orden de compra.</div>`;
+  if (!l.length) return octBarra() + `<div class="vacio">${esc(c)} no está en ninguna orden de compra.</div>`;
+  const disp = octDisp(c), tild = octLista().filter(x => x.it.cod === c).reduce((a, x) => a + x.cant, 0);
   const pend = l.reduce((a, x) => a + (ocFuera(x.o) ? 0 : ocPend(x.it)), 0);
-  return `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><span>${l.length} renglones en ${new Set(l.map(x => x.o.id)).size} órdenes · <b>pendiente ${fmtCant(pend)} u.</b></span>
+  return octBarra() + `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><span>${l.length} renglones en ${new Set(l.map(x => x.o.id)).size} órdenes · <b>pendiente ${fmtCant(pend)} u.</b> · stock disponible ${fmtCant(disp)}${tild ? ` (tildado ${fmtCant(tild)})` : ''}</span>
     <button class="btn pri" onclick="abrirInformeOC({cod:'${esc(c)}'})">📄 Informe de este código</button></div>
-    <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>OC</th><th>Cliente</th><th>Código</th><th class="der">Pedido</th><th>Facturado</th><th class="der">Pend.</th><th>N° pedido</th><th>Seguimiento</th><th>Estado OC</th></tr>
-    ${l.map(({ o, it }) => `<tr class="click" onclick="ir('ordenes',{abrir:'${o.id}'})"><td class="num"><b>${esc(numOC(o))}</b>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''}<div class="muted" style="font-size:11px">${fechaAR(o.fecha)}</div></td><td>${esc(o.clienteNombre)}</td>
+    <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th style="width:30px" title="Tildar para entregar"></th><th class="der">Entregar</th><th>OC</th><th>Cliente</th><th>Código</th><th class="der">Pedido</th><th>Facturado</th><th class="der">Pend.</th><th>N° pedido</th><th>Seguimiento</th><th>Estado OC</th></tr>
+    ${l.map(({ o, it }) => { const key = o.id + '|' + it.k, ok = !ocFuera(o) && ocPend(it) > 0, on = key in octSel; return `<tr class="click" onclick="ir('ordenes',{abrir:'${o.id}'})" style="${on ? 'background:rgba(245,176,65,.10)' : ''}">
+      <td onclick="event.stopPropagation()">${ok ? `<input type="checkbox" ${on ? 'checked' : ''} onchange="octTildar('${o.id}','${it.k}',this.checked)" style="width:18px;height:18px">` : ''}</td>
+      <td class="der" onclick="event.stopPropagation()">${on ? `<input class="in" type="number" min="0" step="any" value="${octSel[key]}" style="width:64px;text-align:right;padding:3px 6px" onchange="octCant('${o.id}','${it.k}',this.value)">` : ''}</td><td class="num"><b>${esc(numOC(o))}</b>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''}<div class="muted" style="font-size:11px">${fechaAR(o.fecha)}</div></td><td>${esc(o.clienteNombre)}</td>
       <td class="num">${esc(it.cod)}</td><td class="der">${fmtCant(it.cant)}</td><td style="font-size:12px">${(it.fac || []).map(f => `${esc(f.n)} × ${fmtCant(f.c)}`).join('<br>') || '—'}</td>
-      <td class="der"><b>${ocPend(it) ? fmtCant(ocPend(it)) : '—'}</b></td><td>${esc(it.ped || '—')}</td><td>${ocPend(it) ? SEG_OC[ocSeg(it)] : 'Entregado'}</td><td><span class="tag ${EST_OC[ocEstado(o)][1]}">${EST_OC[ocEstado(o)][0]}</span></td></tr>`).join('')}</table></div></div>`;
+      <td class="der"><b>${ocPend(it) ? fmtCant(ocPend(it)) : '—'}</b></td><td>${esc(it.ped || '—')}</td><td>${ocPend(it) ? SEG_OC[ocSeg(it)] : 'Entregado'}</td><td><span class="tag ${EST_OC[ocEstado(o)][1]}">${EST_OC[ocEstado(o)][0]}</span></td></tr>`; }).join('')}</table></div></div>`;
 }
 
 // ================== Iveco: stock y estado de pedidos ==================
