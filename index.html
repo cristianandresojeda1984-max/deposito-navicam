@@ -380,7 +380,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 11:29</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 11:35</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -4403,11 +4403,16 @@ function vistaCerradosPd() {
   const todos = pedidosCerrados();
   const l = todos.filter(p => (n.length < 2 || p.l.some(x => lineaCoincidePd(x, n, c, dig))) && (!pd.fLle || p.l.some(x => x.llego && !x.entr)));
   const lim = 300;
+  // buscando por cliente, código, vendedor, teléfono, etc.: se ven directamente las líneas que coinciden (no los pedidos)
+  const esRObusq = /^(ro)?\s*\d{3,5}$/i.test(String(pd.qc).trim()) && todos.some(p => normalizar(p.ro).includes(n.replace(/^ro/, '')));
+  const porLineas = n.length >= 2 && !esRObusq;
+  const lineas = porLineas ? S.pediv.filter(x => x.ro && lineaCoincidePd(x, n, c, dig) && (!pd.fLle || (x.llego && !x.entr))).sort((a, b) => pdNum(b.ro) - pdNum(a.ro) || String(a.cliente).localeCompare(String(b.cliente))) : [];
+  if (porLineas) setTimeout(() => ivecoLineasPd(lineas), 50);
   return `<div class="panel" style="margin-bottom:10px;padding:10px 12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
       <input class="in" id="pdQc" style="max-width:360px" placeholder="Buscar RO, código, cliente, vendedor o teléfono" value="${esc(pd.qc)}" oninput="pd.qc=this.value;clearTimeout(window._pdqc);window._pdqc=setTimeout(()=>{const c=document.getElementById('pdCuerpo');c.innerHTML=vistaCerradosPd();const i=document.getElementById('pdQc');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)" autocomplete="off">
       <button class="chip ${pd.fLle ? 'on' : ''}" onclick="pd.fLle=!pd.fLle;document.getElementById('pdCuerpo').innerHTML=vistaCerradosPd()">📦 Llegó y no se entregó</button>
-      <span class="muted" style="font-size:13px">${n.length >= 2 || pd.fLle ? l.length + ' de ' : ''}${todos.length} pedidos${l.length > lim ? ` · se muestran ${lim}` : ''}</span></div></div>
-    ${l.length ? `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>Pedido</th><th>Tipo</th><th>Cerrado</th><th class="der">Renglones</th><th>Llegó</th><th>Clientes</th><th></th></tr>
+      <span class="muted" style="font-size:13px">${porLineas ? `<b>${lineas.length} líneas</b> en ${new Set(lineas.map(x => x.ro)).size} pedidos${lineas.length > lim ? ` · se muestran ${lim}` : ''}` : `${n.length >= 2 || pd.fLle ? l.length + ' de ' : ''}${todos.length} pedidos${l.length > lim ? ` · se muestran ${lim}` : ''}`}</span></div></div>
+    ${porLineas ? tablaLineasPd(lineas.slice(0, lim)) : l.length ? `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th>Pedido</th><th>Tipo</th><th>Cerrado</th><th class="der">Renglones</th><th>Llegó</th><th>Clientes</th><th></th></tr>
     ${l.slice(0, lim).map(p => { const cls = [...new Set(p.l.map(x => x.cliente).filter(Boolean))];
       const hits = n.length >= 2 && !normalizar(p.ro).includes(n) ? p.l.filter(x => lineaCoincidePd(x, n, c, dig)) : [];
       return `<tr><td class="num"><b>${esc(p.ro)}</b></td>
@@ -4416,6 +4421,25 @@ function vistaCerradosPd() {
       <td style="font-size:12px">${esc(cls.slice(0, 4).join(', '))}${cls.length > 4 ? ` y ${cls.length - 4} más` : ''}${hits.length ? `<div style="margin-top:3px">${hits.slice(0, 4).map(x => `<span class="tag t-amber">${fmtCant(x.cant)} × ${esc(x.cod || 'pedido entero')} · ${esc(x.cliente || '—')}</span>`).join(' ')}${hits.length > 4 ? ` <span class="muted">y ${hits.length - 4} más</span>` : ''}</div>` : ''}</td>
       <td style="white-space:nowrap"><button class="btn chico" onclick="verPedidoPd('${esc(p.ro)}',false,${hits.length ? 'pd.qc' : "''"})">Ver</button> <button class="btn chico" onclick="imprimirPd('${esc(p.ro)}')">🖨 Imprimir</button> <button class="btn chico" onclick="bajarTxtPd('${esc(p.ro)}')">TXT</button>
         ${p.cerrado === hoyISO() ? ` <button class="btn chico" onclick="reabrirPd('${esc(p.ro)}')">Reabrir</button>` : ''}</td></tr>`; }).join('')}</table></div></div>` : `<div class="vacio">${todos.length ? 'No hay pedidos con eso.' : 'No hay pedidos cerrados.'}</div>`}`;
+}
+
+// tabla de líneas sueltas (resultado de buscar en Pedidos cerrados)
+function tablaLineasPd(l) {
+  if (!l.length) return '<div class="vacio">No hay líneas con eso.</div>';
+  return `<div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t">
+    <tr><th>Pedido</th><th>Fecha</th><th class="der">Cant</th><th>Código</th><th>Cliente</th><th>Teléfono / OC</th><th>Vendedor</th><th>Estado</th><th title="El cliente lo retiró">Entregado</th></tr>
+    ${l.map(x => `<tr><td class="num"><a href="#" onclick="verPedidoPd('${esc(x.ro)}',false,'');return false"><b>${esc(x.ro)}</b></a>${x.tipo === '1' ? ' <span class="tag t-red">MP</span>' : ''}</td><td>${pdFecha(x.cerrado || x.fecha)}</td><td class="der"><b>${fmtCant(x.cant)}</b></td>
+      <td>${x.cod ? `<span class="num" style="color:var(--amber)">${esc(x.cod)}</span><div class="muted" style="font-size:11px">${esc(x.desc || pdDesc(x.cod))}</div>` : '<span class="muted" style="font-size:12px">Pedido entero</span>'}</td>
+      <td><b>${esc(x.cliente || '—')}</b>${x.modelo ? `<div class="muted" style="font-size:11px">${esc(mpInfo(x))}</div>` : ''}</td>
+      <td>${esc(x.tel || '')}</td><td>${esc(x.vend || '')}</td><td style="font-size:12px;min-width:160px">${estadoPdHtml(x, true)}</td><td style="text-align:center">${x.cod ? `<input type="checkbox" ${x.entr ? 'checked' : ''} onchange="entregarPd('${x.id}',this.checked)">` : ''}</td></tr>`).join('')}</table></div></div>`;
+}
+// estado en Iveco de las líneas buscadas (máx. 150; si hay respuesta de menos de 2 horas no va a Iveco)
+let _pdLinBusq = '';
+function ivecoLineasPd(lineas) {
+  if (_pdLinBusq === pd.qc) return; _pdLinBusq = pd.qc;
+  const its = lineas.slice(0, 150).filter(x => esRO(x.ro) && x.cod && !x.llego && !x.entr).map(x => ({ cod: x.cod, ped: x.ro }));
+  if (!its.length) return;
+  ocIvecoSeguir(its, () => { if (vista === 'pediv' && pd.tab === 'cerrados') { const el = document.getElementById('pdCuerpo'), a = document.activeElement && document.activeElement.id === 'pdQc'; if (el) { el.innerHTML = vistaCerradosPd(); if (a) { const i = document.getElementById('pdQc'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } } }, { soloPed: true, silencioso: true });
 }
 
 // ---------- buscar (historial) ----------
@@ -7483,7 +7507,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-29 11:29';
+const VERSION_APP = '2026-12-29 11:35';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
