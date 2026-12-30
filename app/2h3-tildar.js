@@ -46,7 +46,7 @@ function octVer() {
     <div style="max-height:60vh;overflow:auto">${g.map(({ o, l }) => `<div style="margin-bottom:12px"><b>OC ${esc(numOC(o))}</b> · ${esc(o.clienteNombre)} <span class="muted">${fechaAR(o.fecha)}</span>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''}
       <table class="t" style="margin-top:4px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr><td class="num" style="color:var(--amber)">${esc(x.it.cod)}${infRepTxt(o.id, x.it.k)}</td><td class="der" title="Código de descuento"><b>${esc(a.D || '—')}</b></td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td><td class="num">${esc(a.ubic || '—')}${octSobre(a) ? `<div class="muted" style="font-size:11px">${esc(octSobre(a)).replace(/\n/g, ' · ')}</div>` : ''}</td>
         <td class="der"><input class="in" type="number" min="0" step="any" value="${x.cant}" style="width:70px;text-align:right" onchange="octCant('${o.id}','${x.it.k}',this.value)"> <span class="muted" style="font-size:11px">de ${fmtCant(ocPend(x.it))}</span></td>
-        <td><button class="btn chico" title="Destildar" onclick="octTildar('${o.id}','${x.it.k}',false);cerrarModal();octLista().length&&octVer()">✕</button></td></tr>`; }).join('')}</table></div>`).join('')}</div>
+        <td><button class="btn chico" title="Destildar" onclick="octTildar('${o.id}','${x.it.k}',false);infLiberar('${o.id}','${x.it.k}');cerrarModal();octLista().length&&octVer()">✕</button></td></tr>`; }).join('')}</table></div>`).join('')}</div>
     <div class="fila" style="justify-content:space-between;margin-top:10px"><button class="btn chico" onclick="octVaciar()">Destildar todo</button><button class="btn" onclick="cerrarModal();repintarCodOC()">Cerrar</button></div>`, true);
 }
 // cajones de sobre stock del artículo, como en la ficha: 'Cajón 15: 2'
@@ -96,11 +96,23 @@ function octFacturar() {
       <table class="t" style="margin-top:6px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr>
         <td style="width:28px"><input type="checkbox" class="octArt" data-id="${o.id}" data-k="${x.it.k}" checked onchange="octFacCuenta('${o.id}')" style="width:17px;height:17px"></td>
         <td class="num" style="color:var(--amber)">${esc(x.it.cod)}</td><td class="der" style="width:30px" title="Código de descuento"><b>${esc(a.D || '—')}</b></td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td>
-        <td class="der" style="width:90px"><input class="in octArtC" data-id="${o.id}" data-k="${x.it.k}" type="number" min="0" step="any" value="${x.cant}" style="width:70px;text-align:right;padding:3px 6px"></td></tr>`; }).join('')}</table></div>`).join('')}</div>
+        <td class="der" style="width:90px"><input class="in octArtC" data-id="${o.id}" data-k="${x.it.k}" type="number" min="0" step="any" value="${x.cant}" style="width:70px;text-align:right;padding:3px 6px"></td>
+        <td style="width:34px"><button class="btn chico" title="Quitar del rejunte (no estaba): queda libre para otro" onclick="octQuitar('${o.id}','${x.it.k}',this)">✕</button></td></tr>`; }).join('')}</table></div>`).join('')}</div>
     <div class="muted" style="font-size:12px;margin-top:6px">Las OC sin número quedan tildadas para después. Se descuenta del stock hasta la próxima actualización, igual que al registrar una factura en la OC.</div>
     <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn verde" onclick="octGuardarFacturas()">🧾 Registrar facturas</button></div>`, true);
   g.forEach(({ o }) => octFacCuenta(o.id));
   setTimeout(() => { const i = document.querySelector('.octFac'); if (i) i.focus(); }, 50);
+}
+// quitar un artículo del rejunte (ej. no estaba físicamente): se destilda y se saca de las entregas guardadas, así queda libre
+async function octQuitar(id, k, btn) {
+  const o = ocDe(id), it = o && itemDe(o, k); if (!it) return;
+  if (!confirm(`¿Quitar ${it.cod} (OC ${numOC(o)}) del rejunte? Queda libre para un próximo rejunte.`)) return;
+  delete octSel[id + '|' + k]; octGrabar();
+  if (typeof infLiberar === 'function') await infLiberar(id, k);
+  const tr = btn && btn.closest('tr'); const caja = tr && tr.closest('.panel'); if (tr) tr.remove();
+  if (caja && !caja.querySelector('.octArt')) caja.remove(); else octFacCuenta(id);
+  const b = document.getElementById('octBarra'); if (b) b.outerHTML = octBarra();
+  aviso(`${it.cod} quitado del rejunte`, 'ok');
 }
 function octFacCuenta(id) {
   const t = document.querySelectorAll(`.octArt[data-id="${id}"]`), n = [...t].filter(c => c.checked).length, e = document.getElementById('octFacN_' + id);

@@ -9,6 +9,17 @@ function infAbiertoTxt(tipo) { const x = infAbierto[tipo] && infDe(infAbierto[ti
 function infRepetido(ocId, k) {
   return (S.ocinf || []).filter(x => x.tipo === 'entrega' && x.id !== infAbierto.entrega && (x.datos || []).some(r => r.ocId === ocId && r.k === k));
 }
+// saca el renglón de todas las entregas guardadas (para que quede libre)
+async function infLiberar(ocId, k) {
+  const l = (S.ocinf || []).filter(x => x.tipo === 'entrega' && (x.datos || []).some(r => r.ocId === ocId && r.k === k));
+  for (const x of l) {
+    const d = Object.assign({}, x, { datos: x.datos.filter(r => !(r.ocId === ocId && r.k === k)), editado: Date.now() });
+    if (await remoto({ tipo: 'guardarDocs', tabla: 'ocinf', fusionar: true, docs: [d], reg: { tipo: 'Órdenes de compra', detalle: `Quitado de ${TIPO_INF[x.tipo]} N° ${x.num}: renglón de OC ${(ocDe(ocId) || {}).oc || ''}` } }, '')) {
+      S.ocinf = S.ocinf.map(z => z.id === d.id ? d : z);
+    }
+  }
+  if (l.length) guardar('ocinf');
+}
 function infRepTxt(ocId, k) { const l = infRepetido(ocId, k); return l.length ? `<div style="font-size:11px;color:var(--red);font-weight:600" title="${esc(l.map(infTitulo).join('\n'))}">⚠ ya está en ${l.map(x => 'Entrega N° ' + x.num).join(', ')}</div>` : ''; }
 async function guardarInforme(tipo) {
   const ab = infAbierto[tipo] && infDe(infAbierto[tipo]);
