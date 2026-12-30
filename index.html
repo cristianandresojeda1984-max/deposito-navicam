@@ -380,7 +380,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-29 12:33</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-30 08:14</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -3755,12 +3755,25 @@ function octFacturar() {
   abrirModal(`<h3 style="margin-top:0">🧾 Vendido · una factura por OC</h3>
     ${f.length ? `<div style="color:var(--red);margin-bottom:8px">⚠ No alcanza el stock para: ${f.map(x => `${esc(x.cod)} (tildado ${fmtCant(x.q)}, hay ${fmtCant(x.disp)})`).join(', ')}</div>` : ''}
     <div class="campo" style="max-width:200px"><span class="lbl">Fecha</span><input class="in" type="date" id="octF" value="${hoyISO()}"></div>
-    <div style="max-height:52vh;overflow:auto;margin-top:8px"><table class="t"><tr><th>OC</th><th>Cliente</th><th class="der">Renglones</th><th>N° de factura</th></tr>
-    ${g.map(({ o, l }) => `<tr><td class="num"><b>${esc(numOC(o))}</b></td><td>${esc(o.clienteNombre)}<div class="muted" style="font-size:11px">${l.map(x => fmtCant(x.cant) + ' × ' + esc(x.it.cod)).join(' · ')}</div></td><td class="der">${l.length}</td>
-      <td><input class="in octFac" data-id="${o.id}" placeholder="N° factura" style="width:170px"></td></tr>`).join('')}</table></div>
+    <p class="muted" style="font-size:12px;margin:6px 0">Poné el N° de factura de cada OC y destildá los artículos que no se pudieron separar: esos quedan tildados para después.</p>
+    <div style="max-height:56vh;overflow:auto;margin-top:4px">
+    ${g.map(({ o, l }) => `<div class="panel" style="margin-bottom:8px;padding:8px 10px">
+      <div class="fila" style="gap:10px;flex-wrap:wrap;align-items:center">
+        <label class="fila" style="gap:6px;cursor:pointer" title="Tildar / destildar todos los artículos de esta OC"><input type="checkbox" checked onchange="document.querySelectorAll('.octArt[data-id=&quot;${o.id}&quot;]').forEach(c=>c.checked=this.checked);octFacCuenta('${o.id}')" style="width:18px;height:18px"><b class="num">OC ${esc(numOC(o))}</b></label>
+        <span>${esc(o.clienteNombre)}</span><span class="muted" id="octFacN_${o.id}" style="font-size:12px"></span>
+        <input class="in octFac" data-id="${o.id}" placeholder="N° factura" style="width:170px;margin-left:auto"></div>
+      <table class="t" style="margin-top:6px">${l.map(x => { const a = infoArticulo(x.it.cod); return `<tr>
+        <td style="width:28px"><input type="checkbox" class="octArt" data-id="${o.id}" data-k="${x.it.k}" checked onchange="octFacCuenta('${o.id}')" style="width:17px;height:17px"></td>
+        <td class="num" style="color:var(--amber)">${esc(x.it.cod)}</td><td class="der" style="width:30px" title="Código de descuento"><b>${esc(a.D || '—')}</b></td><td style="font-size:12px">${esc(x.it.desc || a.desc || '')}</td>
+        <td class="der" style="width:90px"><input class="in octArtC" data-id="${o.id}" data-k="${x.it.k}" type="number" min="0" step="any" value="${x.cant}" style="width:70px;text-align:right;padding:3px 6px"></td></tr>`; }).join('')}</table></div>`).join('')}</div>
     <div class="muted" style="font-size:12px;margin-top:6px">Las OC sin número quedan tildadas para después. Se descuenta del stock hasta la próxima actualización, igual que al registrar una factura en la OC.</div>
     <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn verde" onclick="octGuardarFacturas()">🧾 Registrar facturas</button></div>`, true);
+  g.forEach(({ o }) => octFacCuenta(o.id));
   setTimeout(() => { const i = document.querySelector('.octFac'); if (i) i.focus(); }, 50);
+}
+function octFacCuenta(id) {
+  const t = document.querySelectorAll(`.octArt[data-id="${id}"]`), n = [...t].filter(c => c.checked).length, e = document.getElementById('octFacN_' + id);
+  if (e) e.textContent = n === t.length ? `${n} artículo${n === 1 ? '' : 's'}` : `${n} de ${t.length} artículos`;
 }
 async function octGuardarFacturas() {
   const fch = document.getElementById('octF').value || hoyISO();
@@ -3768,19 +3781,26 @@ async function octGuardarFacturas() {
   if (!pares.length) { aviso('Poné al menos un N° de factura', 'err'); return; }
   const rep = pares.map(p => p[1]).filter((n, i, a) => a.indexOf(n) !== i);
   if (rep.length && !confirm(`La factura ${rep[0]} está en más de una OC (normalmente es una por OC). ¿Seguir?`)) return;
+  // artículos elegidos de cada OC y su cantidad
+  const elegido = {}; document.querySelectorAll('.octArt').forEach(c => { if (c.checked) { const q = document.querySelector(`.octArtC[data-id="${c.dataset.id}"][data-k="${c.dataset.k}"]`); elegido[c.dataset.id + '|' + c.dataset.k] = Math.max(0, Number(q && q.value) || 0); } });
+  const sinArt = pares.filter(([id]) => !Object.keys(elegido).some(k => k.startsWith(id + '|') && elegido[k] > 0));
+  if (sinArt.length) { aviso(`La OC ${numOC(ocDe(sinArt[0][0]))} tiene N° de factura pero ningún artículo tildado`, 'err'); return; }
   let ok = 0;
   for (const [id, n] of pares) {
     const o = copiaOC(ocDe(id)); let ren = 0, u = 0; const hechos = [];
-    octLista().filter(x => x.o.id === id && x.cant > 0).forEach(x => {
-      const it = itemDe(o, x.it.k); const q = Math.min(x.cant, ocPend(it)); if (!(q > 0)) return;
+    octLista().filter(x => x.o.id === id && (elegido[x.key] || 0) > 0).forEach(x => {
+      const it = itemDe(o, x.it.k); const q = Math.min(elegido[x.key], ocPend(it)); if (!(q > 0)) return;
       const ya = Math.max(0, sacadoParaOC(o, it.cod) - (it.fac || []).filter(z => z.sv === S.metas.stock).reduce((a, z) => a + (Number(z.c) || 0) - (Number(z.d) || 0), 0));
-      it.fac = (it.fac || []).concat([{ n, c: q, f: fch, sv: S.metas.stock, d: Math.max(0, q - ya) }]); ren++; u += q; hechos.push(x.key);
+      it.fac = (it.fac || []).concat([{ n, c: q, f: fch, sv: S.metas.stock, d: Math.max(0, q - ya) }]); ren++; u += q; hechos.push([x.key, q, x.cant]);
       if (it.seg && it.seg.e === 'llego') it.seg.e = '';
     });
     if (!ren) continue;
-    if (await ocGuardar(o, `factura ${n}: ${ren} renglones, ${fmtCant(u)} u. (entrega tildada)`)) { hechos.forEach(k => delete octSel[k]); ok++; }
+    if (await ocGuardar(o, `factura ${n}: ${ren} renglones, ${fmtCant(u)} u. (entrega tildada)`)) {
+      // lo facturado se destilda; si se facturó menos de lo tildado, queda tildado el resto
+      hechos.forEach(([k, q, t]) => { if (q >= t) delete octSel[k]; else octSel[k] = t - q; }); ok++;
+    }
   }
-  octGrabar(); cerrarModal(); pintar(); aviso(ok ? `Facturas registradas en ${ok} OC` : 'No se registró nada: las OC con número tenían cantidad 0', ok ? 'ok' : 'err');
+  octGrabar(); cerrarModal(); pintar(); aviso(ok ? `Facturas registradas en ${ok} OC` : 'No se registró nada', ok ? 'ok' : 'err');
 }
 
 // ============ Búsqueda masiva código + OC (pegado desde el Excel del DMS) ============
@@ -7518,7 +7538,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-29 12:33';
+const VERSION_APP = '2026-12-30 08:14';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
