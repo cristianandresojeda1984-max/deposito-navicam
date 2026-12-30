@@ -123,8 +123,21 @@ VISTAS.reservas = function () {
   let l = todas.filter(r => rv.tab === 'cerradas' ? ['vendida', 'liberada'].includes(rvEstado(r)) : rv.tab === 'vencidas' ? rvEstado(r) === 'vencida' : rv.tab === 'todas' ? true : rvEstado(r) === 'activa');
   if (q) l = l.filter(r => normalizar(r.cliente + ' ' + r.cod + ' ' + (r.desc || '') + ' ' + (r.tel || '') + ' ' + (r.vend || '')).includes(q));
   l.sort((a, b) => rv.tab === 'cerradas' ? String(b.cerrado || b.desde).localeCompare(String(a.cerrado || a.desde)) : String(a.vence).localeCompare(String(b.vence)));
-  rvPintarPanel(n, l.length ? `<div class="panel" style="padding:0">${rvTabla(l)}</div>` : `<div class="vacio">${todas.length ? 'No hay reservas con ese filtro.' : 'Todavía no hay reservas. Se cargan con el botón “🔖 Reservar” de la ficha en la Lista de precios.'}</div>`);
+  rvPintarPanel(n, l.length ? rvAgrupado(l) : `<div class="vacio">${todas.length ? 'No hay reservas con ese filtro.' : 'Todavía no hay reservas. Se cargan con el botón “🔖 Reservar” de la ficha en la Lista de precios.'}</div>`);
 };
+// agrupado por cliente, con "Armar pedido" para cuando viene a retirar
+function rvAgrupado(l) {
+  const g = new Map(); l.forEach(r => { const k = normalizar(r.cliente); if (!g.has(k)) g.set(k, { cliente: r.cliente, l: [] }); g.get(k).l.push(r); });
+  return [...g.values()].map(({ cliente, l }) => { const tot = l.reduce((a, r) => a + r2(r.precio * r.cant), 0), vig = l.filter(r => ['activa', 'vencida'].includes(rvEstado(r)));
+    return `<div class="panel" style="padding:0;margin-bottom:10px"><div class="fila" style="gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line)">
+      <b style="font-size:15px">${esc(cliente)}</b><span class="muted">${l.length} reserva${l.length === 1 ? '' : 's'} · ${fmtCant(l.reduce((a, r) => a + r.cant, 0))} u. · ${plata(tot)} + IVA</span>
+      ${vig.length ? `<button class="btn chico azul" style="margin-left:auto" title="Pasa estas reservas a Armar pedido, para cuando viene a retirar" onclick="rvArmarPedido('${esc(normalizar(cliente))}')">☑ Armar pedido para retirar</button>` : ''}</div>
+      ${rvTabla(l)}</div>`; }).join('');
+}
+function rvArmarPedido(k) {
+  const l = rvVigentes().filter(r => normalizar(r.cliente) === k); if (!l.length) return;
+  cargarEnPedido(l.map(r => ({ cod: r.cod, cant: Number(r.cant) || 1, obs: `Reserva · ${plata(r.precio)} c/u` + (rvDto(r) ? ` (${fmt(rvDto(r))}% dto)` : '') })), l[0].cliente, `las reservas de ${l[0].cliente}`);
+}
 function rvPintarPanel(n, cuerpo) {
   const t = (k, txt) => `<button class="btn ${rv.tab === k ? 'pri' : ''}" onclick="rv.tab='${k}';pintar()">${txt}</button>`;
   main(`<div class="cab"><div><h1>Reservas</h1><p>Repuestos reservados para un cliente con precio pactado. No descuentan stock acá (los clientes del portal sí lo ven como sin stock, salvo lo que sobre). Se cargan desde la ficha de la Lista de precios (🔖 Reservar).</p></div>
