@@ -102,7 +102,7 @@ function nombreCompletar(ext, g) { const cl = [...new Set(g.map(x => x.x.o.clien
 /* Excel con el formato del cruce de la búsqueda masiva: una fila por renglón, con filtro, en el orden elegido */
 function excelCompletarOC() {
   const g = gruposExportCompletar(); if (!g.length) { aviso('No hay nada para completar', 'err'); return; }
-  const aoa = [['OC', 'Fecha OC', 'Cliente', 'MP', 'Código', 'Descripción', 'Cód. desc.', '% Dto.', 'Pedido en OC', 'Pendiente', 'Se entrega', 'Sigue faltando', 'Ubicación', 'Sobre stock', 'Stock', 'Resultado']];
+  const aoa = [['OC', 'Fecha OC', 'Cliente', 'MP', 'Código', 'Descripción', 'N° desc.', '% desc.', 'Pedido en OC', 'Pendiente', 'Cantidad a facturar', 'Sigue faltando', 'Ubicación', 'Ubic. sobre stock', 'Disponible', 'Resultado']];
   g.forEach(({ x, l }) => l.forEach(({ l: v, a, D, pct }) => { const st = numStock(a.stock);
     aoa.push([String(numOC(x.o)), fechaAR(x.o.fecha), x.o.clienteNombre, x.o.mp ? 'MP' : '', valorCelda(v.it.cod), v.it.desc || a.desc || '', D, pct === null ? '' : pct / 100,
       Number(v.it.cant) || 0, v.falta, v.toca, v.falta - v.toca, a.ubic || '', octSobre(a).replace(/\n/g, ' · '), st === null ? '' : st, x.entera ? 'Se completa entera' : 'Parcial']); }));
@@ -123,9 +123,9 @@ function pdfCompletarOC() {
     body.push([{ content: `OC ${numOC(o)}${o.mp ? '  ·  MÁQUINA PARADA' : ''}   ·   ${o.clienteNombre}   ·   ${fechaAR(o.fecha)}   ·   ${x.entera ? 'SE COMPLETA ENTERA' : 'PARCIAL'}   ·   Factura N°: ____________`, colSpan: 9, styles: { fillColor: [215, 222, 235], fontStyle: 'bold', fontSize: 10 } }]);
     l.forEach(({ l: v, a, D, pct }) => { const st = numStock(a.stock); body.push(['', v.it.cod, D || '—', txtPct(pct), v.it.desc || a.desc || '', a.ubic || '—', octSobre(a) || '—', fmtCant(v.toca) + (v.toca < v.falta ? `\n(faltan ${fmtCant(v.falta - v.toca)})` : ''), st === null ? '—' : fmtCant(st)]); });
   });
-  doc.autoTable(Object.assign({}, ESTILO_TABLA, { startY: 90, head: [['', 'Código', 'D', '% Dto.', 'Descripción', 'Ubicación', 'Sobre stock', 'Cant.', 'Exist.']], body,
+  doc.autoTable(Object.assign({}, ESTILO_TABLA, { startY: 90, head: [['', 'Código', 'N° desc.', '% desc.', 'Descripción', 'Ubicación', 'Ubic. sobre stock', 'Cantidad', 'Dispon.']], body,
     styles: Object.assign({}, ESTILO_TABLA.styles, { fontSize: 9.5, cellPadding: 4 }), alternateRowStyles: {},
-    columnStyles: { 0: { cellWidth: 22 }, 1: { font: 'courier', fontStyle: 'bold', cellWidth: 74 }, 2: { halign: 'center', fontStyle: 'bold', fontSize: 11, cellWidth: 22 }, 3: { halign: 'center', fontStyle: 'bold', cellWidth: 40 }, 5: { font: 'courier', fontStyle: 'bold', cellWidth: 62 }, 6: { cellWidth: 70, fontSize: 8.5 }, 7: { halign: 'center', fontStyle: 'bold', fontSize: 12, cellWidth: 44 }, 8: { halign: 'center', cellWidth: 34 } },
+    columnStyles: { 0: { cellWidth: 22 }, 1: { font: 'courier', fontStyle: 'bold', cellWidth: 74 }, 2: { halign: 'center', fontStyle: 'bold', fontSize: 11, cellWidth: 34 }, 3: { halign: 'center', fontStyle: 'bold', cellWidth: 40 }, 5: { font: 'courier', fontStyle: 'bold', cellWidth: 62 }, 6: { cellWidth: 70, fontSize: 8.5 }, 7: { halign: 'center', fontStyle: 'bold', fontSize: 12, cellWidth: 52 }, 8: { halign: 'center', cellWidth: 54 } },
     didDrawCell: d => { if (d.section === 'body' && d.column.index === 0 && d.row.raw.length === 9) { doc.setDrawColor(60); doc.rect(d.cell.x + 6, d.cell.y + d.cell.height / 2 - 5, 10, 10); } } }));
   const n = doc.internal.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140); doc.text(`Desarrollado por Cristian Ojeda · pág. ${i}/${n}`, W / 2, doc.internal.pageSize.getHeight() - 20, { align: 'center' }); }
