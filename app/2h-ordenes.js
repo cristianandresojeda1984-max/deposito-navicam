@@ -228,7 +228,29 @@ function filaItemOC(o, it, i) {
     <td><input class="in chico-in" style="min-width:140px" value="${esc(it.obs || '')}" placeholder="Ej. pedido a Moreno" onchange="cambiarItemOC('${o.id}','${it.k}','obs',this.value)"></td>
     <td class="der">${st === null ? '<span class="muted">—</span>' : `<span class="${st >= p && p > 0 ? 'ok-txt' : ''}">${fmtCant(st)}</span>`}${llego ? '<div><span class="tag t-green" title="Llegó stock con la última carga">📦 Llegó</span></div>' : ''}</td>
     <td style="font-size:12px;min-width:120px">${p > 0 ? ivecoCeldaOC(it) : ''}</td>
-    <td style="white-space:nowrap"><button class="btn chico" title="Editar código y cantidad" onclick="formItemOC('${o.id}','${it.k}')">✎</button></td></tr>`;
+    <td style="white-space:nowrap"><button class="btn chico" title="Mini estado del artículo (para copiar)" onclick="miniEstadoOC('${o.id}','${it.k}')" style="opacity:1">📋</button> <button class="btn chico" title="Editar código y cantidad" onclick="formItemOC('${o.id}','${it.k}')">✎</button></td></tr>`;
+}
+// mini estado de un renglón: artículo, pedido, facturado y cada factura con su fecha (para copiar y mandar)
+function miniEstadoTxt(o, it) {
+  const desc = it.desc || infoArticulo(it.cod).desc || '', fac = it.fac || [], facU = fac.reduce((a, f) => a + (Number(f.c) || 0), 0), p = ocPend(it);
+  const l = [`OC ${numOC(o)} · ${o.clienteNombre}`, `${it.cod} ${desc}`.trim(), `Cantidad pedida: ${fmtCant(it.cant)}`, `Cantidad facturada: ${fmtCant(facU)}`];
+  fac.forEach(f => l.push(`Factura ${f.n}${f.f ? ' del ' + fechaAR(f.f) : ''}: ${fmtCant(f.c)} ${Number(f.c) === 1 ? 'unidad' : 'unidades'}`));
+  if (ocFuera(o)) l.push(o.anulada ? 'OC anulada' : 'OC histórica');
+  else if (p > 0) l.push(`Pendiente: ${fmtCant(p)}${esRO(it.ped) ? ' · pedido a Iveco ' + it.ped : ''}`);
+  else l.push('Entregado completo');
+  return l.join('\n');
+}
+function miniEstadoOC(id, k) {
+  const o = ocDe(id), it = o && itemDe(o, k); if (!it) return;
+  const t = miniEstadoTxt(o, it);
+  abrirModal(`<h3 style="margin-top:0">📋 Estado de ${esc(it.cod)}</h3>
+    <pre id="miniTxt" style="white-space:pre-wrap;background:var(--panel2,rgba(255,255,255,.04));border:1px solid var(--line);border-radius:8px;padding:12px;font-size:14px;margin:0">${esc(t)}</pre>
+    <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" onclick="cerrarModal()">Cerrar</button><button class="btn pri" onclick="copiarMiniEstado()">📋 Copiar</button></div>`);
+}
+async function copiarMiniEstado() {
+  const t = document.getElementById('miniTxt').textContent;
+  try { await navigator.clipboard.writeText(t); aviso('Copiado ✓', 'ok'); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('miniTxt')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); aviso('Copiado ✓', 'ok'); }
 }
 function ivecoCeldaOC(it) {
   const x = ivc.res[it.cod], pd = esRO(it.ped) ? ocPed[normRO(it.ped) + '|' + it.cod] : null;
