@@ -610,7 +610,10 @@ function abrirInformeOC(alc) {
   const l = renglonesInforme(alc, false);
   const nOC = new Set(l.map(x => x.o.id)).size, cls = [...new Set(l.map(x => x.o.clienteNombre))];
   _inf.titulo = alc.cod ? `Código ${alc.cod}` : (alc.titulo || (cls.length === 1 ? cls[0] : 'Varios clientes'));
-  abrirModal(`<h3 style="margin-top:0">📄 Informe · ${esc(_inf.titulo)}</h3>
+  // N° de las órdenes, para el título y el nombre del archivo
+  const nums = [...new Set(l.map(x => String(numOC(x.o))))];
+  _inf.ocsTxt = alc.cod ? '' : nums.length === 1 ? nums[0] : nums.length <= 4 ? nums.join('-') : `${nums.length} OC`;
+  abrirModal(`<h3 style="margin-top:0">📄 Informe${_inf.ocsTxt && !/ OC$/.test(_inf.ocsTxt) ? ' · OC ' + esc(_inf.ocsTxt) : ''} · ${esc(_inf.titulo)}</h3>
     <p class="muted" style="margin-top:0">${nOC} ${nOC === 1 ? 'orden' : 'órdenes'} · ${l.length} renglones · ${l.filter(x => ocPend(x.it) > 0 && !ocFuera(x.o)).length} con pendiente</p>
     <label class="fila" style="gap:6px"><input type="checkbox" ${_inf.soloPend ? 'checked' : ''} onchange="_inf.soloPend=this.checked"> Solo lo que se debe (sin lo ya facturado ni las columnas de pedido y facturado)</label>
     <label class="fila" style="gap:6px;margin-top:4px"><input type="checkbox" checked onchange="_inf.obs=this.checked"> Incluir las observaciones de cada renglón</label>
@@ -656,7 +659,7 @@ function datosInforme() {
   const l = renglonesInforme(_inf.alc, _inf.soloPend);
   return l.map(x => filaInforme(x.o, x.it));
 }
-function nombreArchivoInf(ext) { return ('Estado OC ' + _inf.titulo + ' ' + hoyISO()).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.' + ext; }
+function nombreArchivoInf(ext) { return ('Estado OC ' + (_inf.ocsTxt ? _inf.ocsTxt + ' ' : '') + _inf.titulo + ' ' + hoyISO()).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.' + ext; }
 function pdfInformeOC() {
   const filas = datosInforme(); if (!filas.length) { aviso('No hay renglones para el informe', 'err'); return; }
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
@@ -664,7 +667,7 @@ function pdfInformeOC() {
   const ocs = [...new Set(filas.map(f => f.oc + '|' + f.cli))];
   const pend = filas.reduce((a, f) => a + f.pend, 0);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(90); doc.text('ESTADO DE ÓRDENES DE COMPRA · ' + (S.ajustes.empresa || 'Navicam'), 40, 40); doc.text(fecha, W - 40, 40, { align: 'right' });
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(10); doc.text(_inf.titulo, 40, 68);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(10); doc.text((_inf.ocsTxt && !/ OC$/.test(_inf.ocsTxt) ? 'OC ' + _inf.ocsTxt + ' · ' : '') + _inf.titulo, 40, 68);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(70);
   doc.text(`${ocs.length} ${ocs.length === 1 ? 'orden' : 'órdenes'} · ${filas.length} renglones · ${filas.filter(f => f.pend > 0).length} con pendiente (${fmtCant(pend)} u.)${_inf.soloPend ? ' · solo lo pendiente' : ''}`, 40, 86);
   doc.setDrawColor(20); doc.setLineWidth(1.2); doc.line(40, 94, W - 40, 94);
