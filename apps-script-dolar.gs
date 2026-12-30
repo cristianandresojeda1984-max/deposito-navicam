@@ -427,7 +427,7 @@ function metasTodas() {
 // + lo que llegó de un pedido a Iveco para un cliente y todavía no se le entregó.
 function reservadoPorCodigo() {
   const o = {};
-  leerDocs('reservas').forEach(x => { if (x.estado === 'vendida' || x.estado === 'liberada') return; const c = cod(x.cod); if (c) o[c] = (o[c] || 0) + (Number(x.cant) || 0); });
+  leerDocs('reservas').forEach(x => { if (x.estado === 'vendida' || x.estado === 'liberada' || x.estado === 'armada') return; const c = cod(x.cod); if (c) o[c] = (o[c] || 0) + (Number(x.cant) || 0); });
   leerDocs('pediv').forEach(x => { if (!x.llego || x.entr || !x.cod || /^\s*stock\b/i.test(x.cliente || '') || !String(x.cliente || '').trim()) return; const c = cod(x.cod); o[c] = (o[c] || 0) + (Number(x.cant) || 0); });
   return o;
 }
