@@ -380,7 +380,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-30 08:14</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-30 08:22</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -7287,7 +7287,7 @@ function nombreDispositivo() { return /Mobi|Android|iPhone|iPad/i.test(navigator
 
 // Envía una operación. Si la respuesta de Google no llega, confirma consultando el registro (como en la app anterior).
 async function enviarOp(op, ms) {
-  op.id = 'op' + Date.now() + Math.random().toString(36).slice(2, 8);
+  op.id = op.id || 'op' + Date.now() + Math.random().toString(36).slice(2, 8);   // al reintentar se usa el mismo id: el servidor no lo aplica dos veces
   op.dispositivo = nombreDispositivo() + (usuarioActual() ? ' · ' + usuarioActual() : '');
   const limite = ms || 30000;
   let terminado = false, envioFallidoEn = 0;
@@ -7315,7 +7315,7 @@ async function enviarOp(op, ms) {
   let resp;
   if (res.tipo === 'envio') { resp = res.resp; if (!resp.ok) { if (resp.error === 'clave') { pedirClave(); throw new Error('Falta la clave del equipo: el cambio NO se guardó'); } throw new Error(resp.error || 'Error del servidor'); } }
   else if (res.tipo === 'consulta') resp = { ok: true, resultado: res.v.entrada.resultado || null, entrada: res.v.entrada, sobre: res.v.sobre };
-  else throw new Error('No hay conexión con Google. El cambio NO se guardó.');
+  else { const e = new Error('No hay conexión con Google. El cambio NO se guardó.'); e.sinConexion = true; throw e; }
   aplicarRespuesta(resp);
   return resp;
 }
@@ -7329,10 +7329,61 @@ let escribiendo = 0;   // mientras hay un guardado en camino no se baja nada, pa
 async function remoto(op, textoEspera, ms) {
   const t = textoEspera ? avisoFijo(textoEspera) : null;
   escribiendo++;
-  try { return await enviarOp(op, ms); }
-  catch (e) { aviso('❌ ' + e.message, 'err'); return null; }
+  try {
+    if (colaLeer().length && colaEncolable(op)) { colaAgregar(op); setTimeout(colaSubir, 500); return { ok: true, encolado: true }; }   // hay cola: va detrás, para respetar el orden
+    return await enviarOp(op, ms);
+  }
+  catch (e) {
+    if (e.sinConexion && colaEncolable(op)) { colaAgregar(op); aviso('📴 Sin conexión con Google: el cambio quedó guardado en esta PC y se sube solo cuando vuelva.', ''); return { ok: true, encolado: true }; }
+    aviso('❌ ' + e.message, 'err'); return null;
+  }
   finally { escribiendo--; if (t) t.remove(); }
 }
+// ===== Cola de cambios sin subir (se guarda en la PC; se reintenta sola, en orden, con el mismo id) =====
+const COLA_K = 'navicam_cola_cambios';
+function colaLeer() { try { const v = JSON.parse(localStorage.getItem(COLA_K) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function colaGrabar(l) { try { localStorage.setItem(COLA_K, JSON.stringify(l)); } catch (e) { aviso('⚠ No se pudo guardar el cambio en la PC (memoria llena)', 'err'); } colaPintar(); }
+// solo cambios de datos; no importaciones grandes, ni movimientos de stock que el servidor controla, ni altas que esperan un número del servidor
+function colaEncolable(op) {
+  if (!['guardarDocs', 'guardarDoc', 'borrarDoc'].includes(op.tipo)) return false;
+  if (op.tipo === 'guardarDoc' && ['pedidos', 'presupuestos'].includes(op.tabla) && op.doc && !op.doc.num) return false;
+  return JSON.stringify(op).length < 3000000;
+}
+function colaAgregar(op) { op.id = op.id || 'op' + Date.now() + Math.random().toString(36).slice(2, 8); op.encolado = Date.now(); const l = colaLeer(); if (!l.some(x => x.id === op.id)) l.push(op); colaGrabar(l); }
+let _colaSubiendo = false;
+async function colaSubir() {
+  if (_colaSubiendo) return; const l0 = colaLeer(); if (!l0.length) return;
+  _colaSubiendo = true; colaPintar(); let subidos = 0;
+  try {
+    while (colaLeer().length) {
+      const op = colaLeer()[0];
+      try { await enviarOp(Object.assign({}, op), 60000); subidos++; }
+      catch (e) {
+        if (e.sinConexion) break;   // sigue sin conexión: se vuelve a probar después
+        aviso(`❌ Un cambio guardado en la PC no se pudo subir: ${e.message} (${(op.reg && op.reg.detalle) || op.tipo})`, 'err');
+        const f = JSON.parse(localStorage.getItem(COLA_K + '_fallidos') || '[]'); f.push(Object.assign({ error: e.message }, op)); try { localStorage.setItem(COLA_K + '_fallidos', JSON.stringify(f.slice(-50))); } catch (x) {}
+      }
+      colaGrabar(colaLeer().filter(x => x.id !== op.id));
+    }
+  } finally { _colaSubiendo = false; colaPintar(); }
+  if (subidos && !colaLeer().length) { aviso(`✔ Todo subido (${subidos} cambio${subidos === 1 ? '' : 's'} que estaba${subidos === 1 ? '' : 'n'} en la PC)`, 'ok'); setTimeout(() => sincronizar && sincronizar(true), 1500); }
+}
+function colaPintar() {
+  const n = colaLeer().length; let c = document.getElementById('colaChip');
+  if (!n) { if (c) c.remove(); return; }
+  if (!c) { c = document.createElement('button'); c.id = 'colaChip'; c.className = 'btn'; c.onclick = verCola; c.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:60;border-color:var(--amber);color:var(--amber);font-weight:600'; document.body.appendChild(c); }
+  c.textContent = (_colaSubiendo ? '⏳ Subiendo… ' : '📴 ') + `${n} cambio${n === 1 ? '' : 's'} sin subir`;
+}
+function verCola() {
+  const l = colaLeer();
+  abrirModal(`<h3 style="margin-top:0">📴 Cambios guardados en esta PC</h3>
+    <p class="muted" style="font-size:13px;margin:-4px 0 8px">No se pudieron subir porque no había conexión con Google. Se suben solos, en orden, apenas vuelve la conexión (se prueba cada 20 segundos). No cierres la sesión del navegador ni borres los datos de la app.</p>
+    <div style="max-height:50vh;overflow:auto">${l.length ? `<table class="t"><tr><th>Hora</th><th>Cambio</th></tr>${l.map(x => `<tr><td style="white-space:nowrap">${new Date(x.encolado || Date.now()).toLocaleString('es-AR').slice(0, 17)}</td><td style="font-size:12px">${esc((x.reg && x.reg.detalle) || (x.tipo + ' · ' + (x.tabla || '')))}</td></tr>`).join('')}</table>` : '<div class="vacio">No hay cambios pendientes.</div>'}</div>
+    <div class="fila" style="justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" onclick="cerrarModal()">Cerrar</button><button class="btn pri" onclick="cerrarModal();colaSubir()">↻ Probar ahora</button></div>`);
+}
+setInterval(colaSubir, 20000);
+window.addEventListener('online', () => setTimeout(colaSubir, 1500));
+setTimeout(() => { colaPintar(); colaSubir(); }, 4000);
 function avisoFijo(texto) { const d = document.createElement('div'); d.textContent = '⏳ ' + texto; document.getElementById('toast').appendChild(d); return d; }
 
 // --- documentos (clientes, presupuestos, agenda, notas, reemplazos, motivos, ajustes)
@@ -7457,7 +7508,9 @@ function aceptarDatos(t, nuevos, forzar) {
 }
 function idPlanilla(url) { const m = String(url || '').match(/\/d\/([^/]+)/); return m ? m[1] : ''; }
 async function sincronizar(forzar) {
-  if (sincronizando || escribiendo) return; sincronizando = true;
+  if (sincronizando || escribiendo) return;
+  if (colaLeer().length) { colaSubir(); return; }   // primero se suben los cambios guardados en la PC, así no se pisan
+  sincronizando = true;
   let cambio = false; alertasDatos = [];
   // arreglo: estas tablas no quedaban guardadas en el equipo; se vuelven a bajar una vez
   if (!S.metas.claves2) { ['t_pedidoscli', 't_sugcli', 't_equivnx'].forEach(k => delete S.metas[k]); S.metas.claves2 = 1; guardar('metas'); }
@@ -7538,7 +7591,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-30 08:14';
+const VERSION_APP = '2026-12-30 08:22';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
