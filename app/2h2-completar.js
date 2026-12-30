@@ -55,17 +55,18 @@ function vistaCompletarOC() {
   const ent = r.filter(x => x.entera).length, u = r.reduce((a, x) => a + x.u, 0);
   const selN = r.filter(x => oc.cSel.has(x.o.id)).length, todas = r.length && selN === r.length;
   return `<div class="panel" style="margin-bottom:12px">
-    <div class="fila" style="gap:8px;flex-wrap:nowrap;align-items:center;overflow-x:auto">
+    <div class="fila" style="gap:8px;flex-wrap:wrap;align-items:center">
       <span class="muted">Orden</span><select class="in" style="width:250px;flex:none" onchange="oc.cOrden=this.value;this.blur();ocQuieto()">${Object.entries(OC_ORDENES).map(([k, v]) => `<option value="${k}" ${oc.cOrden === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <button class="btn chico" style="flex:none;width:150px" title="Invertir el orden por fecha" onclick="oc.cOrden=oc.cOrden==='vieja'?'nueva':'vieja';ocQuieto()">⇅ ${oc.cOrden === 'nueva' ? 'Más nueva primero' : 'Más vieja primero'}</button>
       <select class="in" style="width:200px;flex:none" onchange="oc.cCli=this.value;oc.cSel=new Set();this.blur();ocQuieto()"><option value="">Todos los clientes</option>${cls.map(c => `<option ${c === oc.cCli ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
       ${pri.length ? `<button class="btn chico" style="flex:none" onclick="S.ocPrimero=[];guardar('ocPrimero');pintarSeguro()">Quitar las ⭐ (${pri.length})</button>` : ''}
-      <span style="flex:1"></span>
-      <button class="btn" style="flex:none" onclick="excelCompletarOC()">⬇ Excel</button><button class="btn" style="flex:none" onclick="pdfCompletarOC()">🖨 Imprimir</button>
-      <button class="btn pri" style="flex:none" ${selN ? '' : 'disabled'} onclick="armarCompletarOC()">Armar pedido con las tildadas (${selN})</button></div>
-    <div class="fila" style="gap:18px;flex-wrap:wrap;margin-top:10px">
+</div>
+    <div class="fila" style="gap:18px;flex-wrap:wrap;margin-top:10px;align-items:center">
       <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${todas ? 'checked' : ''} ${r.length ? '' : 'disabled'} onchange="oc.cSel=this.checked?new Set(repartoCompletarOC().map(x=>x.o.id)):new Set();this.blur();ocQuieto()"> <b>Tildar todas</b> <span class="muted">(${r.length})</span></label>
-      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${oc.cSolo ? 'checked' : ''} onchange="oc.cSolo=this.checked;this.blur();ocQuieto()"> <b>Solo lo que se completa con nuestro stock</b> <span class="muted">(oculta los renglones sin stock)</span></label></div>
+      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${oc.cSolo ? 'checked' : ''} onchange="oc.cSolo=this.checked;this.blur();ocQuieto()"> <b>Solo lo que se completa con nuestro stock</b> <span class="muted">(oculta los renglones sin stock)</span></label>
+      <span style="flex:1"></span>
+      <span class="fila" style="gap:8px;flex:none"><button class="btn" style="flex:none" onclick="excelCompletarOC()">⬇ Excel</button><button class="btn" style="flex:none" onclick="pdfCompletarOC()">🖨 Imprimir</button>
+      <button class="btn pri" style="flex:none" ${selN ? '' : 'disabled'} onclick="armarCompletarOC()">Armar pedido con las tildadas (${selN})</button></span></div>
     <div style="margin-top:8px;font-size:14px">${r.length ? `Con el stock de hoy se pueden <b>completar ${ent} OC enteras</b>${r.length - ent ? ` y <b>avanzar ${r.length - ent} parciales</b>` : ''} · <b>${fmtCant(u)} unidades</b>` : ''}
       <span class="muted" style="font-size:12px"> · Stock disponible = estantería + sobre stock, menos lo tomado en pedidos que se están armando y lo facturado desde la última actualización.</span></div></div>
     ${!r.length ? '<div class="vacio">Con el stock de hoy no hay nada para completar en las OC pendientes.</div>' : r.map(x => { const o = x.o, es = pri.includes(o.id);

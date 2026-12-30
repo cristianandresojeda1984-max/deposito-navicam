@@ -382,7 +382,7 @@ table.tsel th[data-c]{cursor:s-resize}
       <div class="usuario" id="usuarioTxt" onclick="elegirUsuario()" title="Quién usa este equipo (queda en los presupuestos que hace)">👤 ¿Quién sos?</div>
       <div class="dolar" onclick="editarDolar()" title="Cambiar dólar"><div><small>Dólar</small><b id="dolarTxt">—</b></div><span class="muted">✎</span></div>
       <div class="prueba" id="estadoSync">Conectando…</div>
-      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-30 16:11</span></div>
+      <div class="prueba" style="opacity:.6">Versión <span id="verApp">2026-12-30 16:15</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -2872,10 +2872,10 @@ VISTAS.ordenes = function (op) {
   const n = S.ocs.filter(o => ['abierta', 'parcial'].includes(ocEstado(o))).length;
   const nPend = S.ocs.reduce((a, o) => a + (ocFuera(o) ? 0 : (o.items || []).filter(it => ocPend(it) > 0).length), 0);
   const t = (k, txt) => `<button class="btn ${oc.tab === k || (k === 'lista' && oc.tab === 'oc') ? 'pri' : ''}" onclick="oc.tab='${k}';pintar()">${txt}</button>`;
-  main(`<div class="cab"><div><h1>Órdenes de compra</h1><p>Lo que pidió cada cliente, qué se facturó y qué falta. ${n} abiertas o parciales.</p></div>
+  main(`<div class="cab" style="flex-direction:column;align-items:stretch;gap:10px"><div><h1>Órdenes de compra</h1><p>Lo que pidió cada cliente, qué se facturó y qué falta. ${n} abiertas o parciales.</p></div>
     <div class="acciones">${t('lista', 'Órdenes')}${t('pend', `Pendientes (${nPend})`)}${t('comp', '📦 Completar órdenes')}${t('cod', 'Buscar código')}<button class="btn verde" onclick="formNuevaOC()">＋ Nueva OC</button></div></div>
     ${bannerOcAvisos()}
-    <div id="ocCuerpo">${oc.tab === 'oc' ? vistaOC(ocDe(oc.abierta)) : oc.tab === 'pend' ? vistaPendOC() : oc.tab === 'comp' ? vistaCompletarOC() : oc.tab === 'cod' ? vistaCodOC() : vistaListaOC()}</div>`);
+    <div id="ocCuerpo" style="overflow-x:auto">${oc.tab === 'oc' ? vistaOC(ocDe(oc.abierta)) : oc.tab === 'pend' ? vistaPendOC() : oc.tab === 'comp' ? vistaCompletarOC() : oc.tab === 'cod' ? vistaCodOC() : vistaListaOC()}</div>`);
   if (oc.tab === 'cod') { const i = document.getElementById('ocCodQ'); if (i && !op.repintar) i.focus(); }
 };
 
@@ -3669,17 +3669,18 @@ function vistaCompletarOC() {
   const ent = r.filter(x => x.entera).length, u = r.reduce((a, x) => a + x.u, 0);
   const selN = r.filter(x => oc.cSel.has(x.o.id)).length, todas = r.length && selN === r.length;
   return `<div class="panel" style="margin-bottom:12px">
-    <div class="fila" style="gap:8px;flex-wrap:nowrap;align-items:center;overflow-x:auto">
+    <div class="fila" style="gap:8px;flex-wrap:wrap;align-items:center">
       <span class="muted">Orden</span><select class="in" style="width:250px;flex:none" onchange="oc.cOrden=this.value;this.blur();ocQuieto()">${Object.entries(OC_ORDENES).map(([k, v]) => `<option value="${k}" ${oc.cOrden === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <button class="btn chico" style="flex:none;width:150px" title="Invertir el orden por fecha" onclick="oc.cOrden=oc.cOrden==='vieja'?'nueva':'vieja';ocQuieto()">⇅ ${oc.cOrden === 'nueva' ? 'Más nueva primero' : 'Más vieja primero'}</button>
       <select class="in" style="width:200px;flex:none" onchange="oc.cCli=this.value;oc.cSel=new Set();this.blur();ocQuieto()"><option value="">Todos los clientes</option>${cls.map(c => `<option ${c === oc.cCli ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
       ${pri.length ? `<button class="btn chico" style="flex:none" onclick="S.ocPrimero=[];guardar('ocPrimero');pintarSeguro()">Quitar las ⭐ (${pri.length})</button>` : ''}
-      <span style="flex:1"></span>
-      <button class="btn" style="flex:none" onclick="excelCompletarOC()">⬇ Excel</button><button class="btn" style="flex:none" onclick="pdfCompletarOC()">🖨 Imprimir</button>
-      <button class="btn pri" style="flex:none" ${selN ? '' : 'disabled'} onclick="armarCompletarOC()">Armar pedido con las tildadas (${selN})</button></div>
-    <div class="fila" style="gap:18px;flex-wrap:wrap;margin-top:10px">
+</div>
+    <div class="fila" style="gap:18px;flex-wrap:wrap;margin-top:10px;align-items:center">
       <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${todas ? 'checked' : ''} ${r.length ? '' : 'disabled'} onchange="oc.cSel=this.checked?new Set(repartoCompletarOC().map(x=>x.o.id)):new Set();this.blur();ocQuieto()"> <b>Tildar todas</b> <span class="muted">(${r.length})</span></label>
-      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${oc.cSolo ? 'checked' : ''} onchange="oc.cSolo=this.checked;this.blur();ocQuieto()"> <b>Solo lo que se completa con nuestro stock</b> <span class="muted">(oculta los renglones sin stock)</span></label></div>
+      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${oc.cSolo ? 'checked' : ''} onchange="oc.cSolo=this.checked;this.blur();ocQuieto()"> <b>Solo lo que se completa con nuestro stock</b> <span class="muted">(oculta los renglones sin stock)</span></label>
+      <span style="flex:1"></span>
+      <span class="fila" style="gap:8px;flex:none"><button class="btn" style="flex:none" onclick="excelCompletarOC()">⬇ Excel</button><button class="btn" style="flex:none" onclick="pdfCompletarOC()">🖨 Imprimir</button>
+      <button class="btn pri" style="flex:none" ${selN ? '' : 'disabled'} onclick="armarCompletarOC()">Armar pedido con las tildadas (${selN})</button></span></div>
     <div style="margin-top:8px;font-size:14px">${r.length ? `Con el stock de hoy se pueden <b>completar ${ent} OC enteras</b>${r.length - ent ? ` y <b>avanzar ${r.length - ent} parciales</b>` : ''} · <b>${fmtCant(u)} unidades</b>` : ''}
       <span class="muted" style="font-size:12px"> · Stock disponible = estantería + sobre stock, menos lo tomado en pedidos que se están armando y lo facturado desde la última actualización.</span></div></div>
     ${!r.length ? '<div class="vacio">Con el stock de hoy no hay nada para completar en las OC pendientes.</div>' : r.map(x => { const o = x.o, es = pri.includes(o.id);
@@ -7739,7 +7740,7 @@ async function migrarNotasViejas() {
 }
 
 // ============ Instalable como app (PWA) y siempre actualizada ============
-const VERSION_APP = '2026-12-30 16:11';
+const VERSION_APP = '2026-12-30 16:15';
 const SEGURO = location.protocol === 'https:' || location.hostname === 'localhost';
 if ('serviceWorker' in navigator && SEGURO) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('No se pudo registrar el service worker', e));
