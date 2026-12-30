@@ -128,7 +128,7 @@ function teclaLista(ev) {
 function limpiarBusqLista() { lp.q = ''; lp.sel = 0; const i = document.getElementById('lpQ'); if (lp.abc) { lp.abc = false; if (i) i.setAttribute('inputmode', 'tel'); const b = document.getElementById('lpAbc'); if (b) b.textContent = 'ABC'; } if (i) { i.value = ''; i.focus(); } lpResultados(); }
 function elegirLista(i) { const c = lp.res[i]; if (!c) return; verFichaLista(c); }
 function verFichaLista(cod) {
-  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod); sustAuto(cod); compraAuto(cod);
+  lp.ficha = cod; Object.assign(lp, { editReem: false, editNombre: false, editUbic: false, editSobre: false, verOriginal: false, editNx: false }); limpiarBusqLista(); lpFicha(); ivecoAuto(cod); sustAuto(cod);   // la última compra es opcional (botón): así el Consultor contesta antes el stock
 }
 // descuento manual sobre el precio de lista (queda puesto al pasar a otro artículo)
 function lpDtoHtml(pr) {
