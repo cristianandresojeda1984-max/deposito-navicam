@@ -45,25 +45,32 @@ function repartoCompletarOC() {
     x.dar = x.lin.filter(l => l.toca > 0); x.entera = x.lin.every(l => l.toca >= l.falta); x.u = x.dar.reduce((a, l) => a + l.toca, 0); });
   return ocs.filter(x => x.dar.length);
 }
+/* repinta sin mover la pantalla de lugar */
+function ocQuieto() {
+  const els = [document.scrollingElement, document.getElementById('main'), document.querySelector('.contenido')].filter(Boolean), pos = els.map(e => e.scrollTop);
+  pintar(); els.forEach((e, i) => { e.scrollTop = pos[i]; });
+}
 function vistaCompletarOC() {
   const r = repartoCompletarOC(), cls = clientesOC(), pri = ocPrimeros();
   const ent = r.filter(x => x.entera).length, u = r.reduce((a, x) => a + x.u, 0);
   const selN = r.filter(x => oc.cSel.has(x.o.id)).length, todas = r.length && selN === r.length;
-  return `<div class="panel" style="margin-bottom:12px"><div class="fila" style="gap:10px;flex-wrap:wrap;justify-content:space-between">
-      <span class="fila" style="gap:10px;flex-wrap:wrap"><span class="muted">Orden</span><select class="in" style="max-width:330px" onchange="oc.cOrden=this.value;pintarSeguro()">${Object.entries(OC_ORDENES).map(([k, v]) => `<option value="${k}" ${oc.cOrden === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-        <select class="in" style="max-width:220px" onchange="oc.cCli=this.value;pintarSeguro()"><option value="">Todos los clientes</option>${cls.map(c => `<option ${c === oc.cCli ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-        <button class="btn chico" title="Cambiar el orden por fecha" onclick="oc.cOrden=oc.cOrden==='vieja'?'nueva':'vieja';pintarSeguro()">⇅ ${oc.cOrden === 'nueva' ? 'Más nueva primero' : oc.cOrden === 'vieja' ? 'Más vieja primero' : 'Por fecha'}</button>
-        ${pri.length ? `<button class="btn chico" onclick="S.ocPrimero=[];guardar('ocPrimero');pintarSeguro()">Quitar las ⭐ (${pri.length})</button>` : ''}</span>
-      <span class="fila" style="gap:8px"><button class="btn" onclick="excelCompletarOC()">⬇ Excel</button><button class="btn" onclick="pdfCompletarOC()">🖨 Imprimir</button>
-        <button class="btn pri" ${selN ? '' : 'disabled'} onclick="armarCompletarOC()">Armar pedido con las tildadas (${selN})</button></span></div>
+  return `<div class="panel" style="margin-bottom:12px">
+    <div class="fila" style="gap:8px;flex-wrap:nowrap;align-items:center;overflow-x:auto">
+      <span class="muted">Orden</span><select class="in" style="width:250px;flex:none" onchange="oc.cOrden=this.value;this.blur();ocQuieto()">${Object.entries(OC_ORDENES).map(([k, v]) => `<option value="${k}" ${oc.cOrden === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <button class="btn chico" style="flex:none;width:150px" title="Invertir el orden por fecha" onclick="oc.cOrden=oc.cOrden==='vieja'?'nueva':'vieja';ocQuieto()">⇅ ${oc.cOrden === 'nueva' ? 'Más nueva primero' : 'Más vieja primero'}</button>
+      <select class="in" style="width:200px;flex:none" onchange="oc.cCli=this.value;oc.cSel=new Set();this.blur();ocQuieto()"><option value="">Todos los clientes</option>${cls.map(c => `<option ${c === oc.cCli ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      ${pri.length ? `<button class="btn chico" style="flex:none" onclick="S.ocPrimero=[];guardar('ocPrimero');pintarSeguro()">Quitar las ⭐ (${pri.length})</button>` : ''}
+      <span style="flex:1"></span>
+      <button class="btn" style="flex:none" onclick="excelCompletarOC()">⬇ Excel</button><button class="btn" style="flex:none" onclick="pdfCompletarOC()">🖨 Imprimir</button>
+      <button class="btn pri" style="flex:none" ${selN ? '' : 'disabled'} onclick="armarCompletarOC()">Armar pedido con las tildadas (${selN})</button></div>
     <div class="fila" style="gap:18px;flex-wrap:wrap;margin-top:10px">
-      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${todas ? 'checked' : ''} ${r.length ? '' : 'disabled'} onchange="oc.cSel=this.checked?new Set(repartoCompletarOC().map(x=>x.o.id)):new Set();pintarSeguro()"> <b>Tildar todas</b> <span class="muted">(${r.length})</span></label>
-      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${oc.cSolo ? 'checked' : ''} onchange="oc.cSolo=this.checked;pintarSeguro()"> <b>Solo lo que se completa con nuestro stock</b> <span class="muted">(oculta los renglones sin stock)</span></label></div>
+      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${todas ? 'checked' : ''} ${r.length ? '' : 'disabled'} onchange="oc.cSel=this.checked?new Set(repartoCompletarOC().map(x=>x.o.id)):new Set();this.blur();ocQuieto()"> <b>Tildar todas</b> <span class="muted">(${r.length})</span></label>
+      <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${oc.cSolo ? 'checked' : ''} onchange="oc.cSolo=this.checked;this.blur();ocQuieto()"> <b>Solo lo que se completa con nuestro stock</b> <span class="muted">(oculta los renglones sin stock)</span></label></div>
     <div style="margin-top:8px;font-size:14px">${r.length ? `Con el stock de hoy se pueden <b>completar ${ent} OC enteras</b>${r.length - ent ? ` y <b>avanzar ${r.length - ent} parciales</b>` : ''} · <b>${fmtCant(u)} unidades</b>` : ''}
       <span class="muted" style="font-size:12px"> · Stock disponible = estantería + sobre stock, menos lo tomado en pedidos que se están armando y lo facturado desde la última actualización.</span></div></div>
     ${!r.length ? '<div class="vacio">Con el stock de hoy no hay nada para completar en las OC pendientes.</div>' : r.map(x => { const o = x.o, es = pri.includes(o.id);
       return `<div class="panel" style="margin-bottom:10px;padding:10px 12px;${es ? 'border-color:var(--amber)' : ''}">
-        <div class="fila" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><label class="fila" style="gap:8px;cursor:pointer"><input type="checkbox" ${oc.cSel.has(o.id) ? 'checked' : ''} onchange="this.checked?oc.cSel.add('${o.id}'):oc.cSel.delete('${o.id}');pintarSeguro()">
+        <div class="fila" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><label class="fila" style="gap:8px;cursor:pointer"><input type="checkbox" ${oc.cSel.has(o.id) ? 'checked' : ''} onchange="this.checked?oc.cSel.add('${o.id}'):oc.cSel.delete('${o.id}');this.blur();ocQuieto()">
           <span><b>OC ${esc(numOC(o))}</b>${o.mp ? ' <span class="tag t-red">🚨 MP</span>' : ''} · ${esc(o.clienteNombre)} <span class="muted">· ${fechaAR(o.fecha)}</span></span></label>
           <span class="fila" style="gap:6px">${x.entera ? '<span class="tag t-green">✅ se completa entera</span>' : `<span class="tag t-amber">parcial · ${x.dar.length} de ${x.lin.length} renglones</span>`}
             <button class="btn chico ${es ? 'pri' : ''}" title="${es ? 'Sacar de los primeros' : 'Pasarla adelante de todas'}" onclick="ocMarcarPrimero('${o.id}')">⭐ ${es ? 'Primera' : 'Primero'}</button>
@@ -82,24 +89,44 @@ function armarCompletarOC() {
   oc.cSel = new Set();
   cargarEnPedido(filas, cls[0], r.length === 1 ? `la OC ${numOC(r[0].o)}` : `${r.length} OC (${r.map(x => numOC(x.o)).join(', ')})`);
 }
-function filasExportCompletar() {
-  let r = repartoCompletarOC(); if (r.some(x => oc.cSel.has(x.o.id))) r = r.filter(x => oc.cSel.has(x.o.id));   /* con tildadas: solo esas */
-  const out = []; r.forEach(x => x.lin.forEach(l => { if (l.toca > 0) { const a = infoArticulo(l.it.cod); out.push([numOC(x.o), x.o.clienteNombre, fechaAR(x.o.fecha), x.o.mp ? 'MP' : '', l.it.cod, l.it.desc || a.desc || '', a.ubic || '', l.falta, l.toca, l.falta - l.toca, x.entera ? 'Entera' : 'Parcial', a.D || '']); } }));
-  return out;
+/* lo que se exporta: las tildadas (si hay) o todas, agrupado por OC, solo lo que se entrega con stock */
+function gruposExportCompletar() {
+  let r = repartoCompletarOC(); if (r.some(x => oc.cSel.has(x.o.id))) r = r.filter(x => oc.cSel.has(x.o.id));
+  return r.map(x => { const cli = (x.o.clienteId && cliente(x.o.clienteId)) || S.clientes.find(c => normalizar(c.nombre) === normalizar(x.o.clienteNombre));
+    return { x, l: x.dar.map(l => { const a = infoArticulo(l.it.cod), D = String(a.D || '').trim(), pct = cli && D && D !== '-' ? descCliente(cli, D).pct : null;
+      return { l, a, D: D && D !== '-' ? D : '', pct: pct === null || pct === undefined ? null : Number(pct) }; }) }; }).filter(g => g.l.length);
 }
+function txtPct(v) { return v === null ? '—' : fmt(v, v % 1 ? 1 : 0) + '%'; }
+function nombreCompletar(ext, g) { const cl = [...new Set(g.map(x => x.x.o.clienteNombre))]; return ('Completar ordenes ' + (cl.length === 1 ? cl[0] : '') + ' ' + hoyISO()).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.' + ext; }
+/* Excel con el formato del cruce de la búsqueda masiva: una fila por renglón, con filtro, en el orden elegido */
 function excelCompletarOC() {
-  const f = filasExportCompletar(); if (!f.length) { aviso('No hay nada para completar', 'err'); return; }
-  const ws = XLSX.utils.aoa_to_sheet([['OC', 'Cliente', 'Fecha OC', 'MP', 'Código', 'Descripción', 'Ubicación', 'Falta', 'Le toca', 'Sigue faltando', 'OC', 'Cód. desc.']].concat(f.map(r => { r[4] = valorCelda(r[4]); return r; })));
-  ws['!cols'] = [10, 26, 10, 5, 14, 34, 10, 7, 8, 9, 8, 9].map(w => ({ wch: w }));
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Completar órdenes'); XLSX.writeFile(wb, 'Completar ordenes ' + hoyISO() + '.xlsx');
+  const g = gruposExportCompletar(); if (!g.length) { aviso('No hay nada para completar', 'err'); return; }
+  const aoa = [['OC', 'Fecha OC', 'Cliente', 'MP', 'Código', 'Descripción', 'Cód. desc.', '% Dto.', 'Pedido en OC', 'Pendiente', 'Se entrega', 'Sigue faltando', 'Ubicación', 'Sobre stock', 'Stock', 'Resultado']];
+  g.forEach(({ x, l }) => l.forEach(({ l: v, a, D, pct }) => { const st = numStock(a.stock);
+    aoa.push([String(numOC(x.o)), fechaAR(x.o.fecha), x.o.clienteNombre, x.o.mp ? 'MP' : '', valorCelda(v.it.cod), v.it.desc || a.desc || '', D, pct === null ? '' : pct / 100,
+      Number(v.it.cant) || 0, v.falta, v.toca, v.falta - v.toca, a.ubic || '', octSobre(a).replace(/\n/g, ' · '), st === null ? '' : st, x.entera ? 'Se completa entera' : 'Parcial']); }));
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [9, 11, 22, 5, 13, 32, 9, 8, 11, 9, 10, 12, 11, 22, 7, 18].map(w => ({ wch: w }));
+  for (let r = 1; r < aoa.length; r++) { const c = ws[XLSX.utils.encode_cell({ r, c: 7 })]; if (c && typeof c.v === 'number') c.z = '0.0%'; }
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: aoa[0].length - 1 } }) };
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Completar órdenes'); XLSX.writeFile(wb, nombreCompletar('xlsx', g));
 }
+/* PDF para el depósito: una sección por OC (como el de "Preparar entrega"), con código y % de descuento */
 function pdfCompletarOC() {
-  const f = filasExportCompletar(); if (!f.length) { aviso('No hay nada para completar', 'err'); return; }
-  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-  doc.setFontSize(14); doc.text('Completar órdenes de compra · ' + new Date().toLocaleDateString('es-AR'), 40, 40);
-  doc.setFontSize(9); doc.text('Orden: ' + OC_ORDENES[oc.cOrden] + (oc.cCli ? ' · Cliente: ' + oc.cCli : ''), 40, 56);
-  doc.autoTable({ startY: 66, head: [['OC', 'Cliente', 'Código', 'D', 'Descripción', 'Ubic.', 'Le toca', 'OK']], body: f.map(r => [r[0] + (r[3] ? ' MP' : ''), r[1], r[4], r[11] || '—', r[5], r[6], fmtCant(r[8]) + (r[9] ? ` (faltan ${fmtCant(r[9])})` : ''), '']),
-    styles: { fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [40, 50, 70] }, columnStyles: { 2: { font: 'courier', fontStyle: 'bold' }, 3: { halign: 'center', fontStyle: 'bold', cellWidth: 22 }, 7: { cellWidth: 26 } } });
-  pieDePagina(doc, 'Completar órdenes · ' + new Date().toLocaleString('es-AR'));
-  doc.save('Completar ordenes ' + hoyISO() + '.pdf');
+  const g = gruposExportCompletar(); if (!g.length) { aviso('No hay nada para completar', 'err'); return; }
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'pt', format: 'a4' }); const W = doc.internal.pageSize.getWidth();
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(90); doc.text('COMPLETAR ÓRDENES · ' + (S.ajustes.empresa || 'Navicam'), 40, 40); doc.text(new Date().toLocaleString('es-AR').slice(0, 17), W - 40, 40, { align: 'right' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(10); doc.text(`${g.length} ${g.length === 1 ? 'orden' : 'órdenes'} · ${g.reduce((a, x) => a + x.l.length, 0)} renglones`, 40, 64);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(70); doc.text('Orden: ' + OC_ORDENES[oc.cOrden] + (oc.cCli ? ' · Cliente: ' + oc.cCli : '') + ' · Una factura por cada orden de compra.', 40, 80);
+  const body = [];
+  g.forEach(({ x, l }) => { const o = x.o;
+    body.push([{ content: `OC ${numOC(o)}${o.mp ? '  ·  MÁQUINA PARADA' : ''}   ·   ${o.clienteNombre}   ·   ${fechaAR(o.fecha)}   ·   ${x.entera ? 'SE COMPLETA ENTERA' : 'PARCIAL'}   ·   Factura N°: ____________`, colSpan: 9, styles: { fillColor: [215, 222, 235], fontStyle: 'bold', fontSize: 10 } }]);
+    l.forEach(({ l: v, a, D, pct }) => { const st = numStock(a.stock); body.push(['', v.it.cod, D || '—', txtPct(pct), v.it.desc || a.desc || '', a.ubic || '—', octSobre(a) || '—', fmtCant(v.toca) + (v.toca < v.falta ? `\n(faltan ${fmtCant(v.falta - v.toca)})` : ''), st === null ? '—' : fmtCant(st)]); });
+  });
+  doc.autoTable(Object.assign({}, ESTILO_TABLA, { startY: 90, head: [['', 'Código', 'D', '% Dto.', 'Descripción', 'Ubicación', 'Sobre stock', 'Cant.', 'Exist.']], body,
+    styles: Object.assign({}, ESTILO_TABLA.styles, { fontSize: 9.5, cellPadding: 4 }), alternateRowStyles: {},
+    columnStyles: { 0: { cellWidth: 22 }, 1: { font: 'courier', fontStyle: 'bold', cellWidth: 74 }, 2: { halign: 'center', fontStyle: 'bold', fontSize: 11, cellWidth: 22 }, 3: { halign: 'center', fontStyle: 'bold', cellWidth: 40 }, 5: { font: 'courier', fontStyle: 'bold', cellWidth: 62 }, 6: { cellWidth: 70, fontSize: 8.5 }, 7: { halign: 'center', fontStyle: 'bold', fontSize: 12, cellWidth: 44 }, 8: { halign: 'center', cellWidth: 34 } },
+    didDrawCell: d => { if (d.section === 'body' && d.column.index === 0 && d.row.raw.length === 9) { doc.setDrawColor(60); doc.rect(d.cell.x + 6, d.cell.y + d.cell.height / 2 - 5, 10, 10); } } }));
+  const n = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140); doc.text(`Desarrollado por Cristian Ojeda · pág. ${i}/${n}`, W / 2, doc.internal.pageSize.getHeight() - 20, { align: 'center' }); }
+  doc.save(nombreCompletar('pdf', g));
 }
