@@ -501,7 +501,7 @@ function consultarPendIveco() {
 // ---------- buscar por código ----------
 function vistaCodOC() {
   return `<div class="panel" style="margin-bottom:12px"><div class="fila" style="gap:8px;flex-wrap:wrap">
-    <input class="in" id="ocCodQ" style="max-width:260px" placeholder="Código de repuesto" value="${esc(oc.cod)}" oninput="oc.cod=this.value;oc.mas=null;repintarCodOC()">
+    <input class="in" id="ocCodQ" style="max-width:260px" placeholder="Código o N° de factura" value="${esc(oc.cod)}" oninput="oc.cod=this.value;oc.mas=null;repintarCodOC()">
     <button class="btn" onclick="formMasivaOC()" title="Pegá código + N° de OC desde el Excel del DMS">📋 Búsqueda masiva</button>
     <button class="btn" onclick="verGuardados()" title="Entregas tildadas y cruces guardados, numerados y con fecha">📁 Guardados (<span id="infCuenta">${(S.ocinf || []).length}</span>)</button>
     <span class="muted" style="font-size:13px">Busca en todas las órdenes (también en las completas). Tildá lo que vas a entregar: queda guardado aunque busques otro código.</span></div></div><div id="ocCodRes">${resCodOC()}</div>`;
@@ -512,14 +512,30 @@ function itemsDeCodigo(c) {
   S.ocs.forEach(o => (o.items || []).forEach(it => { if (it.cod === c || (c.length >= 5 && it.cod.includes(c))) out.push({ o, it }); }));
   return out.sort((a, b) => String(b.o.fecha).localeCompare(String(a.o.fecha)));
 }
+// buscar por N° de factura: lo facturado con ese número, con su fecha y la OC a la que corresponde
+function normFac(x) { const d = String(x || '').replace(/\D/g, ''); return d.replace(/^0+/, ''); }
+function facturaEnOCs(q) {
+  const n = normFac(q); if (n.length < 3) return '';
+  const out = [];
+  S.ocs.forEach(o => (o.items || []).forEach(it => (it.fac || []).forEach(f => { const fn = normFac(f.n); if (fn && (fn === n || fn.endsWith(n) && n.length >= 5)) out.push({ o, it, f }); })));
+  if (!out.length) return '';
+  const nums = [...new Set(out.map(x => x.f.n))], ocs = [...new Set(out.map(x => x.o.id))];
+  return `<div class="panel" style="margin-bottom:12px;border-color:var(--green)"><div style="margin-bottom:6px"><b>🧾 Factura ${esc(nums.join(', '))}</b> · ${out.length} renglones · ${fmtCant(out.reduce((a, x) => a + (Number(x.f.c) || 0), 0))} u. · ${ocs.length} OC</div>
+    <div class="tabla-scroll"><table class="t"><tr><th>Factura</th><th>Fecha</th><th>OC</th><th>Cliente</th><th>Código</th><th class="der">Cant. facturada</th><th class="der">Pedido en OC</th><th>Estado OC</th></tr>
+    ${out.sort((a, b) => String(numOC(a.o)).localeCompare(String(numOC(b.o)))).map(({ o, it, f }) => `<tr class="click" onclick="ir('ordenes',{abrir:'${o.id}'})"><td class="num"><b>${esc(f.n)}</b></td><td>${f.f ? fechaAR(f.f) : '—'}</td>
+      <td class="num"><b>${esc(numOC(o))}</b><div class="muted" style="font-size:11px">${fechaAR(o.fecha)}</div></td><td>${esc(o.clienteNombre)}</td>
+      <td class="num">${esc(it.cod)}<div class="muted" style="font-size:11px">${esc(it.desc || infoArticulo(it.cod).desc || '')}</div></td><td class="der"><b>${fmtCant(f.c)}</b></td><td class="der">${fmtCant(it.cant)}</td>
+      <td><span class="tag ${EST_OC[ocEstado(o)][1]}">${EST_OC[ocEstado(o)][0]}</span></td></tr>`).join('')}</table></div></div>`;
+}
 function resCodOC() {
   if (oc.mas) return resMasivaOC();
-  const c = limpiarCodigo(oc.cod); if (c.length < 3) return octBarra() + '<div class="vacio">Escribí un código.</div>';
+  const c = limpiarCodigo(oc.cod); if (c.length < 3) return octBarra() + '<div class="vacio">Escribí un código o un N° de factura.</div>';
+  const fac = facturaEnOCs(oc.cod);
   const l = itemsDeCodigo(c);
-  if (!l.length) return octBarra() + `<div class="vacio">${esc(c)} no está en ninguna orden de compra.</div>`;
+  if (!l.length) return octBarra() + fac + (fac ? '' : `<div class="vacio">${esc(c)} no está en ninguna orden de compra (ni como código ni como factura).</div>`);
   const disp = octDisp(c), tild = octLista().filter(x => x.it.cod === c).reduce((a, x) => a + x.cant, 0);
   const pend = l.reduce((a, x) => a + (ocFuera(x.o) ? 0 : ocPend(x.it)), 0);
-  return octBarra() + `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><span>${l.length} renglones en ${new Set(l.map(x => x.o.id)).size} órdenes · <b>pendiente ${fmtCant(pend)} u.</b> · ${octStockTxt(c)}${tild ? ` (tildado ${fmtCant(tild)})` : ''}</span>
+  return octBarra() + fac + `<div class="fila" style="justify-content:space-between;margin-bottom:8px"><span>${l.length} renglones en ${new Set(l.map(x => x.o.id)).size} órdenes · <b>pendiente ${fmtCant(pend)} u.</b> · ${octStockTxt(c)}${tild ? ` (tildado ${fmtCant(tild)})` : ''}</span>
     <button class="btn pri" onclick="abrirInformeOC({cod:'${esc(c)}'})">📄 Informe de este código</button></div>
     <div class="panel" style="padding:0"><div class="tabla-scroll"><table class="t"><tr><th style="width:30px" title="Tildar para entregar"></th><th class="der">Entregar</th><th>OC</th><th>Cliente</th><th>Código</th><th class="der">Pedido</th><th>Facturado</th><th class="der">Pend.</th><th>N° pedido</th><th>Seguimiento</th><th>Estado OC</th></tr>
     ${l.map(({ o, it }) => { const key = o.id + '|' + it.k, ok = !ocFuera(o) && ocPend(it) > 0, on = key in octSel; return `<tr class="click" onclick="ir('ordenes',{abrir:'${o.id}'})" style="${on ? 'background:rgba(245,176,65,.10)' : ''}">
