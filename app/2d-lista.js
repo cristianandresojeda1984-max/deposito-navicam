@@ -310,18 +310,19 @@ function pasarCarrito(destino) {
   try { localStorage.setItem('navicam_carrito_envio', JSON.stringify(msg)); } catch (e) {}
   const op = window.opener;
   let ok = false;
-  try { if (op && !op.closed && typeof op.recibirCarrito === 'function') { op.focus(); op.setTimeout(() => op.recibirCarrito(msg), 50); ok = true; } } catch (e) {}
+  // a presupuesto: siempre en una pestaña nueva, así la ventana principal no pierde lo que se estaba haciendo
+  if (destino !== 'presupuesto') { try { if (op && !op.closed && typeof op.recibirCarrito === 'function') { op.focus(); op.setTimeout(() => op.recibirCarrito(msg), 50); ok = true; } } catch (e) {} }
   if (!ok) {
     let u = RAIZ_APP + '?carrito=1';
     try { const api = new URLSearchParams(location.search).get('api'); if (api) u += '&api=' + encodeURIComponent(api); } catch (e) {}
     window.open(u, '_blank');
   }
-  aviso('Pasando el carrito a la ventana principal…');
+  aviso(destino === 'presupuesto' ? 'Abriendo el presupuesto en una pestaña nueva…' : 'Pasando el carrito a la ventana principal…');
 }
 function carritoRecibidoOk(ts) {
   if (!ts || ts !== _envioCarrito) return;
   _envioCarrito = null; grabarCarrito([]); lpCarrito(); if (lp.ficha) lpFicha();
-  aviso('Carrito pasado ✓ (seguí en la ventana principal)', 'ok');
+  aviso('Carrito pasado ✓', 'ok');
 }
 window.addEventListener('storage', e => {
   if (MODO_LISTA && e.key === 'navicam_carrito_ok') { try { carritoRecibidoOk(JSON.parse(e.newValue).ts); } catch (x) {} }
