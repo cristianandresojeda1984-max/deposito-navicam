@@ -65,7 +65,7 @@ function vistaCompletarOC() {
       <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${todas ? 'checked' : ''} ${r.length ? '' : 'disabled'} onchange="oc.cSel=this.checked?new Set(repartoCompletarOC().map(x=>x.o.id)):new Set();this.blur();ocQuieto()"> <b>Tildar todas</b> <span class="muted">(${r.length})</span></label>
       <label class="fila" style="gap:6px;cursor:pointer"><input type="checkbox" ${oc.cSolo ? 'checked' : ''} onchange="oc.cSolo=this.checked;this.blur();ocQuieto()"> <b>Solo lo que se completa con nuestro stock</b> <span class="muted">(oculta los renglones sin stock)</span></label>
       <span style="flex:1"></span>
-      <span class="fila" style="gap:8px;flex:none"><button class="btn" style="flex:none" onclick="excelCompletarOC()">⬇ Excel</button><button class="btn" style="flex:none" onclick="pdfCompletarOC()">🖨 Imprimir</button>
+      <span class="fila" style="gap:8px;flex:none"><button class="btn" style="flex:none" onclick="excelCompletarOC()">⬇ Excel</button><button class="btn" style="flex:none" onclick="pdfCompletarOC()">🖨 Imprimir</button><button class="btn verde" style="flex:none" title="Poner el N° de factura de cada OC (como en la búsqueda masiva)" onclick="facturarCompletarOC()">🧾 Poner N° de factura</button>
       <button class="btn pri" style="flex:none" ${selN ? '' : 'disabled'} onclick="armarCompletarOC()">Armar pedido con las tildadas (${selN})</button></span></div>
     <div style="margin-top:8px;font-size:14px">${r.length ? `Con el stock de hoy se pueden <b>completar ${ent} OC enteras</b>${r.length - ent ? ` y <b>avanzar ${r.length - ent} parciales</b>` : ''} · <b>${fmtCant(u)} unidades</b>` : ''}
       <span class="muted" style="font-size:12px"> · Stock disponible = estantería + sobre stock, menos lo tomado en pedidos que se están armando y lo facturado desde la última actualización.</span></div></div>
@@ -89,6 +89,14 @@ function armarCompletarOC() {
   const filas = []; r.forEach(x => x.dar.forEach(l => filas.push({ cod: l.it.cod, cant: l.toca, obs: `OC ${numOC(x.o)}` + (l.it.ped ? ' · ' + l.it.ped : '') })));
   oc.cSel = new Set();
   cargarEnPedido(filas, cls[0], r.length === 1 ? `la OC ${numOC(r[0].o)}` : `${r.length} OC (${r.map(x => numOC(x.o)).join(', ')})`);
+}
+/* pasa lo que se entrega (tildadas o todas) al rejunte y abre "Vendido · facturar": un N° de factura por OC */
+function facturarCompletarOC() {
+  const g = gruposExportCompletar(); if (!g.length) { aviso('No hay nada para facturar', 'err'); return; }
+  const nuevo = {}; g.forEach(({ x, l }) => l.forEach(({ l: v }) => { nuevo[x.o.id + '|' + v.it.k] = v.toca; }));
+  const otros = Object.keys(octSel).filter(k => !(k in nuevo));
+  if (otros.length && !confirm(`Hay ${otros.length} renglón(es) tildados en otro rejunte (Buscar código / búsqueda masiva). ¿Los reemplazo por estas ${g.length} OC?`)) return;
+  octSel = nuevo; octGrabar(); octFacturar();
 }
 /* lo que se exporta: las tildadas (si hay) o todas, agrupado por OC, solo lo que se entrega con stock */
 function gruposExportCompletar() {
