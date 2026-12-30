@@ -26,7 +26,7 @@ VISTAS.pediv = function (op) {
   main(`<div class="cab"><div><h1>Pedidos a Iveco</h1><p>El pedido diario se arma entre todos; al cerrarlo lleva el RO, se baja el TXT para el portal y la hoja para imprimir.</p></div>
     <div class="acciones"><button class="btn rojo" onclick="formMaquinaParada()" title="Pedido aparte con el número siguiente, sin pasar por el pedido en armado">🚨 Pedir máquina parada</button>${t('armar', `Pedido en armado (${ab.length})`)}${t('cerrados', 'Pedidos cerrados')}</div></div>
     ${'Notification' in window && Notification.permission === 'default' ? `<div class="panel" style="margin-bottom:12px;padding:8px 12px"><div class="fila" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-size:13px">🔔 ¿Querés que Windows te avise cuando llegue lo que pediste${usuarioActual() ? ` (${esc(usuarioActual())})` : ''}, aunque estés en otra ventana?</span><button class="btn chico" onclick="activarNotifPd()">Activar avisos</button></div></div>` : ''}
-    ${bannerPdAvisos()}
+    ${bannerMPSinPedir()}${bannerPdAvisos()}
     <div id="pdCuerpo">${pd.tab === 'armar' ? vistaArmarPd() : vistaCerradosPd()}</div>`);
   if (pd.tab !== 'armar') { const i = document.getElementById('pdQc'); if (i && !(op && op.repintar)) i.focus(); }
 };
@@ -283,6 +283,7 @@ function txtPd(ro) {
   return L.join('\r\n') + '\r\n';
 }
 function bajarTxtPd(ro) {
+  setTimeout(() => marcarImpresoPd(ro), 300);
   const t = txtPd(ro); const b = new Uint8Array(t.length);
   for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); b[i] = c < 256 ? c : 0x3F; }
   const url = URL.createObjectURL(new Blob([b], { type: 'text/plain' }));
@@ -292,6 +293,7 @@ function bajarTxtPd(ro) {
 
 // ---------- hoja para imprimir (se corta y se abrocha al pedido de Iveco) ----------
 function imprimirPd(ro) {
+  setTimeout(() => marcarImpresoPd(ro), 300);
   const l = lineasRO(ro).slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente)) || String(a.cod).localeCompare(String(b.cod)));
   if (!l.length) return;
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'pt', format: 'a4' });
@@ -545,8 +547,30 @@ function vistoPd(ids) {
   guardar('pdVistos'); pintarAvisoPd(); pintar();
 }
 // numerito en el menú: lo que llegó de lo que pidió el que usa esta PC
+// ===== Máquina parada / VOR sin pedir: titila hasta que alguien lo imprime o baja el TXT (lo carga cualquiera, lo pide uno) =====
+function pdMPSinPedir() {
+  const m = new Map();
+  S.pediv.forEach(l => { if (!l.ro || !['1', '0'].includes(String(l.tipo)) || l.impreso || pdImportado(l) || !l.creado) return; if (!m.has(l.ro)) m.set(l.ro, []); m.get(l.ro).push(l); });
+  return [...m.entries()].map(([ro, l]) => ({ ro, l }));
+}
+function bannerMPSinPedir() {
+  const l = pdMPSinPedir(); if (!l.length) return '';
+  return `<div class="panel mp-titila" style="margin-bottom:12px;border-color:var(--red)">${l.map(({ ro, l: x }) => `<div class="fila" style="gap:10px;flex-wrap:wrap;padding:4px 0">
+    <b style="color:var(--red)">🚨 ${esc(TIPOS_PD[x[0].tipo] || 'Máquina parada')} ${esc(ro)} sin pedir</b><span>${esc(x[0].cliente || '')} · ${x.length} artículo${x.length === 1 ? '' : 's'}${x[0].modelo || x[0].chasis ? ' · ' + esc(mpInfo(x[0])) : ''} · cargado por ${esc(x[0].vend || '—')}</span>
+    <span class="fila" style="gap:6px;margin-left:auto"><button class="btn chico" onclick="verPedidoPd('${esc(ro)}',false,'')">Ver</button><button class="btn chico rojo" onclick="imprimirPd('${esc(ro)}')">🖨 Imprimir</button><button class="btn chico" onclick="bajarTxtPd('${esc(ro)}')">TXT</button></span></div>`).join('')}
+    <div class="muted" style="font-size:12px">Sigue titilando hasta que alguien lo imprime o baja el TXT para pedirlo por sistema.</div></div>`;
+}
+async function marcarImpresoPd(ro) {
+  const l = S.pediv.filter(x => x.ro === ro && !x.impreso && ['1', '0'].includes(String(x.tipo))); if (!l.length) return;
+  const t = Date.now(), por = usuarioActual() || '';
+  const docs = l.map(x => Object.assign({}, x, { impreso: t, impresoPor: por }));
+  if (await remoto({ tipo: 'guardarDocs', tabla: 'pediv', fusionar: true, docs, reg: { tipo: 'Pedido diario', detalle: `${TIPOS_PD[l[0].tipo] || 'Máquina parada'} ${ro} impreso / pedido${por ? ' por ' + por : ''}` } }, '')) {
+    docs.forEach(d => { const i = S.pediv.findIndex(x => x.id === d.id); if (i >= 0) S.pediv[i] = d; }); guardar('pediv'); pintarAvisoPd(); if (vista === 'pediv') pintar();
+  }
+}
 function pintarAvisoPd() {
   const b = document.querySelector('.nav[data-v=pediv]'); if (!b) return;
+  b.classList.toggle('mp-titila', pdMPSinPedir().length > 0);
   // renglones del pedido en armado (pendientes de enviar): número discreto, gris
   const ab = pdAbiertos().length; let c = b.querySelector('.nav-cuenta');
   if (!ab) { if (c) c.remove(); } else { if (!c) { c = document.createElement('span'); c.className = 'nav-cuenta'; b.insertBefore(c, b.querySelector('.badge-nav')); } c.textContent = ab; c.title = `${ab} renglón${ab > 1 ? 'es' : ''} en el pedido en armado (sin enviar a Iveco)`; }
